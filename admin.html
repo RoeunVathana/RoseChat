@@ -619,18 +619,503 @@
       .kpi-grid { grid-template-columns: 1fr 1fr; }
       .kpi-value { font-size: 22px; }
     }
+
+    /* ======================================================================
+       Flagship RoseChatAI Admin Dashboard Design System (Dark + Light Parity)
+       ====================================================================== */
+    :root {
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --btn-grad: linear-gradient(135deg, #7C3AED 0%, #6366F1 55%, #4F46E5 100%);
+      --btn-grad-hover: linear-gradient(135deg, #8B5CF6 0%, #6366F1 50%, #4338CA 100%);
+      --rose-grad: linear-gradient(135deg, #F43F5E 0%, #FB923C 100%);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+
+    body {
+      background:
+        radial-gradient(960px 520px at 14% -10%, rgba(244, 63, 94, 0.085) 0%, transparent 62%),
+        radial-gradient(920px 520px at 88% -8%, rgba(124, 58, 237, 0.13) 0%, transparent 64%),
+        linear-gradient(180deg, #09090F 0%, #0D0E16 100%);
+    }
+
+    html[data-theme="light"] body {
+      background:
+        radial-gradient(900px 460px at 18% -10%, rgba(244, 63, 94, 0.065) 0%, transparent 62%),
+        radial-gradient(900px 480px at 86% -8%, rgba(124, 58, 237, 0.085) 0%, transparent 64%),
+        linear-gradient(180deg, #FAFBFD 0%, #F2F5FC 100%);
+    }
+
+    /* Custom Sleek Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.40); }
+
+    /* Frosted Sidebar & Active Accent Rail */
+    .admin-sidebar {
+      width: 272px;
+      min-width: 272px;
+      background: rgba(15, 16, 24, 0.88);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 20px 14px 16px;
+      box-shadow: 6px 0 30px rgba(0, 0, 0, 0.24);
+    }
+
+    html[data-theme="light"] .admin-sidebar {
+      background: rgba(255, 255, 255, 0.94);
+      border-right: 1px solid rgba(15, 23, 42, 0.075);
+      box-shadow: 6px 0 28px rgba(15, 23, 42, 0.04);
+    }
+
+    .admin-brand {
+      padding: 4px 8px 16px;
+      margin-bottom: 10px;
+    }
+
+    .admin-tag {
+      padding: 3px 9px;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.16), rgba(124, 58, 237, 0.20));
+      border: 1px solid rgba(244, 63, 94, 0.28);
+      color: #FDA4AF;
+    }
+
+    html[data-theme="light"] .admin-tag {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.10), rgba(124, 58, 237, 0.12));
+      border-color: rgba(225, 29, 72, 0.22);
+      color: #BE123C;
+    }
+
+    .admin-nav-btn {
+      position: relative;
+      height: 41px;
+      padding: 0 13px;
+      border-radius: 12px;
+      transition: transform 180ms var(--ease-spring), background 180ms ease, border-color 180ms ease, color 160ms ease, box-shadow 200ms ease;
+    }
+
+    .admin-nav-btn:hover {
+      transform: translateX(2px);
+      background: rgba(255, 255, 255, 0.055);
+    }
+
+    html[data-theme="light"] .admin-nav-btn:hover {
+      background: rgba(124, 58, 237, 0.065);
+      color: #1E1B4B;
+    }
+
+    .admin-nav-btn.active {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.22) 0%, rgba(244, 63, 94, 0.10) 100%);
+      border-color: rgba(139, 92, 246, 0.38);
+      color: #FFFFFF;
+      box-shadow: 0 4px 16px rgba(124, 58, 237, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    .admin-nav-btn.active::before {
+      content: '';
+      position: absolute;
+      left: -1px;
+      top: 9px;
+      bottom: 9px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(180deg, #F43F5E 0%, #8B5CF6 100%);
+    }
+
+    html[data-theme="light"] .admin-nav-btn.active {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.12) 0%, rgba(244, 63, 94, 0.06) 100%);
+      border-color: rgba(124, 58, 237, 0.26);
+      color: #4C1D95;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.09);
+    }
+
+    /* Frosted Sticky Topbar */
+    .admin-topbar {
+      height: 66px;
+      padding: 0 28px;
+      background: rgba(15, 16, 24, 0.78);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    html[data-theme="light"] .admin-topbar {
+      background: rgba(255, 255, 255, 0.84);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+      box-shadow: 0 2px 14px rgba(15, 23, 42, 0.025);
+    }
+
+    .topbar-heading {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .status-pill {
+      height: 36px;
+      padding: 0 14px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    }
+
+    html[data-theme="light"] .status-pill {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.09);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+    }
+
+    .dot {
+      animation: adminDotPulse 2.3s ease-in-out infinite;
+    }
+
+    @keyframes adminDotPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+      50% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0); }
+    }
+
+    /* Flagship Tactile Buttons */
+    .btn,
+    .icon-btn {
+      transition: transform 180ms var(--ease-spring), background 180ms ease, border-color 180ms ease, box-shadow 200ms var(--ease-spring), color 160ms ease;
+    }
+
+    .btn:active,
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn {
+      height: 37px;
+      padding: 0 16px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.055);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.095);
+      border-color: rgba(167, 139, 250, 0.36);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+    }
+
+    html[data-theme="light"] .btn {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.10);
+      color: #1E293B;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.045), inset 0 1px 0 #FFFFFF;
+    }
+
+    html[data-theme="light"] .btn:hover {
+      background: #F5F3FF;
+      border-color: rgba(124, 58, 237, 0.32);
+      color: #4C1D95;
+      box-shadow: 0 6px 16px rgba(124, 58, 237, 0.11);
+    }
+
+    .btn-primary {
+      background: var(--btn-grad);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      box-shadow: 0 6px 20px rgba(109, 40, 217, 0.36), var(--specular);
+    }
+
+    .btn-primary:hover {
+      background: var(--btn-grad-hover);
+      border-color: rgba(255, 255, 255, 0.26);
+      color: #FFFFFF;
+      box-shadow: 0 10px 26px rgba(109, 40, 217, 0.48), var(--specular);
+    }
+
+    html[data-theme="light"] .btn-primary {
+      background: var(--btn-grad);
+      border-color: rgba(79, 70, 229, 0.24);
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(109, 40, 217, 0.26), var(--specular);
+    }
+
+    html[data-theme="light"] .btn-primary:hover {
+      background: var(--btn-grad-hover);
+      color: #FFFFFF;
+      box-shadow: 0 10px 24px rgba(109, 40, 217, 0.36), var(--specular);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.34);
+      color: #FCA5A5;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .btn-danger {
+      background: #FEF2F2;
+      border-color: rgba(220, 38, 38, 0.26);
+      color: #B91C1C;
+    }
+
+    html[data-theme="light"] .btn-danger:hover {
+      background: #FEE2E2;
+      border-color: rgba(220, 38, 38, 0.45);
+      color: #991B1B;
+    }
+
+    .btn-sm {
+      height: 32px;
+      padding: 0 12px;
+      font-size: 12.2px;
+      border-radius: 9px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .icon-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(167, 139, 250, 0.38);
+    }
+
+    html[data-theme="light"] .icon-btn {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.09);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    html[data-theme="light"] .icon-btn:hover {
+      background: #F5F3FF;
+      border-color: rgba(124, 58, 237, 0.30);
+      color: #5B21B6;
+    }
+
+    /* Elevated Frosted Cards & Overview Hero Banner */
+    @keyframes adminFadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-wrap {
+      gap: 22px;
+      animation: adminFadeUp 260ms var(--ease-spring);
+    }
+
+    .card {
+      background: rgba(23, 24, 34, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: border-color 200ms ease, box-shadow 220ms var(--ease-spring), transform 220ms var(--ease-spring);
+    }
+
+    html[data-theme="light"] .card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05), inset 0 1px 0 #FFFFFF;
+    }
+
+    .admin-hero-banner {
+      position: relative;
+      overflow: hidden;
+      padding: 22px 26px;
+      border-radius: 20px;
+      background:
+        radial-gradient(460px 220px at 96% 12%, rgba(244, 63, 94, 0.18) 0%, transparent 72%),
+        radial-gradient(520px 260px at 8% 100%, rgba(124, 58, 237, 0.20) 0%, transparent 70%),
+        rgba(23, 24, 36, 0.92);
+      border: 1px solid rgba(167, 139, 250, 0.24);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    html[data-theme="light"] .admin-hero-banner {
+      background:
+        radial-gradient(460px 220px at 96% 12%, rgba(244, 63, 94, 0.10) 0%, transparent 72%),
+        radial-gradient(520px 260px at 8% 100%, rgba(124, 58, 237, 0.11) 0%, transparent 70%),
+        #FFFFFF;
+      border: 1px solid rgba(124, 58, 237, 0.18);
+      box-shadow: 0 12px 32px rgba(124, 58, 237, 0.08), inset 0 1px 0 #FFFFFF;
+    }
+
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      padding: 18px 20px;
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--kpi-accent, linear-gradient(90deg, #7C3AED, #6366F1));
+      opacity: 0.85;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(167, 139, 250, 0.34);
+      box-shadow: 0 18px 38px rgba(0, 0, 0, 0.30);
+    }
+
+    html[data-theme="light"] .kpi-card:hover {
+      box-shadow: 0 16px 34px rgba(124, 58, 237, 0.11), 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    .kpi-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-icon-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: var(--kpi-bg, rgba(124, 58, 237, 0.15));
+      color: var(--kpi-fg, #C4B5FD);
+      border: 1px solid var(--kpi-border, rgba(124, 58, 237, 0.28));
+      flex-shrink: 0;
+    }
+
+    .kpi-value {
+      font-variant-numeric: tabular-nums;
+      font-size: 29px;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      margin-top: 10px;
+    }
+
+    /* Tables & Form Inputs */
+    .table-scroll {
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    html[data-theme="light"] .table-scroll {
+      background: #FFFFFF;
+    }
+
+    thead tr {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    html[data-theme="light"] thead tr {
+      background: #F8FAFC;
+    }
+
+    th {
+      padding: 12px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    td {
+      padding: 13px 14px;
+    }
+
+    tbody tr {
+      transition: background 140ms ease;
+    }
+
+    tbody tr:hover {
+      background: rgba(124, 58, 237, 0.06);
+    }
+
+    html[data-theme="light"] tbody tr:hover {
+      background: #F8F7FF;
+    }
+
+    .input,
+    .select,
+    .textarea {
+      border-radius: 11px;
+      padding: 10px 13px;
+      border: 1px solid var(--border-strong);
+      transition: border-color 160ms ease, box-shadow 180ms ease, background 160ms ease;
+    }
+
+    .input:focus,
+    .select:focus,
+    .textarea:focus {
+      border-color: #8B5CF6;
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
+    }
+
+    html[data-theme="light"] .input,
+    html[data-theme="light"] .select,
+    html[data-theme="light"] .textarea {
+      background: #F8FAFC;
+    }
+
+    html[data-theme="light"] .input:focus,
+    html[data-theme="light"] .select:focus,
+    html[data-theme="light"] .textarea:focus {
+      background: #FFFFFF;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--btn-grad);
+      border-color: transparent;
+      box-shadow: 0 0 14px rgba(124, 58, 237, 0.35);
+    }
+
+    .slider:before {
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    }
+
+    .plan-bar-track {
+      height: 9px;
+    }
+
+    .plan-bar-fill {
+      background: linear-gradient(90deg, #F43F5E 0%, #7C3AED 55%, #3B82F6 100%);
+    }
+
+    .toast {
+      background: rgba(23, 24, 36, 0.94);
+      backdrop-filter: blur(16px);
+      border-color: rgba(167, 139, 250, 0.32);
+      animation: adminFadeUp 200ms var(--ease-spring);
+    }
+
+    html[data-theme="light"] .toast {
+      background: #FFFFFF;
+      border-color: rgba(124, 58, 237, 0.24);
+    }
   </style>
 </head>
 <body>
   <!-- Auth Gate (shown when signed out or non-admin) -->
   <div id="adminGate" class="gate-wrap" style="display: none;">
     <div class="gate-card">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
-        <div class="brand-shield">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        </div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+        <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width:40px;height:40px;border-radius:12px;display:block;box-shadow:0 6px 18px rgba(225,29,72,0.32);" />
         <div>
-          <div style="font-weight:700;font-size:17px;">AI Admin Console</div>
+          <div style="font-weight:800;font-size:18px;letter-spacing:-0.02em;">RoseChat<span style="background:linear-gradient(135deg,#F43F5E,#FB923C);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">AI</span> Admin</div>
           <div style="font-size:12.5px;color:var(--text-sec);">Sign in with your administrator account</div>
         </div>
       </div>
@@ -959,30 +1444,61 @@
         const totalPlanUsers = Math.max(1, d.plan_distribution.reduce((a, b) => a + b.count, 0));
         adminContent.innerHTML = `
           <div class="section-wrap">
+            <div class="admin-hero-banner">
+              <div style="display:flex;align-items:center;gap:15px;">
+                <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width:48px;height:48px;border-radius:14px;display:block;box-shadow:0 10px 24px rgba(225,29,72,0.32);" />
+                <div>
+                  <div style="font-size:19px;font-weight:800;letter-spacing:-0.025em;">RoseChat<span style="background:linear-gradient(135deg,#F43F5E,#FB923C);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">AI</span> Control Center</div>
+                  <div style="font-size:13px;color:var(--text-sec);margin-top:2px;">Live PostgreSQL telemetry, Bakong KHQR payments, Google OAuth &amp; AI engine governance</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-primary" data-jump-tab="payments">KHQR &amp; Payments</button>
+                <button type="button" class="btn btn-sm" data-jump-tab="users">Users &amp; Plans</button>
+                <button type="button" class="btn btn-sm" data-jump-tab="controls">Google OAuth &amp; Controls</button>
+                <button type="button" class="btn btn-sm" data-jump-tab="models">AI Models</button>
+              </div>
+            </div>
+
             <div class="kpi-grid">
-              <div class="card">
-                <div class="kpi-label">Total Users</div>
+              <div class="card kpi-card" style="--kpi-accent:linear-gradient(90deg,#7C3AED,#6366F1);--kpi-bg:rgba(124,58,237,0.14);--kpi-fg:#A78BFA;--kpi-border:rgba(124,58,237,0.28);">
+                <div class="kpi-top-row">
+                  <div class="kpi-label">Total Users</div>
+                  <div class="kpi-icon-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+                </div>
                 <div class="kpi-value">${s.total_users}</div>
                 <div class="kpi-sub">${s.active_users} active &middot; ${s.admin_users} admin</div>
               </div>
-              <div class="card">
-                <div class="kpi-label">Conversations</div>
+              <div class="card kpi-card" style="--kpi-accent:linear-gradient(90deg,#F43F5E,#FB923C);--kpi-bg:rgba(244,63,94,0.14);--kpi-fg:#FB7185;--kpi-border:rgba(244,63,94,0.28);">
+                <div class="kpi-top-row">
+                  <div class="kpi-label">Conversations</div>
+                  <div class="kpi-icon-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+                </div>
                 <div class="kpi-value">${s.total_sessions}</div>
                 <div class="kpi-sub">${s.total_messages} total messages</div>
               </div>
-              <div class="card">
-                <div class="kpi-label">AI Usage (7 Days)</div>
+              <div class="card kpi-card" style="--kpi-accent:linear-gradient(90deg,#10B981,#22C55E);--kpi-bg:rgba(34,197,94,0.14);--kpi-fg:#4ADE80;--kpi-border:rgba(34,197,94,0.28);">
+                <div class="kpi-top-row">
+                  <div class="kpi-label">AI Usage (7 Days)</div>
+                  <div class="kpi-icon-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+                </div>
                 <div class="kpi-value">${s.units_7d}</div>
                 <div class="kpi-sub">${s.units_24h} units in last 24h</div>
               </div>
-              <div class="card">
-                <div class="kpi-label">Saved Notebooks</div>
+              <div class="card kpi-card" style="--kpi-accent:linear-gradient(90deg,#3B82F6,#06B6D4);--kpi-bg:rgba(59,130,246,0.14);--kpi-fg:#60A5FA;--kpi-border:rgba(59,130,246,0.28);">
+                <div class="kpi-top-row">
+                  <div class="kpi-label">Saved Notebooks</div>
+                  <div class="kpi-icon-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+                </div>
                 <div class="kpi-value">${s.total_notebooks}</div>
                 <div class="kpi-sub">PostgreSQL DB: ${esc(s.db_size)}</div>
               </div>
-              <div class="card">
-                <div class="kpi-label">Active AI Engine</div>
-                <div class="kpi-value" style="font-size:18px;margin-top:10px;word-break:break-all;">${esc(ai.active_model)}</div>
+              <div class="card kpi-card" style="--kpi-accent:linear-gradient(90deg,#F59E0B,#F43F5E);--kpi-bg:rgba(245,158,11,0.14);--kpi-fg:#FBBF24;--kpi-border:rgba(245,158,11,0.28);">
+                <div class="kpi-top-row">
+                  <div class="kpi-label">Active AI Engine</div>
+                  <div class="kpi-icon-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg></div>
+                </div>
+                <div class="kpi-value" style="font-size:18px;margin-top:14px;word-break:break-all;">${esc(ai.active_model)}</div>
                 <div class="kpi-sub">${ai.ollama_online ? `Ollama Online (${ai.installed_models_count} models)` : 'Cloud / External API'}</div>
               </div>
             </div>
@@ -1021,6 +1537,9 @@
             </div>
           </div>
         `;
+        adminContent.querySelectorAll('[data-jump-tab]').forEach((b) => {
+          b.addEventListener('click', () => renderTab(b.dataset.jumpTab));
+        });
         requestAnimationFrame(() => drawTrendChart(document.getElementById('trendCanvas'), d.trend_7d));
       }
 
