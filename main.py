@@ -4158,6 +4158,26 @@ UPDATABLE_APP_FILES = [
     "schema.sql",
     "requirements.txt",
     "version.json",
+    "assets/nebuladesk-icon.png",
+    "assets/cards/student_syllabus.jpg",
+    "assets/cards/student_explore.jpg",
+    "assets/cards/student_quiz.jpg",
+    "assets/cards/student_flashcards.jpg",
+    "assets/cards/img_dappled.jpg",
+    "assets/cards/img_paint.jpg",
+    "assets/cards/img_jump.jpg",
+    "assets/cards/img_slide.jpg",
+    "assets/cards/img_pastel.jpg",
+    "assets/cards/img_neon.jpg",
+    "assets/cards/vid_videogame.jpg",
+    "assets/cards/vid_decades.jpg",
+    "assets/cards/vid_plush.svg",
+    "assets/cards/vid_career.svg",
+    "assets/cards/vid_scrapbook.svg",
+    "assets/cards/vid_360booth.svg",
+    "assets/cards/vid_birthday.svg",
+    "assets/cards/vid_storybook.svg",
+    "assets/cards/vid_product.svg",
 ]
 
 
@@ -4178,7 +4198,7 @@ def parse_semver_tuple(ver: str) -> tuple[int, ...]:
 def get_local_version_info() -> Dict[str, Any]:
     vpath = BASE_DIR / "version.json"
     default_info = {
-        "version": "1.1.0",
+        "version": "1.2.1",
         "released_at": "2026-12-01",
         "title": "NebulaDesk AI Studio",
         "notes": [],
@@ -4241,7 +4261,7 @@ def get_admin_published_release(cur: Any) -> Optional[Dict[str, Any]]:
 async def get_system_version_status() -> Dict[str, Any]:
     """Compare local installed version against Admin-published release & GitHub manifest."""
     local = get_local_version_info()
-    cur_ver = str(local.get("version") or "1.1.0")
+    cur_ver = str(local.get("version") or "1.2.1")
     raw_base = str(local.get("repo_raw_base") or DEFAULT_UPDATE_REPO_RAW)
 
     remote_manifest = await asyncio.to_thread(fetch_github_version_manifest, raw_base)
@@ -4298,7 +4318,9 @@ async def apply_safe_in_place_update(
         for fname in UPDATABLE_APP_FILES:
             src = BASE_DIR / fname
             if src.exists():
-                (backup_dir / fname).write_bytes(src.read_bytes())
+                b_dest = backup_dir / fname
+                b_dest.parent.mkdir(parents=True, exist_ok=True)
+                b_dest.write_bytes(src.read_bytes())
 
         # 2. Download verified updated files into memory first (atomic safety check)
         downloaded: Dict[str, bytes] = {}
@@ -4307,7 +4329,7 @@ async def apply_safe_in_place_update(
                 continue
             url = f"{raw_base}/{fname}"
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "NebulaDesk-Updater/1.1"})
+                req = urllib.request.Request(url, headers={"User-Agent": "NebulaDesk-Updater/1.2"})
                 with urllib.request.urlopen(req, timeout=12) as resp:
                     if resp.status == 200:
                         content = resp.read()
@@ -4321,7 +4343,9 @@ async def apply_safe_in_place_update(
         for fname, content in downloaded.items():
             if fname == ".env":
                 continue
-            (BASE_DIR / fname).write_bytes(content)
+            w_dest = BASE_DIR / fname
+            w_dest.parent.mkdir(parents=True, exist_ok=True)
+            w_dest.write_bytes(content)
             written.append(fname)
 
         # Ensure local version.json reflects the applied target version

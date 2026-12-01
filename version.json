@@ -1,13 +1,14 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "released_at": "2026-12-01",
-  "title": "NebulaDesk v1.2.0 — Autonomous AI Agent Engine & Custom Agent Builder",
+  "title": "NebulaDesk v1.2.1 — Autonomous AI Agents, Hub Artwork & Auto-New Chat",
   "notes": [
-    "Autonomous multi-step AI Agent Engine (Plan -> Tool Call -> Observe -> Verified Report) with live SSE timeline",
-    "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents with selectable tool permissions",
-    "6 real executable agent tools: Live Web Search, URL Reader, Python Sandbox, Search Notebooks, Save Notebook & Agent Workspace",
-    "Custom studio artwork added to all 19 Students, Images & Videos Hub cards",
-    "Fixed Windows taskbar app icon (/favicon.ico, 256px PNG, Web App Manifest) & always-visible topbar profile avatar"
+    "Autonomous multi-step AI Agent Engine (Plan -> Tool Call -> Observe -> Verified Report) with 6 sandboxed tools",
+    "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents in PostgreSQL",
+    "Auto-New Chat when switching sidebar functions (AI Agents, Students, Images, Videos, Library, Customise)",
+    "Custom studio artwork images added to all 19 Students, Images & Videos Hub cards",
+    "Windows taskbar app icon fixed (/favicon.ico, 256px PNG, Web App Manifest) & always-visible topbar profile avatar",
+    "Removed Admin shortcut from user top bar & resolved all Pyright/HTML/JS IDE diagnostics"
   ],
   "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.0.0_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main"
