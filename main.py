@@ -2258,6 +2258,263 @@ async def get_user_library(
 
 
 # ============================================================================
+# High-Accuracy Khmer Translation & Bilingual Bridge (Markdown-Safe)
+# ============================================================================
+
+KHMER_SCRIPT_REGEX = re.compile(r"[\u1780-\u17FF]")
+
+TRANSLATE_TO_KHMER_REGEX = re.compile(
+    r"(?:\btranslate\b[\s\S]{0,40}\b(?:to|into|in)\s+khmer\b"
+    r"|\bkhmer\s+translation\b"
+    r"|បកប្រែ[\s\S]{0,20}(?:ជា|ទៅ)?(?:ភាសា)?ខ្មែរ"
+    r"|ប្រែជា(?:ភាសា)?ខ្មែរ)",
+    re.IGNORECASE,
+)
+
+RESPOND_IN_KHMER_REGEX = re.compile(
+    r"(?:\b(?:answer|reply|respond|explain|write|speak|talk|say|summarize|summary)\s+(?:me\s+)?(?:in|to|into)\s+khmer\b"
+    r"|\bin\s+khmer\b"
+    r"|ជាភាសាខ្មែរ|និយាយខ្មែរ|ឆ្លើយជាខ្មែរ)",
+    re.IGNORECASE,
+)
+
+ASK_ENGLISH_REGEX = re.compile(
+    r"\b(?:translate|explain|answer|write|in|to|into)\s+english\b",
+    re.IGNORECASE,
+)
+
+TECH_TERMS_KEEP = {
+    "python", "typescript", "javascript", "go", "golang", "java", "rust",
+    "c", "c++", "c#", "php", "ruby", "swift", "kotlin", "dart", "flutter",
+    "react", "next.js", "nextjs", "vue", "angular", "node.js", "nodejs",
+    "html", "css", "html/css", "sql", "postgresql", "postgres", "mysql",
+    "mongodb", "redis", "fastapi", "django", "flask", "express", "docker",
+    "kubernetes", "git", "github", "linux", "windows", "macos", "api",
+    "rest", "graphql", "json", "yaml", "xml", "http", "https", "url",
+    "svg", "png", "jwt", "oauth", "ollama", "openai", "nebulachat", "nebuladesk",
+}
+
+
+def translate_text_google(text: str, sl: str = "auto", tl: str = "km") -> str:
+    """Translate text cleanly via Google Neural Machine Translation endpoint."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    try:
+        url = (
+            f"https://translate.googleapis.com/translate_a/single"
+            f"?client=gtx&sl={urllib.parse.quote(sl)}&tl={urllib.parse.quote(tl)}&dt=t"
+        )
+        body = urllib.parse.urlencode({"q": cleaned}).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            return "".join(seg[0] for seg in data[0] if isinstance(seg, list) and seg and seg[0])
+    except Exception as exc:
+        logger.warning("Khmer neural translation fallback triggered: %s", exc)
+    return cleaned
+
+
+def _translate_batch_lines(lines: List[str], sl: str = "auto", tl: str = "km") -> List[str]:
+    """Batch-translate a list of short strings quickly while preserving 1-to-1 alignment."""
+    if not lines:
+        return []
+    out = list(lines)
+    indices: List[int] = []
+    payloads: List[str] = []
+
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.lower() in TECH_TERMS_KEEP:
+            continue
+        if re.fullmatch(r"[\d\s.,:%+\-*/()\[\]|#`~_=<>!?]+", stripped):
+            continue
+        if stripped.startswith(("http://", "https://")):
+            continue
+        indices.append(idx)
+        payloads.append(stripped)
+
+    if not payloads:
+        return out
+
+    # Translate in safe batches separated by a clear newline boundary
+    batch_start = 0
+    while batch_start < len(payloads):
+        batch_items: List[str] = []
+        batch_indices: List[int] = []
+        char_count = 0
+        while batch_start < len(payloads):
+            item = payloads[batch_start].replace("\n", " ")
+            if batch_items and char_count + len(item) + 1 > 2200:
+                break
+            batch_items.append(item)
+            batch_indices.append(indices[batch_start])
+            char_count += len(item) + 1
+            batch_start += 1
+
+        joined = "\n".join(batch_items)
+        translated_joined = translate_text_google(joined, sl=sl, tl=tl)
+        translated_parts = translated_joined.split("\n")
+
+        if len(translated_parts) == len(batch_items):
+            for bi, tr_val in zip(batch_indices, translated_parts):
+                out[bi] = tr_val.strip() or out[bi]
+        else:
+            # Safe per-item fallback if line count shifted
+            for bi, orig_val in zip(batch_indices, batch_items):
+                out[bi] = translate_text_google(orig_val, sl=sl, tl=tl) or out[bi]
+
+    return out
+
+
+def _protect_inline_tokens(text: str) -> tuple[str, List[tuple[str, str]]]:
+    """Temporarily replace inline code and URLs with opaque tokens so translation keeps them intact."""
+    tokens: List[tuple[str, str]] = []
+
+    def _stash(match: re.Match) -> str:
+        key = f"ZXQTOKEN{len(tokens)}ZXQ"
+        tokens.append((key, match.group(0)))
+        return key
+
+    protected = re.sub(r"`[^`\n]+`", _stash, text)
+    protected = re.sub(r"https?://[^\s\)\]>\"']+", _stash, protected)
+    return protected, tokens
+
+
+def _restore_inline_tokens(text: str, tokens: List[tuple[str, str]]) -> str:
+    restored = text
+    for key, orig in tokens:
+        restored = re.sub(re.escape(key), lambda _m, v=orig: v, restored, flags=re.I)
+    return restored
+
+
+def translate_markdown_safe(markdown_text: str, sl: str = "auto", tl: str = "km") -> str:
+    """Translate Markdown to Khmer (or English) while preserving code blocks, tables, URLs, and formatting."""
+    if not (markdown_text or "").strip():
+        return markdown_text
+
+    # Split into fenced code blocks vs prose segments
+    segments = re.split(r"(```[\s\S]*?```)", markdown_text)
+    result_segments: List[str] = []
+
+    for seg in segments:
+        if seg.startswith("```"):
+            result_segments.append(seg)
+            continue
+
+        lines = seg.splitlines()
+        # Collect translatable slots (table cells + normal lines) for fast batched translation
+        slot_texts: List[str] = []
+        slot_tokens: List[List[tuple[str, str]]] = []
+        line_plans: List[Dict[str, Any]] = []
+
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                line_plans.append({"kind": "raw", "value": line})
+                continue
+
+            # Markdown table separator row (| --- | :---: |)
+            if stripped.startswith("|") and re.fullmatch(r"[\|\s:\-]+", stripped):
+                line_plans.append({"kind": "raw", "value": line})
+                continue
+
+            # Markdown table data / header row
+            if stripped.startswith("|") and stripped.count("|") >= 2:
+                has_trailing = stripped.endswith("|")
+                inner = stripped[1:-1] if has_trailing else stripped[1:]
+                cells = inner.split("|")
+                cell_slots: List[int] = []
+                for cell in cells:
+                    prot, toks = _protect_inline_tokens(cell.strip())
+                    cell_slots.append(len(slot_texts))
+                    slot_texts.append(prot)
+                    slot_tokens.append(toks)
+                line_plans.append({"kind": "table", "slots": cell_slots, "trailing": has_trailing})
+                continue
+
+            # Heading / Bullet / Numbered list prefix preservation
+            prefix_m = re.match(r"^(\s*(?:#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s+))(.*)$", line)
+            if prefix_m:
+                prefix, body = prefix_m.group(1), prefix_m.group(2)
+            else:
+                prefix, body = "", line
+
+            prot, toks = _protect_inline_tokens(body)
+            slot_idx = len(slot_texts)
+            slot_texts.append(prot)
+            slot_tokens.append(toks)
+            line_plans.append({"kind": "line", "prefix": prefix, "slot": slot_idx})
+
+        translated_slots = _translate_batch_lines(slot_texts, sl=sl, tl=tl)
+
+        rebuilt_lines: List[str] = []
+        for plan in line_plans:
+            kind = plan["kind"]
+            if kind == "raw":
+                rebuilt_lines.append(plan["value"])
+            elif kind == "table":
+                tr_cells = [
+                    _restore_inline_tokens(translated_slots[si], slot_tokens[si])
+                    for si in plan["slots"]
+                ]
+                row_str = "| " + " | ".join(tr_cells) + (" |" if plan["trailing"] else "")
+                rebuilt_lines.append(row_str)
+            else:
+                si = plan["slot"]
+                tr_body = _restore_inline_tokens(translated_slots[si], slot_tokens[si])
+                rebuilt_lines.append(f"{plan['prefix']}{tr_body}")
+
+        result_segments.append("\n".join(rebuilt_lines))
+
+    return "".join(result_segments)
+
+
+def extract_direct_khmer_translation_target(
+    message: str,
+    history_rows: List[Dict[str, Any]],
+) -> Optional[str]:
+    """If user asks 'translate to khmer', return the text to translate (inline or previous assistant reply)."""
+    msg = (message or "").strip()
+    if not TRANSLATE_TO_KHMER_REGEX.search(msg):
+        return None
+
+    # Check if user provided inline text after a colon or newline (e.g. "translate to khmer: Hello world")
+    colon_m = re.search(r"[:\n]\s*([\s\S]+)$", msg)
+    if colon_m and len(colon_m.group(1).strip()) >= 3:
+        return colon_m.group(1).strip()
+
+    # Check if user wrote "translate <text> to khmer"
+    between_m = re.match(
+        r"^(?:please\s+)?translate\s+([\s\S]+?)\s+(?:to|into|in)\s+khmer\s*[.!?]*$",
+        msg,
+        re.IGNORECASE,
+    )
+    if between_m:
+        candidate = between_m.group(1).strip(" \"'")
+        if candidate.lower() not in {"this", "it", "that", "above", "all", "everything", "the text", "the answer", "the table", "the message"} and len(candidate) >= 3:
+            return candidate
+
+    # Otherwise translate the most recent assistant message in this conversation
+    for row in reversed(history_rows):
+        if row["role"] == "assistant" and (row.get("content") or "").strip():
+            return row["content"].strip()
+
+    return None
+
+
+# ============================================================================
 # Streaming AI Chat Endpoint (SSE + Full PostgreSQL Memory)
 # ============================================================================
 
@@ -2567,6 +2824,21 @@ async def chat_stream(
 
     session_meta = serialize_session(session_row)
 
+    # Check if this is a direct "translate to khmer" request OR a Khmer-language conversation
+    direct_khmer_source = extract_direct_khmer_translation_target(payload.message, history_rows)
+    user_has_khmer = bool(KHMER_SCRIPT_REGEX.search(payload.message))
+    wants_khmer_output = (
+        direct_khmer_source is None
+        and active_tool not in {"image", "video"}
+        and not ASK_ENGLISH_REGEX.search(payload.message)
+        and (user_has_khmer or bool(RESPOND_IN_KHMER_REGEX.search(payload.message)))
+    )
+
+    if wants_khmer_output and user_has_khmer:
+        translated_user_en = await asyncio.to_thread(translate_markdown_safe, ai_user_message, "km", "en")
+        if translated_user_en:
+            ai_user_message = translated_user_en
+
     # Run context-aware live web search + remote URL inspection (uses recent chat topic for follow-ups like "yes show link now")
     if active_tool == "search":
         prior_user_msgs = [
@@ -2654,6 +2926,13 @@ async def chat_stream(
             "Write optimized, production-ready PostgreSQL queries, schema DDL, and composite indexes with clear explanations."
         )
 
+    if wants_khmer_output:
+        active_system_prompt += (
+            "\n\nBilingual Bridge Notice: Write your complete, clear, well-structured answer in natural English "
+            "(keeping code blocks, filenames, URLs, and Markdown tables clean). Our neural Khmer translator will "
+            "automatically convert your prose into fluent, accurate Khmer for the user."
+        )
+
     if active_system_prompt:
         openai_messages.append({"role": "system", "content": active_system_prompt})
 
@@ -2717,68 +2996,111 @@ async def chat_stream(
             yield sse_event({"type": "sources", "sources": public_sources})
 
         try:
-            stream = await ai_client.chat.completions.create(
-                model=active_model,
-                messages=openai_messages,
-                temperature=exec_plan["temperature"],
-                max_tokens=exec_plan["max_tokens"],
-                stream=True,
-            )
-
-            # For Create Image mode, buffer the opening ~90 chars so we can catch & replace any text-model refusal cleanly
-            image_guard_active = active_tool == "image"
-            image_guard_buffer: List[str] = []
-            image_guard_flushed = False
-            image_refused = False
-
-            async for chunk in stream:
-                if await request.is_disconnected():
-                    logger.info("Client disconnected mid-stream for session %s.", session_uuid)
-                    break
-
-                if not chunk.choices:
-                    continue
-
-                delta = chunk.choices[0].delta
-                token = getattr(delta, "content", None)
-                if not token:
-                    continue
-
-                if image_guard_active and not image_guard_flushed:
-                    image_guard_buffer.append(token)
-                    probe_text = "".join(image_guard_buffer)
-                    if IMAGE_REFUSAL_REGEX.search(probe_text):
-                        image_refused = True
+            # Fast Path 1: Direct "translate to khmer" request — accurate neural Markdown translation (zero LLM gibberish!)
+            if direct_khmer_source is not None:
+                translated_md = await asyncio.to_thread(
+                    translate_markdown_safe,
+                    direct_khmer_source,
+                    "auto",
+                    "km",
+                )
+                final_khmer = f"នេះជាការបកប្រែជាភាសាខ្មែរ៖\n\n{translated_md}"
+                # Stream smoothly in clean chunks so the UI animates naturally
+                chunk_size = 180
+                for pos in range(0, len(final_khmer), chunk_size):
+                    piece = final_khmer[pos : pos + chunk_size]
+                    accumulated_chunks.append(piece)
+                    yield sse_event({"type": "delta", "content": piece})
+            elif wants_khmer_output:
+                # Path 2: Native Khmer Q&A bridge — generate smart English answer via Ollama, then neural-translate to accurate Khmer
+                en_parts: List[str] = []
+                stream = await ai_client.chat.completions.create(
+                    model=active_model,
+                    messages=openai_messages,
+                    temperature=exec_plan["temperature"],
+                    max_tokens=exec_plan["max_tokens"],
+                    stream=True,
+                )
+                async for chunk in stream:
+                    if await request.is_disconnected():
+                        logger.info("Client disconnected mid-stream for session %s.", session_uuid)
                         break
-                    if "<svg" in probe_text.lower() or "```svg" in probe_text.lower() or len(probe_text) >= 120:
-                        image_guard_flushed = True
-                        accumulated_chunks.append(probe_text)
-                        yield sse_event({"type": "delta", "content": probe_text})
-                else:
-                    accumulated_chunks.append(token)
-                    yield sse_event({"type": "delta", "content": token})
+                    if not chunk.choices:
+                        continue
+                    token = getattr(chunk.choices[0].delta, "content", None)
+                    if token:
+                        en_parts.append(token)
+                en_full = "".join(en_parts).strip()
+                if en_full:
+                    km_full = await asyncio.to_thread(translate_markdown_safe, en_full, "en", "km")
+                    chunk_size = 180
+                    for pos in range(0, len(km_full), chunk_size):
+                        piece = km_full[pos : pos + chunk_size]
+                        accumulated_chunks.append(piece)
+                        yield sse_event({"type": "delta", "content": piece})
+            else:
+                stream = await ai_client.chat.completions.create(
+                    model=active_model,
+                    messages=openai_messages,
+                    temperature=exec_plan["temperature"],
+                    max_tokens=exec_plan["max_tokens"],
+                    stream=True,
+                )
 
-            if image_guard_active:
-                if not image_guard_flushed and not image_refused and image_guard_buffer:
-                    probe_text = "".join(image_guard_buffer)
-                    if IMAGE_REFUSAL_REGEX.search(probe_text):
-                        image_refused = True
-                    else:
-                        accumulated_chunks.append(probe_text)
-                        yield sse_event({"type": "delta", "content": probe_text})
+                # For Create Image mode, buffer the opening ~90 chars so we can catch & replace any text-model refusal cleanly
+                image_guard_active = active_tool == "image"
+                image_guard_buffer: List[str] = []
+                image_guard_flushed = False
+                image_refused = False
 
-                final_so_far = "".join(accumulated_chunks)
-                has_valid_svg = "<svg" in final_so_far.lower() and "</svg>" in final_so_far.lower()
-                if image_refused or not has_valid_svg:
-                    fallback_svg = build_fallback_svg_artwork(payload.message, attached_palette)
-                    if image_refused or not accumulated_chunks:
-                        accumulated_chunks.clear()
-                        accumulated_chunks.append(fallback_svg)
-                        yield sse_event({"type": "delta", "content": fallback_svg})
+                async for chunk in stream:
+                    if await request.is_disconnected():
+                        logger.info("Client disconnected mid-stream for session %s.", session_uuid)
+                        break
+
+                    if not chunk.choices:
+                        continue
+
+                    delta = chunk.choices[0].delta
+                    token = getattr(delta, "content", None)
+                    if not token:
+                        continue
+
+                    if image_guard_active and not image_guard_flushed:
+                        image_guard_buffer.append(token)
+                        probe_text = "".join(image_guard_buffer)
+                        if IMAGE_REFUSAL_REGEX.search(probe_text):
+                            image_refused = True
+                            break
+                        if "<svg" in probe_text.lower() or "```svg" in probe_text.lower() or len(probe_text) >= 120:
+                            image_guard_flushed = True
+                            accumulated_chunks.append(probe_text)
+                            yield sse_event({"type": "delta", "content": probe_text})
                     else:
-                        addon = "\n\n" + fallback_svg
-                        accumulated_chunks.append(addon)
-                        yield sse_event({"type": "delta", "content": addon})
+                        accumulated_chunks.append(token)
+                        yield sse_event({"type": "delta", "content": token})
+
+                if image_guard_active:
+                    if not image_guard_flushed and not image_refused and image_guard_buffer:
+                        probe_text = "".join(image_guard_buffer)
+                        if IMAGE_REFUSAL_REGEX.search(probe_text):
+                            image_refused = True
+                        else:
+                            accumulated_chunks.append(probe_text)
+                            yield sse_event({"type": "delta", "content": probe_text})
+
+                    final_so_far = "".join(accumulated_chunks)
+                    has_valid_svg = "<svg" in final_so_far.lower() and "</svg>" in final_so_far.lower()
+                    if image_refused or not has_valid_svg:
+                        fallback_svg = build_fallback_svg_artwork(payload.message, attached_palette)
+                        if image_refused or not accumulated_chunks:
+                            accumulated_chunks.clear()
+                            accumulated_chunks.append(fallback_svg)
+                            yield sse_event({"type": "delta", "content": fallback_svg})
+                        else:
+                            addon = "\n\n" + fallback_svg
+                            accumulated_chunks.append(addon)
+                            yield sse_event({"type": "delta", "content": addon})
 
         except AuthenticationError:
             logger.error("AI provider authentication failed. Check OPENAI_API_KEY.")
