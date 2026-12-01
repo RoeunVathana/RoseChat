@@ -5200,8 +5200,9 @@ async def run_autonomous_ai_agent(
 
             total_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
 
-            # Persist run history in PostgreSQL
+            # Persist run history AND create a clean New Chat session so it appears in Recent chats
             run_id = ""
+            created_session_meta: Optional[Dict[str, Any]] = None
             try:
                 with get_db_cursor() as cur:
                     ensure_agents_schema(cur)
@@ -5224,6 +5225,28 @@ async def run_autonomous_ai_agent(
                     saved_run = cur.fetchone()
                     if saved_run:
                         run_id = str(saved_run["id"])
+
+                    agent_chat_title = f"{agent_cfg.get('avatar', '🤖')} {derive_session_title(goal)}"[:255]
+                    cur.execute(
+                        """
+                        INSERT INTO chat_sessions (user_id, title)
+                        VALUES (%s, %s)
+                        RETURNING id, title, created_at, updated_at
+                        """,
+                        (user_id, agent_chat_title),
+                    )
+                    sess_row = cur.fetchone()
+                    if sess_row:
+                        sess_id = str(sess_row["id"])
+                        cur.execute(
+                            "INSERT INTO chat_messages (session_id, role, content) VALUES (%s, 'user', %s)",
+                            (sess_id, f"[AI Agent: {agent_cfg['name']}]\n{goal}"),
+                        )
+                        cur.execute(
+                            "INSERT INTO chat_messages (session_id, role, content) VALUES (%s, 'assistant', %s)",
+                            (sess_id, final_answer),
+                        )
+                        created_session_meta = serialize_session(sess_row)
             except Exception as db_exc:
                 logger.warning("Could not persist agent_run: %s", db_exc)
 
@@ -5234,6 +5257,7 @@ async def run_autonomous_ai_agent(
                     "content": final_answer,
                     "steps": steps_trace,
                     "duration_ms": total_ms,
+                    "session": created_session_meta,
                 }
             )
         except Exception as exc:

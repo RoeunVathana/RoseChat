@@ -10420,8 +10420,16 @@ ${S_CLOSE}`;
       }
 
       function showHubView(viewKey, keepBottomComposer = false) {
+        if (state.isStreaming && state.abortController) {
+          state.abortController.abort();
+        }
+        // Switching sidebar functions always starts a fresh New Chat context
+        // so prompts sent from Students / Images / Videos / AI Agents never overwrite old chats
+        state.activeSessionId = null;
+        state.messages = [];
         currentHubView = viewKey;
         setSidebarNavActive(viewKey);
+        renderSessionList();
         els.welcomeScreen.style.display = 'none';
         els.messagesList.hidden = true;
         studioHubView.hidden = false;
@@ -10562,12 +10570,18 @@ ${S_CLOSE}`;
           notebookContentInput.value = '# Course Syllabus\n\n## Week 1–2: Core Foundations\n- Paste your syllabus topics here\n\n## Key Exam Dates & Deadlines\n- Midterm:\n- Final Project:\n';
         });
         document.getElementById('stuExploreBtn').addEventListener('click', () => {
+          state.activeSessionId = null;
+          state.messages = [];
           sendMessage('Take me on an interactive, immersive visual exploration of how Neural Networks learn — use analogies, visual diagrams, and ask me a question at each step.');
         });
         document.getElementById('stuQuizBtn').addEventListener('click', () => {
+          state.activeSessionId = null;
+          state.messages = [];
           sendMessage('Quiz me with 5 interactive multiple-choice questions on Computer Science & Algorithms (one question at a time, wait for my answer, and explain why).');
         });
         document.getElementById('stuFlashcardsBtn').addEventListener('click', () => {
+          state.activeSessionId = null;
+          state.messages = [];
           sendMessage('Create 10 active-recall study flashcards (Front Question + Back Answer) covering Databases, SQL Indexes, and REST APIs.');
         });
         document.getElementById('stuNewNotebookBtn').addEventListener('click', () => openNotebookModal(null));
@@ -10649,6 +10663,8 @@ ${S_CLOSE}`;
           }
           const aspect = document.getElementById('imgAspectSelect').value;
           const fmt = document.getElementById('imgFormatSelect').value;
+          state.activeSessionId = null;
+          state.messages = [];
           state.activeTool = 'image';
           renderComposerContextBar();
           sendMessage(`Create image: ${base}\nAspect Ratio: ${aspect}\nStyle / Format: ${fmt}`);
@@ -10768,6 +10784,8 @@ ${S_CLOSE}`;
           }
           const orient = document.getElementById('vidAspectSelect').value;
           const fmt = document.getElementById('vidFormatSelect').value;
+          state.activeSessionId = null;
+          state.messages = [];
           state.activeTool = 'video';
           renderComposerContextBar();
           sendMessage(`Create video: ${base}\nOrientation: ${orient}\nFormat: ${fmt}`);
@@ -11494,6 +11512,7 @@ ${S_CLOSE}`;
                   navigator.clipboard.writeText(ev.content || '');
                   showToast('Agent report copied!', 'success');
                 });
+                if (ev.session) upsertSession(ev.session);
                 await loadAgentsData();
                 await loadNotebooks();
               } else if (ev.type === 'error') {
@@ -11527,7 +11546,7 @@ ${S_CLOSE}`;
       // Wire up all Gemini Sidebar & Modal Listeners
       document.getElementById('tabSpaceChat').addEventListener('click', () => {
         setWorkspaceSpace('chat');
-        exitHubView();
+        startNewChat();
       });
       document.getElementById('tabSpaceSpark').addEventListener('click', () => {
         setWorkspaceSpace('spark');
