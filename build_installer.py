@@ -33,6 +33,7 @@ PAYLOAD_FILES = [
     "requirements.txt",
     ".env.example",
     "nebuladesk.ico",
+    "assets/nebuladesk-icon.png",
     "launch-nebuladesk.ps1",
     "launch-nebuladesk.vbs",
 ]

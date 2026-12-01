@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#7C3AED" />
   <title>NebulaChat — AI Studio & Project Builder</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/nebuladesk-icon.png" />
+  <link rel="apple-touch-icon" href="/nebuladesk-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
   <script>
     (function () {
       try {
@@ -5652,6 +5657,7 @@
             </svg>
           </button>
           <button id="topbarAuthBtn" class="btn-primary-sm">Sign In</button>
+          <button id="topbarProfileBtn" type="button" title="Account & Profile Settings" aria-label="Account profile" style="display: none; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid rgba(167, 139, 250, 0.55); background: linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);">U</button>
         </div>
       </header>
 
@@ -8039,12 +8045,19 @@
       }
 
       function renderAuthUI() {
+        const topProfileBtn = document.getElementById('topbarProfileBtn');
         if (state.user) {
           els.topbarAuthBtn.style.display = 'none';
           els.openPlansTopBtn.style.display = 'inline-flex';
           const shownName = state.user.display_name || state.user.username;
           els.welcomeHeading.textContent = `Welcome back, ${shownName}`;
           const initial = (shownName || state.user.email || 'U').charAt(0).toUpperCase();
+          if (topProfileBtn) {
+            topProfileBtn.style.display = 'inline-flex';
+            topProfileBtn.textContent = initial;
+            topProfileBtn.title = `${shownName} — Account & Settings`;
+            topProfileBtn.onclick = () => openSettingsModal('account');
+          }
           const planLabel = (state.usage && state.usage.plan_name) || 'Pro';
           els.sidebarFooter.innerHTML = `
             <div class="sidebar-profile-row">
@@ -8076,6 +8089,7 @@
         } else {
           els.topbarAuthBtn.style.display = 'inline-flex';
           els.openPlansTopBtn.style.display = 'none';
+          if (topProfileBtn) topProfileBtn.style.display = 'none';
           els.welcomeHeading.textContent = 'What would you like to build or ask?';
           els.sidebarFooter.innerHTML = `
             <button id="sidebarAuthBtn" class="btn-auth-sidebar">

@@ -1095,6 +1095,62 @@ async def serve_auth_page() -> FileResponse:
     return FileResponse(auth_path, media_type="text/html; charset=utf-8")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+@app.get("/nebuladesk.ico", include_in_schema=False)
+async def serve_favicon() -> FileResponse:
+    """Serve the NebulaDesk application icon for browser tabs and Windows taskbar."""
+    ico_path = BASE_DIR / "nebuladesk.ico"
+    if not ico_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Icon not found.")
+    return FileResponse(
+        ico_path,
+        media_type="image/x-icon",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/nebuladesk-icon.png", include_in_schema=False)
+async def serve_app_icon_png() -> FileResponse:
+    """Serve the 256x256 PNG NebulaDesk icon for PWA/Desktop window & taskbar."""
+    png_path = BASE_DIR / "assets" / "nebuladesk-icon.png"
+    if not png_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PNG icon not found.")
+    return FileResponse(
+        png_path,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/manifest.json", include_in_schema=False)
+async def serve_web_manifest() -> JSONResponse:
+    """Serve Web App Manifest so Chrome/Edge --app mode displays NebulaDesk's icon & title."""
+    return JSONResponse(
+        content={
+            "name": "NebulaDesk AI Studio",
+            "short_name": "NebulaDesk",
+            "start_url": "/",
+            "display": "standalone",
+            "background_color": "#09080C",
+            "theme_color": "#7C3AED",
+            "icons": [
+                {
+                    "src": "/nebuladesk-icon.png",
+                    "sizes": "256x256",
+                    "type": "image/png",
+                    "purpose": "any maskable",
+                },
+                {
+                    "src": "/favicon.ico",
+                    "sizes": "16x16 32x32 48x48 64x64 128x128 256x256",
+                    "type": "image/x-icon",
+                },
+            ],
+        },
+        media_type="application/manifest+json",
+    )
+
+
 @app.get("/assets/cards/{filename}", include_in_schema=False)
 async def serve_card_asset(filename: str) -> FileResponse:
     """Serve Studio Hub card images safely from assets/cards/."""
