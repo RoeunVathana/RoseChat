@@ -482,6 +482,54 @@
       border-color: rgba(15, 23, 42, 0.12);
       color: #334155;
     }
+
+    /* Multi-Device Responsive Rules (Desktop, Tablet, Mobile) */
+    .page-shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+
+    @media (max-width: 600px) {
+      .page-shell {
+        padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .top-brand {
+        font-size: 17px;
+      }
+
+      .auth-main {
+        padding: 20px 0;
+      }
+
+      .auth-box {
+        max-width: 100%;
+      }
+
+      .auth-heading {
+        font-size: 25px;
+        margin-bottom: 22px;
+      }
+
+      .provider-btn,
+      .continue-btn {
+        height: 48px;
+        font-size: 14.5px;
+      }
+
+      /* 16px prevents iOS Safari auto-zoom on form fields */
+      .pill-input {
+        height: 48px;
+        font-size: 16px;
+      }
+
+      .legal-card {
+        padding: 18px 16px;
+        max-height: 85dvh;
+        overflow-y: auto;
+      }
+    }
   </style>
 </head>
 <body>

@@ -4987,33 +4987,413 @@
     }
 
     /* ======================================================================
-       Responsive
+       Comprehensive Multi-Device Responsive System (Desktop, Tablet, Mobile)
        ====================================================================== */
-    @media (max-width: 820px) {
+    html,
+    body {
+      height: 100%;
+      height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      height: 100%;
+      height: 100dvh;
+    }
+
+    .main-area,
+    .chat-scroll {
+      min-width: 0;
+      overflow-x: hidden;
+    }
+
+    .markdown-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .composer-dock {
+      padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Large Tablet & Small Laptop (<= 1080px) */
+    @media (max-width: 1080px) {
+      :root {
+        --sidebar-width: 260px;
+      }
+
+      .sidebar {
+        width: 260px;
+        min-width: 260px;
+      }
+
+      .chat-scroll {
+        padding: 20px 16px 28px;
+      }
+
+      .plans-modal-card,
+      .settings-modal-card,
+      .library-modal-card {
+        max-width: 96vw;
+      }
+    }
+
+    /* Tablet & Portrait iPad (<= 860px) */
+    @media (max-width: 860px) {
       .sidebar {
         position: fixed;
         top: 0;
         left: 0;
         bottom: 0;
-        width: 286px;
-        min-width: 286px;
+        width: min(290px, 84vw);
+        min-width: min(290px, 84vw);
         transform: translateX(-100%);
         opacity: 1;
         pointer-events: auto;
+        box-shadow: 16px 0 48px rgba(0, 0, 0, 0.45);
       }
 
-      .sidebar.mobile-open { transform: translateX(0); }
+      .sidebar.mobile-open {
+        transform: translateX(0);
+      }
+
       .sidebar.collapsed {
-        width: 286px;
-        min-width: 286px;
+        width: min(290px, 84vw);
+        min-width: min(290px, 84vw);
         opacity: 1;
         pointer-events: auto;
       }
 
-      .starter-grid { grid-template-columns: 1fr; }
-      .message-row.user .message-bubble { max-width: 88%; }
-      .model-pill { display: none; }
-      .mode-badge { display: none; }
+      .topbar {
+        padding: 0 12px;
+        height: 56px;
+      }
+
+      .topbar-title {
+        font-size: 14px;
+        max-width: 44vw;
+      }
+
+      .model-pill,
+      .mode-badge {
+        display: none;
+      }
+
+      .starter-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .student-cards-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .image-templates-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .video-templates-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .lib-media-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .customise-grid,
+      .plans-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .message-row.user .message-bubble {
+        max-width: 88%;
+      }
+
+      .workspace-topbar {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .workspace-preview-frame {
+        height: 380px;
+      }
+
+      /* Mobile-safe popovers (never clip outside screen edges) */
+      .plus-popover,
+      .effort-popover,
+      .usage-popover {
+        max-width: calc(100vw - 24px);
+      }
+
+      .plus-submenu {
+        position: static;
+        margin: 4px 0 4px 12px;
+        box-shadow: none;
+        width: auto;
+      }
+
+      /* Settings modal converts sidebar nav into scrollable horizontal tabs */
+      .settings-modal-card {
+        flex-direction: column;
+        height: 90dvh;
+        max-height: 90dvh;
+      }
+
+      .settings-nav {
+        width: 100%;
+        min-width: 0;
+        max-height: none;
+        flex-direction: row;
+        align-items: center;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 12px;
+        gap: 6px;
+        border-right: none;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .settings-nav-title,
+      .settings-search,
+      .settings-group-label {
+        display: none;
+      }
+
+      .settings-nav-btn {
+        width: auto;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 7px 12px;
+      }
+
+      .settings-content {
+        padding: 18px 18px 26px;
+      }
+    }
+
+    /* Mobile Phones (<= 560px) */
+    @media (max-width: 560px) {
+      .topbar-right {
+        gap: 6px;
+      }
+
+      .btn-upgrade-pill {
+        padding: 0 10px;
+        height: 30px;
+        font-size: 11.5px;
+      }
+
+      .chat-scroll {
+        padding: 14px 10px 22px;
+      }
+
+      .welcome-screen {
+        min-height: auto;
+        padding: 6px 0 18px;
+      }
+
+      .welcome-logo {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        margin-bottom: 12px;
+      }
+
+      .welcome-title {
+        font-size: 22px;
+      }
+
+      .welcome-subtitle {
+        font-size: 13.5px;
+        margin-bottom: 16px;
+      }
+
+      .mode-switcher {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+      }
+
+      .mode-pill-btn {
+        justify-content: center;
+        padding: 8px 10px;
+        font-size: 12.5px;
+      }
+
+      .language-picker-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+      }
+
+      .message-row {
+        gap: 8px;
+      }
+
+      .msg-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+      }
+
+      .message-row.assistant .message-bubble {
+        padding: 13px 14px;
+        border-radius: 6px 16px 16px 16px;
+      }
+
+      .message-row.user .message-bubble {
+        max-width: 92%;
+        padding: 11px 14px;
+        font-size: 14.5px;
+      }
+
+      .build-progress-banner {
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 11.5px;
+        padding: 8px 10px;
+      }
+
+      .composer-dock {
+        padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .composer-toolbar {
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+
+      .composer-mode-group {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        max-width: 100%;
+        gap: 4px;
+      }
+
+      .mini-mode-btn {
+        white-space: nowrap;
+        font-size: 11.5px;
+        padding: 4px 8px;
+      }
+
+      .composer-pill {
+        padding: 7px 8px 7px 10px;
+        gap: 6px;
+        border-radius: 22px;
+      }
+
+      /* 16px prevents iOS Safari automatic zoom when focusing inputs */
+      .composer-textarea,
+      .studio-composer-box textarea,
+      .hub-search-pill input,
+      .customise-search-box input,
+      .form-input,
+      .settings-inline-input,
+      .settings-textarea {
+        font-size: 16px;
+      }
+
+      .plus-btn,
+      .mic-btn,
+      .voice-wave-btn,
+      .send-btn {
+        width: 34px;
+        height: 34px;
+      }
+
+      .effort-trigger {
+        height: 34px;
+        padding: 0 9px;
+        font-size: 12px;
+      }
+
+      .composer-hint {
+        display: none;
+      }
+
+      /* Full-Canvas Studio Hub Views on Small Phones */
+      .studio-hub-view {
+        padding: 8px 2px 26px;
+      }
+
+      .hub-search-pill {
+        height: 46px;
+        padding: 0 16px;
+        margin-bottom: 18px;
+      }
+
+      .student-cards-row {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .student-card-art {
+        height: 124px;
+        border-radius: 16px;
+      }
+
+      .student-notebook-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 16px;
+      }
+
+      .studio-composer-box {
+        padding: 14px;
+        border-radius: 20px;
+      }
+
+      .studio-selectors-row {
+        grid-template-columns: 1fr;
+      }
+
+      .image-templates-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .img-tpl-card {
+        height: 128px;
+        border-radius: 18px;
+      }
+
+      .video-templates-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .lib-media-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .customise-search-box {
+        width: 100%;
+      }
+
+      .modal-overlay {
+        padding: 10px;
+      }
+
+      .modal-card,
+      .plans-modal-card,
+      .library-modal-card,
+      .notebook-modal-card {
+        padding: 18px 16px;
+        border-radius: 18px;
+        max-height: 92dvh;
+      }
+
+      .settings-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .workspace-preview-frame {
+        height: 310px;
+      }
     }
   </style>
 </head>
@@ -6365,7 +6745,7 @@
       // Sidebar Collapse / Mobile Drawer
       // ======================================================================
       function isMobile() {
-        return window.innerWidth <= 820;
+        return window.innerWidth <= 860;
       }
 
       function toggleSidebar(forceState) {

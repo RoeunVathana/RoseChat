@@ -1107,13 +1107,181 @@
       gap: 14px;
     }
 
+    /* Mobile Hamburger Menu & Multi-Device Responsive System */
+    html,
+    body {
+      overflow-x: hidden;
+    }
+
+    .mobile-nav-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .mobile-nav-drawer {
+      display: none;
+      position: sticky;
+      top: 64px;
+      z-index: 39;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px 18px;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14);
+    }
+
+    .mobile-nav-drawer.open {
+      display: flex;
+    }
+
+    .mobile-nav-drawer a {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text);
+      text-decoration: none;
+      transition: background 150ms ease;
+    }
+
+    .mobile-nav-drawer a:hover {
+      background: var(--bg-subtle);
+    }
+
+    @media (max-width: 1024px) {
+      .container {
+        padding: 0 20px;
+      }
+
+      .hero-grid {
+        gap: 32px;
+      }
+    }
+
     @media (max-width: 920px) {
       .nav-links { display: none; }
-      .hero-grid, .split-showcase, .five-steps-grid, .account-split-modal {
-        grid-template-columns: 1fr;
+      .mobile-nav-btn { display: inline-flex; }
+      .hero-grid,
+      .split-showcase,
+      .five-steps-grid,
+      .account-split-modal,
+      .features-grid,
+      .bento-grid,
+      .live-demo-grid {
+        grid-template-columns: 1fr !important;
       }
       .floating-bottom-bar { display: none; }
-      .hero { padding: 38px 0 56px; }
+      .hero { padding: 34px 0 48px; }
+      .voxel-scene {
+        max-width: 520px;
+        margin: 0 auto;
+      }
+      .account-split-modal {
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 0 14px;
+      }
+
+      .navbar {
+        height: 60px;
+      }
+
+      .mobile-nav-drawer {
+        top: 60px;
+      }
+
+      .nav-right {
+        gap: 6px;
+      }
+
+      #navCreateAcctBtn {
+        display: none;
+      }
+
+      #navDownloadBtn {
+        padding: 0 12px;
+        height: 34px;
+        font-size: 12.5px;
+      }
+
+      .pill-control {
+        height: 34px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+
+      .hero-title {
+        font-size: clamp(32px, 9.5vw, 44px) !important;
+        line-height: 1.08;
+      }
+
+      .hero-subtitle,
+      .section-lead {
+        font-size: 14.5px;
+      }
+
+      .hero-actions,
+      .cta-download-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .hero-actions .btn-blue-pill,
+      .hero-actions .btn-outline-pill,
+      .cta-download-row .btn-blue-pill,
+      .cta-download-row .btn-outline-pill {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .section-title {
+        font-size: clamp(24px, 7vw, 32px) !important;
+      }
+
+      .band {
+        padding: 52px 0;
+      }
+
+      .themes-grid,
+      .theme-pills {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .acct-input {
+        font-size: 16px;
+      }
+
+      .floating-bot-btn {
+        right: 14px;
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        width: 48px;
+        height: 48px;
+      }
+
+      footer {
+        padding: 28px 0 calc(40px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .footer-inner {
+        flex-direction: column;
+        align-items: flex-start;
+      }
     }
   </style>
 </head>
@@ -1178,9 +1346,27 @@
           </svg>
           <span data-i18n="nav_download">Download</span>
         </button>
+
+        <button id="mobileNavBtn" type="button" class="mobile-nav-btn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <nav id="mobileNavDrawer" class="mobile-nav-drawer" aria-label="Mobile navigation">
+    <a href="#new" data-i18n="nav_new">New</a>
+    <a href="#see-it-work" data-i18n="nav_see">See it work</a>
+    <a href="#live-demo" data-i18n="nav_demo">Live demo</a>
+    <a href="#features" data-i18n="nav_features">Features</a>
+    <a href="#privacy" data-i18n="nav_privacy">Privacy</a>
+    <a href="#questions" data-i18n="nav_questions">Questions</a>
+    <a href="/auth/login?next=/app" data-i18n="nav_create">Create account</a>
+    <a href="/app" style="color: var(--blue); font-weight: 600;">Open Live AI Studio &rarr;</a>
+  </nav>
 
   <!-- Hero Section (Exact Video Composition + Waving Voxel Character on Download!) -->
   <section class="hero">
@@ -1821,6 +2007,21 @@
       document.getElementById('langToggleBtn').addEventListener('click', () => {
         applyLang(currentLang === 'en' ? 'km' : 'en');
       });
+
+      const mobileNavBtn = document.getElementById('mobileNavBtn');
+      const mobileNavDrawer = document.getElementById('mobileNavDrawer');
+      if (mobileNavBtn && mobileNavDrawer) {
+        mobileNavBtn.addEventListener('click', () => {
+          const isOpen = mobileNavDrawer.classList.toggle('open');
+          mobileNavBtn.setAttribute('aria-expanded', String(isOpen));
+        });
+        mobileNavDrawer.querySelectorAll('a').forEach((link) => {
+          link.addEventListener('click', () => {
+            mobileNavDrawer.classList.remove('open');
+            mobileNavBtn.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
 
       // ======================================================================
       // Real-Time 3D WebGL Voxel Developer Desk (Three.js) + Wave & Scroll 3D
