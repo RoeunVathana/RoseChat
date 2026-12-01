@@ -5103,81 +5103,180 @@
       font-size: 15px;
     }
 
-    /* 7. Autonomous AI Agents Studio Hub & Builder */
-    .agents-header-bar {
+    /* 7. Autonomous AI Agents Studio Hub & Builder — Luxury Glass Edition */
+    @keyframes agentSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes agentPulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(168, 85, 247, 0); }
+    }
+
+    .agents-studio-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 6px 4px 28px;
+    }
+
+    .agents-hero-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      padding: 24px 26px;
+      margin-bottom: 22px;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(168, 85, 247, 0.22) 0%, transparent 48%),
+        radial-gradient(circle at 88% 22%, rgba(236, 72, 153, 0.16) 0%, transparent 46%),
+        linear-gradient(155deg, #161522 0%, #101018 100%);
+      border: 1px solid rgba(167, 139, 250, 0.24);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 18px;
       flex-wrap: wrap;
-      margin-bottom: 20px;
+    }
+
+    .agents-hero-title {
+      font-size: clamp(22px, 2.4vw, 28px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      background: linear-gradient(125deg, #FFFFFF 0%, #E9D5FF 55%, #F9A8D4 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .agents-hero-sub {
+      font-size: 13.8px;
+      color: var(--text-secondary);
+      max-width: 560px;
+      line-height: 1.5;
+    }
+
+    .agents-stat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .agents-stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.8px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: #E2E8F0;
     }
 
     .agents-fleet-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 22px;
+      gap: 14px;
+      margin-bottom: 24px;
     }
 
     .agent-card {
       position: relative;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding: 15px 16px;
-      border-radius: 18px;
-      background: #17181E;
+      gap: 12px;
+      padding: 18px 18px 16px;
+      border-radius: 20px;
+      background: linear-gradient(160deg, rgba(28, 27, 40, 0.92) 0%, rgba(19, 18, 28, 0.96) 100%);
       border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       cursor: pointer;
       text-align: left;
-      transition: all var(--transition-fast);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .agent-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--ag-accent, #8B5CF6), transparent 85%);
+      opacity: 0.45;
+      transition: opacity 0.22s ease;
     }
 
     .agent-card:hover {
-      border-color: rgba(167, 139, 250, 0.42);
-      transform: translateY(-2px);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+      border-color: rgba(167, 139, 250, 0.44);
+      transform: translateY(-3px);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+
+    .agent-card:hover::before,
+    .agent-card.selected::before {
+      opacity: 1;
     }
 
     .agent-card.selected {
-      border-color: #8B5CF6;
-      background: linear-gradient(145deg, rgba(124, 58, 237, 0.18) 0%, #17181E 68%);
-      box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.45), 0 14px 32px rgba(124, 58, 237, 0.22);
+      border-color: rgba(168, 85, 247, 0.72);
+      background:
+        radial-gradient(circle at 0% 0%, rgba(139, 92, 246, 0.20) 0%, transparent 56%),
+        linear-gradient(160deg, rgba(31, 27, 48, 0.96) 0%, rgba(18, 17, 27, 0.98) 100%);
+      box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.36), 0 18px 40px rgba(124, 58, 237, 0.22);
+    }
+
+    .agent-active-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.5);
+      color: #E9D5FF;
+      white-space: nowrap;
     }
 
     .agent-card-top {
       display: flex;
-      align-items: center;
-      gap: 12px;
+      align-items: flex-start;
+      gap: 13px;
     }
 
     .agent-avatar-box {
-      width: 42px;
-      height: 42px;
-      border-radius: 13px;
+      width: 46px;
+      height: 46px;
+      border-radius: 15px;
       display: grid;
       place-items: center;
-      font-size: 20px;
+      font-size: 22px;
       flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
     }
 
     .agent-card-name {
-      font-size: 14.5px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 650;
       color: var(--text-primary);
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
     .agent-card-role {
-      font-size: 12.5px;
+      font-size: 12.6px;
       color: var(--text-secondary);
-      line-height: 1.4;
-      margin-top: 2px;
+      line-height: 1.45;
+      margin-top: 3px;
     }
 
     .agent-tools-row {
@@ -5187,85 +5286,231 @@
     }
 
     .agent-tool-chip {
-      font-size: 11.5px;
+      font-size: 11.4px;
       font-weight: 500;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #CBD5E1;
+      white-space: nowrap;
     }
 
     .agent-card-actions {
       position: absolute;
-      top: 10px;
-      right: 10px;
+      top: 12px;
+      right: 12px;
       display: flex;
       gap: 4px;
     }
 
     .agent-mission-box {
-      border-radius: 22px;
-      background: #17181E;
-      border: 1px solid rgba(139, 92, 246, 0.34);
-      padding: 16px 18px;
-      margin-bottom: 20px;
+      position: relative;
+      border-radius: 24px;
+      background: linear-gradient(160deg, rgba(24, 23, 35, 0.96) 0%, rgba(16, 15, 24, 0.98) 100%);
+      border: 1px solid rgba(167, 139, 250, 0.30);
+      padding: 18px 20px;
+      margin-bottom: 24px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.38);
+      gap: 14px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    .agent-mission-box:focus-within {
+      border-color: rgba(192, 132, 252, 0.62);
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16), 0 24px 56px rgba(0, 0, 0, 0.5);
+    }
+
+    .agent-mission-textarea {
+      width: 100%;
+      min-height: 86px;
+      padding: 13px 15px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(8, 8, 14, 0.55);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14.2px;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .agent-mission-textarea:focus {
+      border-color: rgba(168, 85, 247, 0.55);
+      background: rgba(8, 8, 14, 0.78);
     }
 
     .agent-mission-presets {
       display: flex;
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 8px;
     }
 
     .agent-preset-pill {
       font-size: 12px;
-      padding: 5px 11px;
+      font-weight: 500;
+      padding: 6px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.10);
       background: rgba(255, 255, 255, 0.04);
       color: var(--text-secondary);
       cursor: pointer;
       font-family: inherit;
-      transition: all var(--transition-fast);
+      white-space: nowrap;
+      transition: all 0.18s ease;
     }
 
     .agent-preset-pill:hover {
-      background: rgba(124, 58, 237, 0.2);
-      border-color: rgba(139, 92, 246, 0.45);
-      color: var(--text-primary);
+      background: rgba(139, 92, 246, 0.22);
+      border-color: rgba(167, 139, 250, 0.52);
+      color: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    .agent-mission-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .agent-launch-btn {
+      height: 40px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #7C3AED 0%, #A855F7 55%, #EC4899 100%);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(139, 92, 246, 0.42);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+
+    .agent-launch-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px rgba(168, 85, 247, 0.55);
+    }
+
+    .agent-launch-btn:disabled {
+      opacity: 0.58;
+      cursor: not-allowed;
+    }
+
+    .agent-stop-btn {
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      background: rgba(239, 68, 68, 0.16);
+      color: #FCA5A5;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .agent-stop-btn:hover {
+      background: rgba(239, 68, 68, 0.28);
+      color: #FFFFFF;
     }
 
     .agent-timeline {
+      position: relative;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 18px;
+      gap: 12px;
+      margin-bottom: 22px;
+      padding-left: 22px;
+    }
+
+    .agent-timeline::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 14px;
+      bottom: 14px;
+      width: 2px;
+      background: linear-gradient(180deg, rgba(168, 85, 247, 0.7), rgba(59, 130, 246, 0.35), rgba(34, 197, 94, 0.4));
+      border-radius: 2px;
     }
 
     .agent-step-card {
-      border-radius: 14px;
-      padding: 12px 14px;
-      background: #14151C;
+      position: relative;
+      border-radius: 16px;
+      padding: 13px 16px;
+      background: rgba(22, 22, 32, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 13px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    }
+
+    .agent-step-card::before {
+      content: '';
+      position: absolute;
+      left: -20px;
+      top: 17px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #A855F7;
+      border: 2px solid #09080C;
     }
 
     .agent-step-card.thinking {
-      border-color: rgba(139, 92, 246, 0.4);
-      background: rgba(124, 58, 237, 0.09);
+      border-color: rgba(168, 85, 247, 0.45);
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(22, 22, 34, 0.94));
+    }
+
+    .agent-step-card.thinking::before {
+      background: #C084FC;
+      animation: agentPulseGlow 1.5s infinite;
     }
 
     .agent-step-card.tool-ok {
       border-color: rgba(34, 197, 94, 0.34);
     }
 
+    .agent-step-card.tool-ok::before {
+      background: #4ADE80;
+    }
+
     .agent-step-card.tool-err {
-      border-color: rgba(239, 68, 68, 0.4);
+      border-color: rgba(239, 68, 68, 0.42);
+    }
+
+    .agent-step-card.tool-err::before {
+      background: #F87171;
+    }
+
+    .agent-spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(192, 132, 252, 0.28);
+      border-top-color: #C084FC;
+      display: inline-block;
+      animation: agentSpin 0.75s linear infinite;
+      flex-shrink: 0;
     }
 
     .agent-step-head {
@@ -5280,32 +5525,56 @@
     .agent-step-thought {
       margin-top: 6px;
       color: var(--text-secondary);
-      font-size: 12.5px;
-      line-height: 1.45;
+      font-size: 12.6px;
+      line-height: 1.5;
     }
 
     .agent-step-output {
-      margin-top: 8px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.32);
+      margin-top: 9px;
+      padding: 10px 13px;
+      border-radius: 11px;
+      background: rgba(6, 6, 12, 0.56);
       border: 1px solid rgba(255, 255, 255, 0.07);
       font-family: 'JetBrains Mono', monospace;
       font-size: 11.8px;
-      line-height: 1.5;
+      line-height: 1.55;
       color: #CBD5E1;
-      max-height: 180px;
+      max-height: 200px;
       overflow: auto;
       white-space: pre-wrap;
       word-break: break-word;
     }
 
     .agent-final-card {
-      border-radius: 18px;
-      padding: 18px 20px;
-      background: #171820;
-      border: 1px solid rgba(139, 92, 246, 0.36);
-      margin-bottom: 24px;
+      border-radius: 20px;
+      padding: 20px 22px;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(168, 85, 247, 0.14), transparent 46%),
+        linear-gradient(160deg, #181724 0%, #12121B 100%);
+      border: 1px solid rgba(168, 85, 247, 0.42);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+      margin-bottom: 26px;
+    }
+
+    .agent-run-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 16px;
+      background: rgba(23, 23, 33, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: all 0.18s ease;
+    }
+
+    .agent-run-row:hover {
+      border-color: rgba(167, 139, 250, 0.45);
+      background: rgba(34, 31, 52, 0.92);
+      transform: translateX(3px);
     }
 
     .agent-tool-toggle-grid {
@@ -5331,32 +5600,75 @@
       accent-color: #7C3AED;
     }
 
+    html[data-theme="light"] .agents-hero-card {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(168, 85, 247, 0.14) 0%, transparent 48%),
+        radial-gradient(circle at 88% 22%, rgba(236, 72, 153, 0.10) 0%, transparent 46%),
+        linear-gradient(155deg, #FFFFFF 0%, #F8FAFC 100%);
+      border-color: rgba(124, 58, 237, 0.18);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    }
+
+    html[data-theme="light"] .agents-hero-title {
+      background: linear-gradient(125deg, #0F172A 0%, #6D28D9 60%, #DB2777 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    html[data-theme="light"] .agents-stat-pill {
+      background: rgba(124, 58, 237, 0.07);
+      border-color: rgba(124, 58, 237, 0.16);
+      color: #4C1D95;
+    }
+
     html[data-theme="light"] .agent-card,
     html[data-theme="light"] .agent-mission-box,
     html[data-theme="light"] .agent-step-card,
-    html[data-theme="light"] .agent-final-card {
+    html[data-theme="light"] .agent-final-card,
+    html[data-theme="light"] .agent-run-row {
       background: #FFFFFF;
       border-color: rgba(15, 23, 42, 0.10);
-      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 6px 22px rgba(15, 23, 42, 0.05);
     }
 
     html[data-theme="light"] .agent-card.selected {
-      background: linear-gradient(145deg, rgba(124, 58, 237, 0.09) 0%, #FFFFFF 70%);
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.08) 0%, #FFFFFF 68%);
       border-color: #7C3AED;
+    }
+
+    html[data-theme="light"] .agent-active-badge {
+      background: rgba(124, 58, 237, 0.12);
+      color: #6D28D9;
+    }
+
+    html[data-theme="light"] .agent-mission-textarea {
+      background: #F8FAFC;
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #0F172A;
     }
 
     html[data-theme="light"] .agent-tool-chip,
     html[data-theme="light"] .agent-preset-pill,
     html[data-theme="light"] .agent-tool-check {
-      background: rgba(15, 23, 42, 0.04);
+      background: rgba(15, 23, 42, 0.045);
       border-color: rgba(15, 23, 42, 0.10);
       color: #334155;
+    }
+
+    html[data-theme="light"] .agent-step-card::before {
+      border-color: #FFFFFF;
     }
 
     html[data-theme="light"] .agent-step-output {
       background: #F8FAFC;
       border-color: rgba(15, 23, 42, 0.09);
       color: #1E293B;
+    }
+
+    html[data-theme="light"] .agent-stop-btn {
+      background: rgba(239, 68, 68, 0.10);
+      color: #DC2626;
     }
 
     @media (max-width: 720px) {
@@ -12114,79 +12426,93 @@ ${S_CLOSE}`;
         selectedAgentId = activeAgent.id;
 
         const fleetHtml = allAgents.length > 0
-          ? allAgents.map((ag) => `
-              <div class="agent-card${ag.id === selectedAgentId ? ' selected' : ''}" data-select-agent="${escapeHtml(ag.id)}" role="button" tabindex="0">
-                ${!ag.is_builtin ? `
-                  <div class="agent-card-actions">
-                    <button type="button" class="icon-btn" style="width:26px;height:26px;" data-edit-agent="${escapeHtml(ag.id)}" title="Edit agent">✏️</button>
-                    <button type="button" class="icon-btn" style="width:26px;height:26px;" data-del-agent="${escapeHtml(ag.id)}" title="Delete agent">🗑️</button>
-                  </div>
-                ` : ''}
-                <div class="agent-card-top">
-                  <div class="agent-avatar-box" style="background: ${escapeHtml(ag.accent || '#7C3AED')}24; border-color: ${escapeHtml(ag.accent || '#7C3AED')}66;">${escapeHtml(ag.avatar || '🤖')}</div>
-                  <div style="min-width: 0;">
-                    <div class="agent-card-name">
-                      <span>${escapeHtml(ag.name)}</span>
-                      <span class="beta-badge" style="font-size: 9.5px;">${ag.is_builtin ? 'BUILT-IN' : 'CUSTOM'}</span>
+          ? allAgents.map((ag) => {
+              const isSel = ag.id === selectedAgentId;
+              const acc = escapeHtml(ag.accent || '#8B5CF6');
+              return `
+                <div class="agent-card${isSel ? ' selected' : ''}" style="--ag-accent: ${acc};" data-select-agent="${escapeHtml(ag.id)}" role="button" tabindex="0">
+                  ${!ag.is_builtin ? `
+                    <div class="agent-card-actions">
+                      <button type="button" class="icon-btn" style="width:28px;height:28px;" data-edit-agent="${escapeHtml(ag.id)}" title="Edit agent">&#9999;&#65039;</button>
+                      <button type="button" class="icon-btn" style="width:28px;height:28px;" data-del-agent="${escapeHtml(ag.id)}" title="Delete agent">&#128465;&#65039;</button>
                     </div>
-                    <div class="agent-card-role">${escapeHtml(ag.role)}</div>
+                  ` : ''}
+                  <div class="agent-card-top">
+                    <div class="agent-avatar-box" style="background: ${acc}22; border-color: ${acc}66;">${escapeHtml(ag.avatar || '🤖')}</div>
+                    <div style="min-width: 0; flex: 1;">
+                      <div class="agent-card-name">
+                        <span>${escapeHtml(ag.name)}</span>
+                        ${isSel
+                          ? '<span class="agent-active-badge">&#10003; Active</span>'
+                          : `<span class="beta-badge" style="font-size: 9.5px;">${ag.is_builtin ? 'BUILT-IN' : 'CUSTOM'}</span>`}
+                      </div>
+                      <div class="agent-card-role">${escapeHtml(ag.role)}</div>
+                    </div>
+                  </div>
+                  <div class="agent-tools-row">
+                    ${(ag.tools || []).map((t) => `<span class="agent-tool-chip">${escapeHtml(AGENT_TOOL_LABELS[t] || t)}</span>`).join('')}
+                    <span class="agent-tool-chip">&#9889; Up to ${ag.max_steps || 5} steps</span>
                   </div>
                 </div>
-                <div class="agent-tools-row">
-                  ${(ag.tools || []).map((t) => `<span class="agent-tool-chip">${escapeHtml(AGENT_TOOL_LABELS[t] || t)}</span>`).join('')}
-                  <span class="agent-tool-chip">⚡ Up to ${ag.max_steps || 5} steps</span>
-                </div>
-              </div>
-            `).join('')
+              `;
+            }).join('')
           : `<div class="session-empty" style="grid-column: 1 / -1; padding: 28px;">Sign in to launch Autonomous AI Agents and build your own custom agents.</div>`;
 
         const runsHtml = (agentsPayload.recent_runs || []).length > 0
           ? (agentsPayload.recent_runs || []).map((run, idx) => `
-              <button type="button" class="lib-doc-row" data-view-run="${idx}" style="text-align: left; width: 100%;">
-                <div class="lib-doc-icon">🤖</div>
+              <button type="button" class="agent-run-row" data-view-run="${idx}">
+                <div class="agent-avatar-box" style="width: 38px; height: 38px; font-size: 18px; background: rgba(139, 92, 246, 0.16); border-color: rgba(167, 139, 250, 0.35);">&#129302;</div>
                 <div style="min-width: 0; flex: 1;">
-                  <div class="lib-doc-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(run.goal)}</div>
-                  <div class="lib-doc-date">${escapeHtml(run.agent_name)} &bull; ${(run.steps || []).length} steps &bull; ${(run.duration_ms / 1000).toFixed(1)}s &bull; ${escapeHtml(formatDocTimestamp(run.created_at))}</div>
+                  <div class="lib-doc-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.8px;">${escapeHtml(run.goal)}</div>
+                  <div class="lib-doc-date" style="margin-top: 2px;">${escapeHtml(run.agent_name)} &bull; ${(run.steps || []).length} steps &bull; ${(run.duration_ms / 1000).toFixed(1)}s</div>
                 </div>
+                <span style="font-size: 11.5px; color: var(--text-muted); white-space: nowrap;">${escapeHtml(formatDocTimestamp(run.created_at))}</span>
               </button>
             `).join('')
-          : '<div class="session-empty" style="padding: 18px;">No autonomous agent missions run yet — launch your first mission above!</div>';
+          : '<div class="session-empty" style="padding: 20px;">No autonomous agent missions run yet — launch your first mission above!</div>';
 
         studioHubView.innerHTML = `
-          <div style="max-width: 840px; margin: 0 auto;">
-            <div class="agents-header-bar">
+          <div class="agents-studio-shell">
+            <div class="agents-hero-card">
               <div>
-                <h1 class="hub-page-heading" style="margin-bottom: 4px;">Autonomous AI Agents</h1>
-                <p style="font-size: 13.5px; color: var(--text-secondary);">Plan, run Python code, search live websites, read URLs, and save verified reports automatically.</p>
+                <h1 class="agents-hero-title">Autonomous AI Agents</h1>
+                <p class="agents-hero-sub">Select a specialist or build your own agent to plan, run Python in a sandbox, search live websites, read URLs, and deliver verified reports.</p>
+                <div class="agents-stat-pills">
+                  <span class="agents-stat-pill">&#129302; ${allAgents.length || 4} Agents Ready</span>
+                  <span class="agents-stat-pill">&#128736;&#65039; 6 Executable Tools</span>
+                  <span class="agents-stat-pill">&#9889; Multi-Step ReAct Engine</span>
+                </div>
               </div>
-              <button id="openBuildAgentBtn" type="button" class="btn-primary-sm" style="height: 38px; padding: 0 16px;">+ Build New Agent</button>
+              <button id="openBuildAgentBtn" type="button" class="agent-launch-btn" style="height: 42px; padding: 0 20px;">+ Build New Agent</button>
             </div>
 
             <div class="agents-fleet-grid" id="agentsFleetGrid">${fleetHtml}</div>
 
             <div class="agent-mission-box">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-                <div style="font-size: 13.5px; font-weight: 600; color: var(--text-primary);">
-                  Active Agent: <span style="color: var(--accent-light);">${escapeHtml(activeAgent.avatar || '🤖')} ${escapeHtml(activeAgent.name)}</span>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span class="agent-avatar-box" style="width: 34px; height: 34px; font-size: 16px; border-radius: 10px; background: ${escapeHtml(activeAgent.accent || '#8B5CF6')}24; border-color: ${escapeHtml(activeAgent.accent || '#8B5CF6')}66;">${escapeHtml(activeAgent.avatar || '🤖')}</span>
+                  <div>
+                    <div style="font-size: 13.5px; font-weight: 650; color: var(--text-primary);">${escapeHtml(activeAgent.name)}</div>
+                    <div style="font-size: 11.5px; color: var(--text-secondary);">Active Autonomous Specialist &bull; Ctrl+Enter to launch</div>
+                  </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <select id="agentRunStepsSelect" class="studio-select" style="height: 32px; font-size: 12px;">
-                    <option value="3">Max 3 steps</option>
-                    <option value="4">Max 4 steps</option>
-                    <option value="5" selected>Max 5 steps</option>
-                    <option value="6">Max 6 steps</option>
-                  </select>
-                </div>
+                <select id="agentRunStepsSelect" class="studio-select" style="height: 34px; font-size: 12.5px; padding: 0 14px;">
+                  <option value="3">Max 3 steps</option>
+                  <option value="4">Max 4 steps</option>
+                  <option value="5" selected>Max 5 steps</option>
+                  <option value="6">Max 6 steps</option>
+                </select>
               </div>
-              <textarea id="agentGoalInput" rows="3" class="settings-textarea" style="min-height: 78px; margin: 0;" placeholder="Give your AI Agent a multi-step mission (e.g., 'Research top Python web frameworks, benchmark pros/cons, and save a summary to my Notebooks')..."></textarea>
+              <textarea id="agentGoalInput" rows="3" class="agent-mission-textarea" placeholder="Describe a complex goal for your AI Agent (e.g., 'Design an e-commerce PostgreSQL schema, verify SQL queries in Python, and save to Notebooks')..."></textarea>
               <div class="agent-mission-presets">
                 ${AGENT_MISSION_PRESETS.map((p, idx) => `<button type="button" class="agent-preset-pill" data-agent-preset="${idx}">${escapeHtml(p.label)}</button>`).join('')}
               </div>
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-                <span id="agentStatusLine" style="font-size: 12.5px; color: var(--text-secondary);">Ready — agent will autonomously plan, run tools, verify results &amp; report back.</span>
-                <div style="display: flex; gap: 8px;">
-                  <button id="stopAgentRunBtn" type="button" class="btn-danger-pill" style="display: none;">Stop Agent</button>
-                  <button id="launchAgentRunBtn" type="button" class="btn-primary-sm" style="height: 38px; padding: 0 18px;">⚡ Launch AI Agent</button>
+              <div class="agent-mission-footer">
+                <span id="agentStatusLine" style="font-size: 12.5px; color: var(--text-secondary); flex: 1; min-width: 200px;">Ready — agent will plan, execute tools, verify results &amp; deliver a structured report.</span>
+                <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+                  <button id="stopAgentRunBtn" type="button" class="agent-stop-btn" style="display: none;">&#9209; Stop Agent</button>
+                  <button id="launchAgentRunBtn" type="button" class="agent-launch-btn">&#9889; Launch AI Agent</button>
                 </div>
               </div>
             </div>
@@ -12395,7 +12721,7 @@ ${S_CLOSE}`;
                 removeThinking();
                 thinkingCard = document.createElement('div');
                 thinkingCard.className = 'agent-step-card thinking';
-                thinkingCard.innerHTML = `<div class="agent-step-head"><span>🧠 ${escapeHtml(ev.message)}</span></div>`;
+                thinkingCard.innerHTML = `<div class="agent-step-head"><span style="display:inline-flex;align-items:center;gap:9px;"><span class="agent-spinner"></span><span>${escapeHtml(ev.message)}</span></span></div>`;
                 timelineEl.appendChild(thinkingCard);
                 statusLine.textContent = ev.message;
               } else if (ev.type === 'tool_call') {
@@ -12405,7 +12731,7 @@ ${S_CLOSE}`;
                 card.id = `agentStep_${ev.step}`;
                 card.innerHTML = `
                   <div class="agent-step-head">
-                    <span>🔧 Step ${ev.step}: Running ${escapeHtml(AGENT_TOOL_LABELS[ev.tool] || ev.tool)}...</span>
+                    <span style="display:inline-flex;align-items:center;gap:9px;"><span class="agent-spinner"></span><span>Step ${ev.step}: Running ${escapeHtml(AGENT_TOOL_LABELS[ev.tool] || ev.tool)}...</span></span>
                     <span style="font-size:11.5px;opacity:0.75;">executing</span>
                   </div>
                   <div class="agent-step-thought">${escapeHtml(ev.thought || '')}</div>
