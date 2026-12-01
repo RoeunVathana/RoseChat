@@ -1,15 +1,14 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "released_at": "2026-12-01",
-  "title": "NebulaDesk v1.1.0 — Drive-Picker Wizard, Safe Auto-Updater & AI Admin Console",
+  "title": "NebulaDesk v1.2.0 — Autonomous AI Agent Engine & Custom Agent Builder",
   "notes": [
-    "4-step Windows installer wizard: pick any PC drive (C:, D:, E:) or browse folder",
-    "Zero-data-loss live auto-updater: preserves .env, accounts, chats, notebooks & credits",
-    "Full AI Admin Management Dashboard (/admin) with live Ollama model & feature controls",
-    "6 Full-Canvas Studio Hubs (Search, Students, Images, Videos, Library, Customise)",
-    "Markdown-safe Khmer Neural Translation & Live Remote Website Lookup"
+    "Autonomous multi-step AI Agent Engine (Plan -> Tool Call -> Observe -> Verified Report) with live SSE timeline",
+    "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents with selectable tool permissions",
+    "6 real executable agent tools: Live Web Search, URL Reader, Python Sandbox, Search Notebooks, Save Notebook & Agent Workspace",
+    "Custom studio artwork added to all 19 Students, Images & Videos Hub cards",
+    "Fixed Windows taskbar app icon (/favicon.ico, 256px PNG, Web App Manifest) & always-visible topbar profile avatar"
   ],
   "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.0.0_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main"
 }
-

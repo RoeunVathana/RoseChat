@@ -4342,6 +4342,7 @@ async def apply_safe_in_place_update(
     with get_db_cursor() as cur:
         ensure_admin_schema(cur)
         ensure_notebooks_table(cur)
+        ensure_agents_schema(cur)
 
     return {
         "status": "updated",
@@ -4389,6 +4390,865 @@ async def admin_publish_update(
         "version": ver,
         "title": payload.title.strip(),
     }
+
+
+# ============================================================================
+# Autonomous AI Agent Engine & Custom Agent Builder (v1.2.0)
+# ============================================================================
+
+AGENT_AVAILABLE_TOOLS: Dict[str, Dict[str, str]] = {
+    "web_search": {
+        "label": "Live Web Search",
+        "icon": "🌐",
+        "desc": "Search the live web and inspect remote websites.",
+        "signature": 'web_search(query: string)',
+    },
+    "fetch_url": {
+        "label": "URL Reader",
+        "icon": "🔗",
+        "desc": "Read and extract clean text from any public https:// webpage.",
+        "signature": 'fetch_url(url: string)',
+    },
+    "run_python": {
+        "label": "Python Sandbox",
+        "icon": "🐍",
+        "desc": "Execute safe Python code for math, data analysis, algorithms, and verification.",
+        "signature": 'run_python(code: string)',
+    },
+    "search_notebooks": {
+        "label": "Search Notebooks",
+        "icon": "📚",
+        "desc": "Search your saved PostgreSQL Notebooks for personal notes & context.",
+        "signature": 'search_notebooks(query: string)',
+    },
+    "save_notebook": {
+        "label": "Save Notebook",
+        "icon": "📝",
+        "desc": "Autonomously save structured reports, plans, or code guides to Notebooks.",
+        "signature": 'save_notebook(title: string, content: string)',
+    },
+    "workspace_files": {
+        "label": "Agent Workspace",
+        "icon": "📁",
+        "desc": "List, read, or write files inside your isolated agent project sandbox.",
+        "signature": 'workspace_files(action: "list"|"read"|"write", filename?: string, content?: string)',
+    },
+}
+
+BUILTIN_AI_AGENTS: List[Dict[str, Any]] = [
+    {
+        "id": "builtin_coder",
+        "is_builtin": True,
+        "name": "Autonomous Code Engineer",
+        "role": "Writes, runs, tests & verifies real Python and full-stack solutions",
+        "avatar": "💻",
+        "accent": "#7C3AED",
+        "tools": ["run_python", "workspace_files", "web_search"],
+        "max_steps": 5,
+        "system_prompt": (
+            "You are an autonomous senior software engineer agent. Break down coding tasks, "
+            "write clean algorithms, verify logic by running Python in the sandbox, save files "
+            "to the agent workspace when helpful, and deliver verified, production-ready answers."
+        ),
+    },
+    {
+        "id": "builtin_researcher",
+        "is_builtin": True,
+        "name": "Deep Web Researcher",
+        "role": "Searches live sites, reads pages & saves structured research reports",
+        "avatar": "🔎",
+        "accent": "#2563EB",
+        "tools": ["web_search", "fetch_url", "save_notebook"],
+        "max_steps": 5,
+        "system_prompt": (
+            "You are an autonomous investigative researcher agent. Always verify facts via live "
+            "web search and URL inspection, cite exact clickable Markdown links, synthesize clear "
+            "comparison tables, and save executive reports to Notebooks when asked."
+        ),
+    },
+    {
+        "id": "builtin_analyst",
+        "is_builtin": True,
+        "name": "Data & Math Analyst",
+        "role": "Computes exact financial, statistical & algorithmic results in Python",
+        "avatar": "📊",
+        "accent": "#10B981",
+        "tools": ["run_python", "search_notebooks", "save_notebook"],
+        "max_steps": 5,
+        "system_prompt": (
+            "You are a quantitative data and math analyst agent. NEVER guess calculations — "
+            "always run Python code to compute exact numbers, percentages, projections, and "
+            "tables, then explain findings clearly with verified outputs."
+        ),
+    },
+    {
+        "id": "builtin_tutor",
+        "is_builtin": True,
+        "name": "Study & Knowledge Agent",
+        "role": "Connects your Notebooks, verifies concepts & builds study guides",
+        "avatar": "🎓",
+        "accent": "#F59E0B",
+        "tools": ["search_notebooks", "save_notebook", "web_search"],
+        "max_steps": 4,
+        "system_prompt": (
+            "You are an autonomous personal study coach agent. Check the user's Notebooks for "
+            "existing study material, supplement with verified facts, build active-recall "
+            "flashcards or quizzes, and save structured study guides to their Notebooks."
+        ),
+    },
+]
+
+
+class CreateAgentRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    role: str = Field(default="Autonomous AI Specialist", max_length=180)
+    avatar: str = Field(default="🤖", max_length=16)
+    accent: str = Field(default="#7C3AED", max_length=24)
+    system_prompt: str = Field(default="", max_length=4000)
+    tools: List[str] = Field(default_factory=lambda: ["web_search", "run_python"])
+    max_steps: int = Field(default=5, ge=1, le=6)
+
+
+class UpdateAgentRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    role: Optional[str] = Field(default=None, max_length=180)
+    avatar: Optional[str] = Field(default=None, max_length=16)
+    accent: Optional[str] = Field(default=None, max_length=24)
+    system_prompt: Optional[str] = Field(default=None, max_length=4000)
+    tools: Optional[List[str]] = None
+    max_steps: Optional[int] = Field(default=None, ge=1, le=6)
+
+
+class AgentRunRequest(BaseModel):
+    agent_id: str = Field(default="builtin_coder", max_length=80)
+    goal: str = Field(..., min_length=2, max_length=6000)
+    max_steps: Optional[int] = Field(default=None, ge=1, le=6)
+    model_profile: Optional[str] = Field(default="auto")
+
+
+def ensure_agents_schema(cur: Any) -> None:
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ai_agents (
+            id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id       UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            name          VARCHAR(120) NOT NULL,
+            role          VARCHAR(180) NOT NULL DEFAULT 'Autonomous AI Specialist',
+            avatar        VARCHAR(16)  NOT NULL DEFAULT '🤖',
+            accent        VARCHAR(24)  NOT NULL DEFAULT '#7C3AED',
+            system_prompt TEXT         NOT NULL DEFAULT '',
+            tools_json    TEXT         NOT NULL DEFAULT '["web_search","run_python"]',
+            max_steps     INTEGER      NOT NULL DEFAULT 5,
+            created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+            updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_agents_user_updated
+            ON ai_agents (user_id, updated_at DESC);
+        CREATE TABLE IF NOT EXISTS agent_runs (
+            id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id      UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            agent_id     VARCHAR(80)  NOT NULL,
+            agent_name   VARCHAR(120) NOT NULL,
+            goal         TEXT         NOT NULL,
+            status       VARCHAR(24)  NOT NULL DEFAULT 'completed',
+            steps_json   TEXT         NOT NULL DEFAULT '[]',
+            final_answer TEXT         NOT NULL DEFAULT '',
+            duration_ms  INTEGER      NOT NULL DEFAULT 0,
+            created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_runs_user_created
+            ON agent_runs (user_id, created_at DESC);
+        """
+    )
+
+
+def _sanitize_agent_tools(raw_tools: Optional[Sequence[str]]) -> List[str]:
+    if not raw_tools:
+        return ["web_search", "run_python"]
+    cleaned = [t for t in raw_tools if t in AGENT_AVAILABLE_TOOLS]
+    return cleaned or ["web_search"]
+
+
+def _serialize_custom_agent(row: Mapping[str, Any]) -> Dict[str, Any]:
+    try:
+        tools = json.loads(row.get("tools_json") or "[]")
+        if not isinstance(tools, list):
+            tools = ["web_search", "run_python"]
+    except Exception:
+        tools = ["web_search", "run_python"]
+    return {
+        "id": str(row["id"]),
+        "is_builtin": False,
+        "name": row["name"],
+        "role": row["role"],
+        "avatar": row["avatar"] or "🤖",
+        "accent": row["accent"] or "#7C3AED",
+        "system_prompt": row["system_prompt"] or "",
+        "tools": _sanitize_agent_tools(tools),
+        "max_steps": int(row.get("max_steps") or 5),
+        "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
+        "updated_at": row["updated_at"].isoformat() if row.get("updated_at") else None,
+    }
+
+
+def _run_sandboxed_python(code: str) -> str:
+    """Execute safe Python code in a short-lived isolated subprocess for agent verification."""
+    import ast as _ast
+    import subprocess as _sub
+    import sys as _sys
+    import tempfile as _tmp
+
+    code_str = (code or "").strip()
+    if not code_str:
+        return "Error: Empty Python code."
+    if len(code_str) > 8000:
+        return "Error: Code exceeds 8,000-character sandbox limit."
+
+    # AST safety guard: block destructive system/network/file escapes
+    blocked_modules = {
+        "os", "sys", "subprocess", "shutil", "socket", "http", "urllib",
+        "requests", "pathlib", "ctypes", "importlib", "multiprocessing",
+        "threading", "signal", "webbrowser", "winreg", "pty",
+    }
+    blocked_calls = {"eval", "exec", "compile", "__import__", "open", "input"}
+    try:
+        tree = _ast.parse(code_str)
+    except SyntaxError as exc:
+        return f"Python SyntaxError (line {exc.lineno}): {exc.msg}"
+
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Import):
+            for alias in node.names:
+                root_mod = alias.name.split(".")[0]
+                if root_mod in blocked_modules:
+                    return f"Sandbox blocked import '{root_mod}'. Allowed: math, statistics, json, re, datetime, decimal, collections, itertools, random."
+        elif isinstance(node, _ast.ImportFrom):
+            root_mod = (node.module or "").split(".")[0]
+            if root_mod in blocked_modules:
+                return f"Sandbox blocked import from '{root_mod}'."
+        elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
+            if node.func.id in blocked_calls:
+                return f"Sandbox blocked call '{node.func.id}()'."
+
+    with _tmp.TemporaryDirectory(prefix="nebula_agent_py_") as tdir:
+        script_file = Path(tdir) / "agent_script.py"
+        script_file.write_text(code_str, encoding="utf-8")
+        try:
+            proc = _sub.run(
+                [_sys.executable, "-I", str(script_file)],
+                cwd=tdir,
+                capture_output=True,
+                text=True,
+                timeout=8,
+            )
+        except _sub.TimeoutExpired:
+            return "Error: Python execution timed out after 8 seconds."
+        out = (proc.stdout or "").strip()
+        err = (proc.stderr or "").strip()
+        parts: List[str] = []
+        if out:
+            parts.append(f"STDOUT:\n{out[:3500]}")
+        if err:
+            parts.append(f"STDERR:\n{err[:1500]}")
+        if not parts:
+            parts.append(f"(Executed cleanly with exit code {proc.returncode}, no stdout — tip: use print() to output results.)")
+        return "\n\n".join(parts)
+
+
+def _execute_agent_tool_sync(
+    tool_name: str,
+    args: Dict[str, Any],
+    user_id: str,
+) -> str:
+    """Execute one real sandboxed agent tool and return concise observation text."""
+    if tool_name == "web_search":
+        q = str(args.get("query") or args.get("q") or "").strip()
+        if not q:
+            return "Error: 'query' argument is required for web_search."
+        results = fetch_web_search_results(q, "")
+        if not results:
+            return f"No live web results found for '{q}'."
+        lines: List[str] = []
+        for idx, item in enumerate(results[:5], start=1):
+            line = f"[{idx}] {item.get('title', 'Result')} — {item.get('url', '')}\nSnippet: {item.get('snippet', '')}"
+            if item.get("page_text"):
+                line += f"\nExcerpt: {item['page_text'][:500]}"
+            lines.append(line)
+        return "\n\n".join(lines)[:4000]
+
+    if tool_name == "fetch_url":
+        url = str(args.get("url") or "").strip()
+        if not url:
+            return "Error: 'url' argument is required for fetch_url."
+        page = fetch_single_remote_page(url)
+        if not page:
+            return f"Could not fetch webpage '{url}' (unreachable, blocked, or invalid URL)."
+        return f"Title: {page.get('title', url)}\nURL: {page.get('url', url)}\nContent:\n{(page.get('page_text') or '')[:3500]}"
+
+    if tool_name == "run_python":
+        code = str(args.get("code") or "")
+        return _run_sandboxed_python(code)
+
+    if tool_name == "search_notebooks":
+        q = str(args.get("query") or "").strip()
+        with get_db_cursor() as cur:
+            ensure_notebooks_table(cur)
+            if q:
+                like = f"%{q}%"
+                cur.execute(
+                    """
+                    SELECT id, title, content, updated_at
+                      FROM notebooks
+                     WHERE user_id = %s AND (title ILIKE %s OR content ILIKE %s)
+                     ORDER BY updated_at DESC
+                     LIMIT 6
+                    """,
+                    (user_id, like, like),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT id, title, content, updated_at
+                      FROM notebooks
+                     WHERE user_id = %s
+                     ORDER BY updated_at DESC
+                     LIMIT 6
+                    """,
+                    (user_id,),
+                )
+            rows = cur.fetchall()
+        if not rows:
+            return "No matching Notebooks found for this user."
+        out_lines = [
+            f"- [{r['title']}] (updated {r['updated_at'].strftime('%Y-%m-%d')}):\n{(r['content'] or '')[:600]}"
+            for r in rows
+        ]
+        return "\n\n".join(out_lines)[:3500]
+
+    if tool_name == "save_notebook":
+        title = str(args.get("title") or "Agent Research Report").strip()[:255]
+        content = str(args.get("content") or "").strip()
+        if not content:
+            return "Error: 'content' is required for save_notebook."
+        with get_db_cursor() as cur:
+            ensure_notebooks_table(cur)
+            cur.execute(
+                """
+                INSERT INTO notebooks (user_id, title, content)
+                VALUES (%s, %s, %s)
+                RETURNING id, title
+                """,
+                (user_id, title, content[:30000]),
+            )
+            saved = cur.fetchone()
+        if not saved:
+            return "Error: Failed to save notebook."
+        return f"Saved Notebook successfully! Title: '{saved['title']}' (ID: {saved['id']})."
+
+    if tool_name == "workspace_files":
+        action = str(args.get("action") or "list").strip().lower()
+        ws_root = BASE_DIR / "agent_workspace" / re.sub(r"[^A-Za-z0-9_-]", "", str(user_id))
+        ws_root.mkdir(parents=True, exist_ok=True)
+        if action == "list":
+            items = sorted(p.name for p in ws_root.iterdir() if p.is_file())
+            return "Workspace files: " + (", ".join(items) if items else "(empty workspace)")
+        raw_name = str(args.get("filename") or "").strip()
+        safe_name = Path(raw_name).name
+        if not safe_name or safe_name != raw_name or safe_name.startswith("."):
+            return "Error: Provide a simple filename like 'app.py' or 'notes.md'."
+        target = ws_root / safe_name
+        if action == "read":
+            if not target.exists():
+                return f"File '{safe_name}' does not exist in agent workspace."
+            return f"Contents of {safe_name}:\n{target.read_text(encoding='utf-8', errors='replace')[:3500]}"
+        if action == "write":
+            file_content = str(args.get("content") or "")
+            target.write_text(file_content[:60000], encoding="utf-8")
+            return f"Wrote {len(file_content)} characters to workspace file '{safe_name}'."
+        return "Error: action must be 'list', 'read', or 'write'."
+
+    return f"Error: Unknown tool '{tool_name}'."
+
+
+def _parse_agent_step_json(raw_text: str) -> Optional[Dict[str, Any]]:
+    """Extract a JSON object from an LLM agent step (tolerates markdown fences & surrounding prose)."""
+    txt = (raw_text or "").strip()
+    if not txt:
+        return None
+    # Try fenced ```json block first
+    fence_m = re.search(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", txt, re.I)
+    candidates: List[str] = []
+    if fence_m:
+        candidates.append(fence_m.group(1))
+    # Also try outer braces
+    first_b = txt.find("{")
+    last_b = txt.rfind("}")
+    if first_b != -1 and last_b > first_b:
+        candidates.append(txt[first_b : last_b + 1])
+
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+            if isinstance(obj, dict) and ("tool" in obj or "final_answer" in obj):
+                return obj
+        except Exception:
+            continue
+    return None
+
+
+@app.get("/api/agents")
+async def list_ai_agents(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """List built-in specialist AI Agents, user's custom AI Agents, available tools, and recent runs."""
+    with get_db_cursor() as cur:
+        ensure_agents_schema(cur)
+        cur.execute(
+            """
+            SELECT id, name, role, avatar, accent, system_prompt, tools_json, max_steps, created_at, updated_at
+              FROM ai_agents
+             WHERE user_id = %s
+             ORDER BY updated_at DESC
+            """,
+            (current_user["id"],),
+        )
+        custom_rows = cur.fetchall()
+        cur.execute(
+            """
+            SELECT id, agent_id, agent_name, goal, status, steps_json, final_answer, duration_ms, created_at
+              FROM agent_runs
+             WHERE user_id = %s
+             ORDER BY created_at DESC
+             LIMIT 15
+            """,
+            (current_user["id"],),
+        )
+        run_rows = cur.fetchall()
+
+    runs: List[Dict[str, Any]] = []
+    for r in run_rows:
+        try:
+            parsed_steps = json.loads(r["steps_json"] or "[]")
+        except Exception:
+            parsed_steps = []
+        runs.append(
+            {
+                "id": str(r["id"]),
+                "agent_id": r["agent_id"],
+                "agent_name": r["agent_name"],
+                "goal": r["goal"],
+                "status": r["status"],
+                "steps": parsed_steps,
+                "final_answer": r["final_answer"],
+                "duration_ms": int(r["duration_ms"] or 0),
+                "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
+            }
+        )
+
+    return {
+        "builtin_agents": BUILTIN_AI_AGENTS,
+        "custom_agents": [_serialize_custom_agent(r) for r in custom_rows],
+        "available_tools": AGENT_AVAILABLE_TOOLS,
+        "recent_runs": runs,
+    }
+
+
+@app.post("/api/agents", status_code=status.HTTP_201_CREATED)
+async def create_custom_ai_agent(
+    payload: CreateAgentRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    tools = _sanitize_agent_tools(payload.tools)
+    with get_db_cursor() as cur:
+        ensure_agents_schema(cur)
+        cur.execute(
+            """
+            INSERT INTO ai_agents (user_id, name, role, avatar, accent, system_prompt, tools_json, max_steps)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id, name, role, avatar, accent, system_prompt, tools_json, max_steps, created_at, updated_at
+            """,
+            (
+                current_user["id"],
+                payload.name.strip(),
+                payload.role.strip() or "Autonomous AI Specialist",
+                payload.avatar.strip() or "🤖",
+                payload.accent.strip() or "#7C3AED",
+                payload.system_prompt.strip(),
+                json.dumps(tools),
+                payload.max_steps,
+            ),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=500, detail="Failed to create AI Agent.")
+    return {"agent": _serialize_custom_agent(row)}
+
+
+@app.patch("/api/agents/{agent_id}")
+async def update_custom_ai_agent(
+    agent_id: str,
+    payload: UpdateAgentRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    agent_uuid = parse_uuid(agent_id)
+    updates: List[str] = []
+    values: List[Any] = []
+    if payload.name is not None:
+        updates.append("name = %s")
+        values.append(payload.name.strip())
+    if payload.role is not None:
+        updates.append("role = %s")
+        values.append(payload.role.strip())
+    if payload.avatar is not None:
+        updates.append("avatar = %s")
+        values.append(payload.avatar.strip() or "🤖")
+    if payload.accent is not None:
+        updates.append("accent = %s")
+        values.append(payload.accent.strip() or "#7C3AED")
+    if payload.system_prompt is not None:
+        updates.append("system_prompt = %s")
+        values.append(payload.system_prompt.strip())
+    if payload.tools is not None:
+        updates.append("tools_json = %s")
+        values.append(json.dumps(_sanitize_agent_tools(payload.tools)))
+    if payload.max_steps is not None:
+        updates.append("max_steps = %s")
+        values.append(payload.max_steps)
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update.")
+
+    updates.append("updated_at = NOW()")
+    values.extend([agent_uuid, current_user["id"]])
+    with get_db_cursor() as cur:
+        ensure_agents_schema(cur)
+        cur.execute(
+            f"""
+            UPDATE ai_agents
+               SET {", ".join(updates)}
+             WHERE id = %s AND user_id = %s
+            RETURNING id, name, role, avatar, accent, system_prompt, tools_json, max_steps, created_at, updated_at
+            """,
+            tuple(values),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Custom AI Agent not found.")
+    return {"agent": _serialize_custom_agent(row)}
+
+
+@app.delete("/api/agents/{agent_id}")
+async def delete_custom_ai_agent(
+    agent_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    agent_uuid = parse_uuid(agent_id)
+    with get_db_cursor() as cur:
+        ensure_agents_schema(cur)
+        cur.execute(
+            "DELETE FROM ai_agents WHERE id = %s AND user_id = %s RETURNING id",
+            (agent_uuid, current_user["id"]),
+        )
+        deleted = cur.fetchone()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Custom AI Agent not found.")
+    return {"deleted": True, "id": str(deleted["id"])}
+
+
+@app.post("/api/agent/run")
+@limiter.limit(CHAT_RATE_LIMIT)
+async def run_autonomous_ai_agent(
+    request: Request,
+    payload: AgentRunRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> StreamingResponse:
+    """
+    Execute an Autonomous Multi-Step AI Agent (Plan -> Tool Call -> Observe -> Final Answer)
+    with real sandboxed tools and live SSE progress streaming.
+    """
+    ai_client, configured_model = get_ai_client()
+
+    user_id = str(current_user["id"])
+    goal = payload.goal.strip()
+
+    # Resolve target agent (built-in or user custom agent)
+    agent_cfg: Optional[Dict[str, Any]] = next(
+        (a for a in BUILTIN_AI_AGENTS if a["id"] == payload.agent_id),
+        None,
+    )
+    if agent_cfg is None:
+        with get_db_cursor() as cur:
+            ensure_agents_schema(cur)
+            try:
+                ag_uuid = parse_uuid(payload.agent_id)
+                cur.execute(
+                    """
+                    SELECT id, name, role, avatar, accent, system_prompt, tools_json, max_steps, created_at, updated_at
+                      FROM ai_agents
+                     WHERE id = %s AND user_id = %s
+                    """,
+                    (ag_uuid, user_id),
+                )
+                row = cur.fetchone()
+                if row:
+                    agent_cfg = _serialize_custom_agent(row)
+            except HTTPException:
+                agent_cfg = None
+    if agent_cfg is None:
+        agent_cfg = BUILTIN_AI_AGENTS[0]
+
+    allowed_tools: List[str] = _sanitize_agent_tools(agent_cfg.get("tools"))
+    max_steps = min(6, max(1, int(payload.max_steps or agent_cfg.get("max_steps") or 5)))
+    exec_plan = resolve_model_execution(payload.model_profile, "medium", goal, "project", configured_model)
+    active_model = str(exec_plan.get("model") or configured_model)
+
+    tool_docs = "\n".join(
+        f"- {t}: {AGENT_AVAILABLE_TOOLS[t]['signature']} — {AGENT_AVAILABLE_TOOLS[t]['desc']}"
+        for t in allowed_tools
+        if t in AGENT_AVAILABLE_TOOLS
+    )
+
+    react_system_prompt = (
+        f"You are '{agent_cfg['name']}' — {agent_cfg['role']}.\n"
+        f"{agent_cfg.get('system_prompt', '')}\n\n"
+        "AUTONOMOUS AGENT PROTOCOL:\n"
+        "You operate in a multi-step Reason + Act loop with REAL executable tools.\n"
+        "Available tools:\n"
+        f"{tool_docs}\n\n"
+        "RESPONSE FORMAT (STRICT JSON ONLY on every step):\n"
+        "1) To call a tool, respond with ONLY a JSON object:\n"
+        '   {"thought": "brief reasoning", "tool": "tool_name", "args": {"param": "value"}}\n'
+        "2) When you have enough verified observations to give a complete, high-quality answer, respond with ONLY:\n"
+        '   {"thought": "brief wrap-up", "final_answer": "Your complete Markdown response here"}\n'
+        "RULES:\n"
+        "- Use real tools whenever math, code verification, live web facts, notebooks, or files are helpful.\n"
+        "- Do NOT repeat the exact same tool call twice.\n"
+        "- Keep 'final_answer' richly formatted in Markdown with clear sections, code blocks, or tables."
+    )
+
+    async def agent_event_stream() -> AsyncGenerator[str, None]:
+        t0 = datetime.now(timezone.utc)
+        steps_trace: List[Dict[str, Any]] = []
+        messages: List[Any] = [
+            {"role": "system", "content": react_system_prompt},
+            {"role": "user", "content": f"MISSION GOAL:\n{goal}"},
+        ]
+        final_answer = ""
+
+        yield sse_event(
+            {
+                "type": "run_start",
+                "agent": {
+                    "id": agent_cfg["id"],
+                    "name": agent_cfg["name"],
+                    "avatar": agent_cfg["avatar"],
+                    "accent": agent_cfg["accent"],
+                    "tools": allowed_tools,
+                },
+                "model": active_model,
+                "goal": goal,
+                "max_steps": max_steps,
+            }
+        )
+
+        try:
+            for step_num in range(1, max_steps + 1):
+                if await request.is_disconnected():
+                    break
+
+                yield sse_event(
+                    {
+                        "type": "step_thinking",
+                        "step": step_num,
+                        "message": f"Step {step_num}/{max_steps}: Reasoning & choosing next action...",
+                    }
+                )
+
+                # Ask LLM for next JSON action
+                completion = await ai_client.chat.completions.create(
+                    model=active_model,
+                    messages=messages,
+                    temperature=0.25,
+                    max_tokens=1800,
+                    stream=False,
+                )
+                raw_reply = (completion.choices[0].message.content or "").strip() if completion.choices else ""
+                parsed = _parse_agent_step_json(raw_reply)
+
+                if parsed and parsed.get("final_answer"):
+                    thought = str(parsed.get("thought") or "Synthesizing verified final answer.")
+                    final_answer = str(parsed.get("final_answer") or "").strip()
+                    steps_trace.append(
+                        {
+                            "step": step_num,
+                            "type": "final",
+                            "thought": thought,
+                        }
+                    )
+                    break
+
+                if parsed and parsed.get("tool"):
+                    tool_name = str(parsed.get("tool") or "").strip()
+                    raw_args = parsed.get("args")
+                    tool_args: Dict[str, Any] = raw_args if isinstance(raw_args, dict) else {}
+                    thought = str(parsed.get("thought") or f"Calling {tool_name}...")
+
+                    if tool_name not in allowed_tools:
+                        obs = f"Tool '{tool_name}' is not enabled for this agent. Allowed tools: {', '.join(allowed_tools)}."
+                        yield sse_event(
+                            {
+                                "type": "tool_result",
+                                "step": step_num,
+                                "tool": tool_name,
+                                "ok": False,
+                                "duration_ms": 0,
+                                "output": obs,
+                            }
+                        )
+                        messages.append({"role": "assistant", "content": raw_reply})
+                        messages.append({"role": "user", "content": f"OBSERVATION ({tool_name}):\n{obs}\nChoose a valid tool or return final_answer JSON."})
+                        continue
+
+                    yield sse_event(
+                        {
+                            "type": "tool_call",
+                            "step": step_num,
+                            "thought": thought,
+                            "tool": tool_name,
+                            "args": tool_args,
+                        }
+                    )
+
+                    tool_t0 = datetime.now(timezone.utc)
+                    try:
+                        obs = await asyncio.to_thread(_execute_agent_tool_sync, tool_name, tool_args, user_id)
+                        ok = not obs.startswith("Error:") and not obs.startswith("Sandbox blocked")
+                    except Exception as tool_exc:
+                        obs = f"Tool execution error: {tool_exc}"
+                        ok = False
+                    tool_ms = int((datetime.now(timezone.utc) - tool_t0).total_seconds() * 1000)
+
+                    step_record = {
+                        "step": step_num,
+                        "type": "tool",
+                        "thought": thought,
+                        "tool": tool_name,
+                        "args": tool_args,
+                        "ok": ok,
+                        "duration_ms": tool_ms,
+                        "output": obs[:2500],
+                    }
+                    steps_trace.append(step_record)
+
+                    yield sse_event(
+                        {
+                            "type": "tool_result",
+                            "step": step_num,
+                            "tool": tool_name,
+                            "ok": ok,
+                            "duration_ms": tool_ms,
+                            "output": obs[:1800],
+                        }
+                    )
+
+                    messages.append({"role": "assistant", "content": raw_reply})
+                    remaining = max_steps - step_num
+                    hint = (
+                        "This was your last tool step. Now synthesize everything and return ONLY {\"thought\": \"...\", \"final_answer\": \"...\"}."
+                        if remaining <= 0
+                        else f"You have {remaining} step(s) left. Call another tool if needed, or return final_answer JSON."
+                    )
+                    messages.append({"role": "user", "content": f"OBSERVATION ({tool_name}):\n{obs}\n\n{hint}"})
+                else:
+                    # Model returned direct prose/Markdown instead of JSON -> treat as clean final answer
+                    final_answer = raw_reply
+                    steps_trace.append(
+                        {
+                            "step": step_num,
+                            "type": "final",
+                            "thought": "Direct response synthesized.",
+                        }
+                    )
+                    break
+
+            # If loop finished all tool steps without an explicit final_answer, run one final synthesis pass
+            if not final_answer:
+                yield sse_event(
+                    {
+                        "type": "step_thinking",
+                        "step": max_steps + 1,
+                        "message": "Synthesizing final verified report from all tool observations...",
+                    }
+                )
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "Synthesize all observations above into a clear, thorough, well-structured Markdown final answer for the user (plain Markdown, no JSON wrapper).",
+                    }
+                )
+                synth = await ai_client.chat.completions.create(
+                    model=active_model,
+                    messages=messages,
+                    temperature=0.3,
+                    max_tokens=2200,
+                    stream=False,
+                )
+                final_answer = (synth.choices[0].message.content or "").strip() if synth.choices else "Agent completed all steps."
+                parsed_synth = _parse_agent_step_json(final_answer)
+                if parsed_synth and parsed_synth.get("final_answer"):
+                    final_answer = str(parsed_synth["final_answer"]).strip()
+
+            total_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
+
+            # Persist run history in PostgreSQL
+            run_id = ""
+            try:
+                with get_db_cursor() as cur:
+                    ensure_agents_schema(cur)
+                    cur.execute(
+                        """
+                        INSERT INTO agent_runs (user_id, agent_id, agent_name, goal, status, steps_json, final_answer, duration_ms)
+                        VALUES (%s, %s, %s, %s, 'completed', %s, %s, %s)
+                        RETURNING id
+                        """,
+                        (
+                            user_id,
+                            str(agent_cfg["id"]),
+                            str(agent_cfg["name"]),
+                            goal,
+                            json.dumps(steps_trace, ensure_ascii=False),
+                            final_answer,
+                            total_ms,
+                        ),
+                    )
+                    saved_run = cur.fetchone()
+                    if saved_run:
+                        run_id = str(saved_run["id"])
+            except Exception as db_exc:
+                logger.warning("Could not persist agent_run: %s", db_exc)
+
+            yield sse_event(
+                {
+                    "type": "final",
+                    "run_id": run_id,
+                    "content": final_answer,
+                    "steps": steps_trace,
+                    "duration_ms": total_ms,
+                }
+            )
+        except Exception as exc:
+            logger.exception("Autonomous AI Agent run error: %s", exc)
+            yield sse_event({"type": "error", "message": f"Agent error: {exc}"})
+
+    return StreamingResponse(
+        agent_event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 if __name__ == "__main__":

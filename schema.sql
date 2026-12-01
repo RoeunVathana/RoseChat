@@ -146,3 +146,42 @@ CREATE TABLE IF NOT EXISTS admin_settings (
     value      TEXT        NOT NULL DEFAULT '',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ----------------------------------------------------------------------------
+-- 8. Custom AI Agents Table (User-Built Autonomous AI Agents)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ai_agents (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name          VARCHAR(120) NOT NULL,
+    role          VARCHAR(180) NOT NULL DEFAULT 'Autonomous AI Specialist',
+    avatar        VARCHAR(16)  NOT NULL DEFAULT '🤖',
+    accent        VARCHAR(24)  NOT NULL DEFAULT '#7C3AED',
+    system_prompt TEXT         NOT NULL DEFAULT '',
+    tools_json    TEXT         NOT NULL DEFAULT '["web_search","run_python"]',
+    max_steps     INTEGER      NOT NULL DEFAULT 5,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_agents_user_updated
+    ON ai_agents (user_id, updated_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 9. AI Agent Runs Table (Persistent Step-by-Step Execution Traces)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS agent_runs (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id      UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    agent_id     VARCHAR(80)  NOT NULL,
+    agent_name   VARCHAR(120) NOT NULL,
+    goal         TEXT         NOT NULL,
+    status       VARCHAR(24)  NOT NULL DEFAULT 'completed',
+    steps_json   TEXT         NOT NULL DEFAULT '[]',
+    final_answer TEXT         NOT NULL DEFAULT '',
+    duration_ms  INTEGER      NOT NULL DEFAULT 0,
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_runs_user_created
+    ON agent_runs (user_id, created_at DESC);
