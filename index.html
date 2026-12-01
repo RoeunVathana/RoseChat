@@ -8094,30 +8094,185 @@
         return extractedFiles;
       }
 
+      function isServerOrConfigJs(file) {
+        const p = (file.path || '').toLowerCase();
+        const c = file.content || '';
+        if (/(?:^|\/)(?:server|backend|api|db|database|vite\.config|tailwind\.config|postcss\.config|next\.config|webpack\.config|babel\.config|eslint\.config)\.[cm]?[jt]s$/i.test(p)) {
+          return true;
+        }
+        if (/(?:^|\/)(?:routes|controllers|models|middleware|config)\//i.test(p)) {
+          return true;
+        }
+        if (/\b(?:require\s*\(|module\.exports\b|express\s*\(|app\.listen\s*\(|mongoose\.connect|createServer\s*\(|from\s+['"](?:express|fastify|pg|mysql|prisma|fs|path|http|cors|dotenv|bcryptjs|jsonwebtoken)['"])/.test(c)) {
+          return true;
+        }
+        return false;
+      }
+
+      function stripModuleSyntaxForPreview(code) {
+        return String(code || '')
+          .replace(/^\s*import\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
+          .replace(/^\s*import\s+['"][^'"]+['"];?\s*$/gm, '')
+          .replace(/^\s*export\s+default\s+function\s+/gm, 'function ')
+          .replace(/^\s*export\s+default\s+class\s+/gm, 'class ')
+          .replace(/^\s*export\s+default\s+([A-Za-z_$][\w$]*)\s*;?\s*$/gm, 'window.__PREVIEW_EXPORTS__.default = $1;')
+          .replace(/^\s*export\s+default\s+/gm, 'const __DefaultExport__ = ')
+          .replace(/^\s*export\s+(?=(?:const|let|var|function|class|async\s+function)\b)/gm, '');
+      }
+
       function buildLivePreviewHtml(files) {
         const htmlFile =
           files.find((f) => /(^|\/)index\.html?$/i.test(f.path)) ||
           files.find((f) => /\.html?$/i.test(f.path));
-        if (!htmlFile) return null;
-
-        let html = htmlFile.content || '';
         const cssFiles = files.filter((f) => /\.css$/i.test(f.path));
-        const jsFiles = files.filter((f) => /\.js$/i.test(f.path));
+        const reactFiles = files.filter(
+          (f) => /\.(?:jsx|tsx)$/i.test(f.path) || (/\.(?:js|ts)$/i.test(f.path) && !isServerOrConfigJs(f) && (/\bfrom\s+['"]react['"]/.test(f.content || '') || /<[A-Z][A-Za-z0-9]*[\s/>]/.test(f.content || '')))
+        );
+        const browserJsFiles = files.filter(
+          (f) => /\.js$/i.test(f.path) && !isServerOrConfigJs(f) && !reactFiles.includes(f)
+        );
 
-        if (cssFiles.length > 0) {
-          const combinedCss = cssFiles.map((f) => f.content).join('\n\n');
-          // Remove broken relative stylesheet links since we inline them cleanly
-          html = html.replace(/<link[^>]+rel=["']stylesheet["'][^>]+href=["'](?!https?:\/\/)[^"']+["'][^>]*>/gi, '');
-          const styleTag = `<style>\n${combinedCss}\n</style>`;
-          html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${styleTag}\n</head>`) : `${styleTag}\n${html}`;
+        if (!htmlFile && reactFiles.length === 0) return null;
+
+        const combinedCss = cssFiles.map((f) => {
+          let css = f.content || '';
+          const openB = (css.match(/\{/g) || []).length;
+          const closeB = (css.match(/\}/g) || []).length;
+          if (openB > closeB) css += '\n' + '}'.repeat(openB - closeB);
+          return css;
+        }).join('\n\n');
+
+        const errorOverlayScript = `
+<script>
+window.__showPreviewFallback = function(title, detail) {
+  var root = document.getElementById('root') || document.body;
+  if (!root) return;
+  root.innerHTML = '<div style="font-family:Inter,system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0F111A;color:#F8FAFC;padding:24px;">'
+    + '<div style="max-width:520px;width:100%;background:#181A24;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:22px 24px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">'
+    + '<div style="font-size:15px;font-weight:700;color:#C4B5FD;margin-bottom:8px;">' + title + '</div>'
+    + '<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.55;color:#CBD5E1;font-family:JetBrains Mono,monospace;">' + detail + '</pre>'
+    + '</div></div>';
+};
+window.addEventListener('error', function(e) {
+  window.__showPreviewFallback('Live Preview Runtime Notice', (e && e.message) ? e.message : 'Script error in generated preview.');
+});
+<\/script>`;
+
+        // Case 1: React / JSX / TSX Frontend Project (compile live with React 18 + Babel Standalone + Router shim)
+        if (reactFiles.length > 0) {
+          const ordered = reactFiles.slice().sort((a, b) => {
+            const rank = (p) => {
+              if (/(?:main|index)\.[jt]sx?$/i.test(p)) return 3;
+              if (/(?:^|\/)App\.[jt]sx?$/i.test(p)) return 2;
+              return 1;
+            };
+            return rank(a.path) - rank(b.path);
+          });
+
+          const hasEntryRender = ordered.some((f) => /createRoot|ReactDOM\.render/.test(f.content || ''));
+          const combinedReact = ordered
+            .map((f) => `/* === ${f.path} === */\n${stripModuleSyntaxForPreview(f.content)}`)
+            .join('\n\n');
+
+          const autoMount = hasEntryRender
+            ? ''
+            : `\n(function(){\n  const RootComp = (typeof App !== 'undefined' ? App : (window.__PREVIEW_EXPORTS__.default || (typeof __DefaultExport__ !== 'undefined' ? __DefaultExport__ : null)));\n  const mountEl = document.getElementById('root') || document.body.firstElementChild;\n  if (RootComp && mountEl && window.ReactDOM) {\n    ReactDOM.createRoot(mountEl).render(React.createElement(RootComp));\n  }\n})();\n`;
+
+          return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NebulaDesk Live React Preview</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"><\/script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"><\/script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"><\/script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    ${combinedCss}
+  </style>
+  ${errorOverlayScript}
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react,typescript">
+    window.__PREVIEW_EXPORTS__ = {};
+    const { useState, useEffect, useRef, useMemo, useCallback, useReducer, createContext, useContext, Fragment } = React;
+    // Lightweight React Router shim so multi-page apps preview interactively
+    const __RouterCtx = createContext({ path: '/', navigate: () => {} });
+    const BrowserRouter = ({ children }) => {
+      const [path, setPath] = useState('/');
+      return React.createElement(__RouterCtx.Provider, { value: { path, navigate: (to) => setPath(String(to || '/')) } }, children);
+    };
+    const HashRouter = BrowserRouter;
+    const Routes = ({ children }) => {
+      const { path } = useContext(__RouterCtx);
+      const arr = React.Children.toArray(children);
+      const exact = arr.find((c) => c && c.props && (c.props.path === path || (path === '/' && c.props.index)));
+      const fallback = arr.find((c) => c && c.props && c.props.path === '*') || arr[0];
+      return (exact || fallback) ? (exact || fallback).props.element || null : null;
+    };
+    const Route = () => null;
+    const Link = ({ to = '/', children, ...rest }) => {
+      const { navigate } = useContext(__RouterCtx);
+      return React.createElement('a', { ...rest, href: to, onClick: (e) => { e.preventDefault(); navigate(to); } }, children);
+    };
+    const NavLink = Link;
+    const Navigate = ({ to = '/' }) => {
+      const { navigate } = useContext(__RouterCtx);
+      useEffect(() => { navigate(to); }, [to]);
+      return null;
+    };
+    const useNavigate = () => useContext(__RouterCtx).navigate;
+    const useLocation = () => ({ pathname: useContext(__RouterCtx).path });
+    const useParams = () => ({});
+
+    try {
+      ${combinedReact}
+      ${autoMount}
+    } catch (err) {
+      window.__showPreviewFallback('Preview Notice (React)', String(err && err.message ? err.message : err) + '\\n\\nTip: Switch to the Files tab or click Download Project (.zip) to run the full project locally.');
+    }
+    setTimeout(() => {
+      const r = document.getElementById('root');
+      if (r && r.innerHTML.trim() === '') {
+        window.__showPreviewFallback('Full-Stack Project Ready', 'This generated project has ' + ${files.length} + ' files (including multi-module React/API files).\\nSwitch to the "Files" tab to inspect all files or click "Download Project (.zip)" to run locally.');
+      }
+    }, 900);
+  <\/script>
+</body>
+</html>`;
         }
 
-        if (jsFiles.length > 0) {
-          const combinedJs = jsFiles.map((f) => f.content).join('\n\n');
-          html = html.replace(/<script[^>]+src=["'](?!https?:\/\/)[^"']+["'][^>]*>\s*<\/script>/gi, '');
-          const scriptTag = `<script>\n${combinedJs}\n<\/script>`;
+        // Case 2: Vanilla HTML / CSS / JS Project
+        let html = htmlFile.content || '';
+        html = html.replace(/<link[^>]+rel=["']stylesheet["'][^>]+href=["'](?!https?:\/\/)[^"']+["'][^>]*>/gi, '');
+        html = html.replace(/<script[^>]+src=["'](?!https?:\/\/)[^"']+["'][^>]*>\s*<\/script>/gi, '');
+
+        const headExtras = `${combinedCss ? `<style>\n${combinedCss}\n</style>` : ''}\n${errorOverlayScript}`;
+        html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${headExtras}\n</head>`) : `${headExtras}\n${html}`;
+
+        if (browserJsFiles.length > 0) {
+          const combinedJs = browserJsFiles.map((f) => stripModuleSyntaxForPreview(f.content)).join('\n\n');
+          const scriptTag = `<script>\ntry {\n${combinedJs}\n} catch (err) {\n  window.__showPreviewFallback('Live Preview Script Error', String(err && err.message ? err.message : err));\n}\n<\/script>`;
           html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${scriptTag}\n</body>`) : `${html}\n${scriptTag}`;
         }
+
+        // Empty-shell detector (never show a mysterious blank white iframe)
+        const emptyGuard = `
+<script>
+window.addEventListener('load', function() {
+  setTimeout(function() {
+    var txt = (document.body.innerText || '').trim();
+    var hasVisual = document.querySelector('canvas, svg, img, video, input, button, table, h1, h2, p');
+    if (!txt && !hasVisual) {
+      window.__showPreviewFallback('Full-Stack Project Generated (${files.length} files)', 'The index.html file requires a build step (e.g. Vite / Node.js) to mount.\\nClick "Files" to inspect all ${files.length} files or "Download Project (.zip)" to run it locally.');
+    }
+  }, 500);
+});
+<\/script>`;
+        html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${emptyGuard}\n</body>`) : `${html}\n${emptyGuard}`;
 
         return html;
       }
@@ -8322,7 +8477,7 @@
 
             const iframe = document.createElement('iframe');
             iframe.className = 'workspace-preview-frame';
-            iframe.setAttribute('sandbox', 'allow-scripts');
+            iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals');
             iframe.setAttribute('title', 'Live generated project preview');
             iframe.srcdoc = previewHtml;
 
