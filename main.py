@@ -932,22 +932,10 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) 
 # ============================================================================
 
 @app.get("/", include_in_schema=False)
-async def serve_landing() -> FileResponse:
-    landing_path = BASE_DIR / "landing.html"
-    if landing_path.exists():
-        return FileResponse(landing_path, media_type="text/html; charset=utf-8")
-    index_path = BASE_DIR / "index.html"
-    if not index_path.exists():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Frontend files not found in application directory.",
-        )
-    return FileResponse(index_path, media_type="text/html; charset=utf-8")
-
-
 @app.get("/app", include_in_schema=False)
 @app.get("/chat", include_in_schema=False)
 async def serve_frontend() -> FileResponse:
+    """Serve NebulaChat AI Studio as the standalone primary page."""
     index_path = BASE_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(
@@ -955,6 +943,18 @@ async def serve_frontend() -> FileResponse:
             detail="index.html not found in application directory.",
         )
     return FileResponse(index_path, media_type="text/html; charset=utf-8")
+
+
+@app.get("/landing", include_in_schema=False)
+async def serve_landing() -> FileResponse:
+    """Serve the standalone NebulaDesk product & download landing page."""
+    landing_path = BASE_DIR / "landing.html"
+    if not landing_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="landing.html not found in application directory.",
+        )
+    return FileResponse(landing_path, media_type="text/html; charset=utf-8")
 
 
 @app.get("/auth/login", include_in_schema=False)

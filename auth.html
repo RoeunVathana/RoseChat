@@ -790,7 +790,7 @@
 
       const STORAGE_TOKEN_KEY = 'nebulachat_jwt_token';
       const params = new URLSearchParams(window.location.search);
-      const nextUrl = params.get('next') && params.get('next').startsWith('/') ? params.get('next') : '/app';
+      const nextUrl = params.get('next') && params.get('next').startsWith('/') ? params.get('next') : '/';
 
       const authState = {
         email: '',

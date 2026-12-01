@@ -5405,7 +5405,7 @@
     <!-- Collapsible Gemini-Style Sidebar -->
     <aside id="sidebar" class="sidebar" aria-label="Workspace navigation and chat history">
       <div class="sidebar-header">
-        <a href="/" class="brand" style="text-decoration: none;" title="Back to NebulaDesk Home">
+        <a href="/" class="brand" style="text-decoration: none;" title="NebulaChat Home">
           <span class="brand-sparkle" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
               <defs>
@@ -7071,7 +7071,7 @@
       async function handleAddFromUrl() {
         togglePlusMenu(false);
         if (!state.token) {
-          window.location.href = '/auth/login?next=/app';
+          window.location.href = '/auth/login?next=/';
           return;
         }
         const url = window.prompt('Paste a public Drive, GitHub raw, or web page URL to attach:');
@@ -7972,7 +7972,7 @@
             </button>
           `;
           document.getElementById('sidebarAuthBtn').addEventListener('click', () => {
-            window.location.href = '/auth/login?next=/app';
+            window.location.href = '/auth/login?next=/';
           });
         }
       }
@@ -9360,7 +9360,7 @@ window.addEventListener('load', function() {
       els.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
       els.newChatBtn.addEventListener('click', startNewChat);
       els.topbarAuthBtn.addEventListener('click', () => {
-        window.location.href = '/auth/login?next=/app';
+        window.location.href = '/auth/login?next=/';
       });
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         const isLight = document.documentElement.getAttribute('data-theme') === 'light';

@@ -1293,7 +1293,7 @@
   <header id="navbar" class="navbar">
     <div class="container nav-inner">
       <div class="nav-left">
-        <a href="/" class="brand">
+        <a href="/landing" class="brand">
           <span class="brand-mark" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
               <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
@@ -1364,8 +1364,8 @@
     <a href="#features" data-i18n="nav_features">Features</a>
     <a href="#privacy" data-i18n="nav_privacy">Privacy</a>
     <a href="#questions" data-i18n="nav_questions">Questions</a>
-    <a href="/auth/login?next=/app" data-i18n="nav_create">Create account</a>
-    <a href="/app" style="color: var(--blue); font-weight: 600;">Open Live AI Studio &rarr;</a>
+    <a href="/auth/login?next=/landing" data-i18n="nav_create">Create account</a>
+    <a href="#questions" style="color: var(--blue); font-weight: 600;">Download Installer &rarr;</a>
   </nav>
 
   <!-- Hero Section (Exact Video Composition + Waving Voxel Character on Download!) -->
@@ -1389,7 +1389,7 @@
             <span data-i18n="hero_download">Download for Windows</span>
           </button>
 
-          <a href="/app" class="btn-outline-pill">
+          <a href="#live-demo" class="btn-outline-pill">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 3l2.4 6.2L21 12l-6.6 2.8L12 21l-2.4-6.2L3 12l6.6-2.8L12 3z" />
             </svg>
@@ -1693,7 +1693,7 @@
               </div>
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
                 <span style="font-size: 12px; opacity: 0.75;">Thinking effort: High</span>
-                <a href="/app" class="btn-blue-pill" style="height: 32px; font-size: 12px;">Launch Live App &rarr;</a>
+                <a href="#questions" class="btn-blue-pill" style="height: 32px; font-size: 12px;">Download Now &rarr;</a>
               </div>
             </div>
           </div>
@@ -1738,7 +1738,7 @@
           <p class="section-lead" style="margin-bottom: 18px;">
             Your work stays on your computer. PostgreSQL holds your history, and local Ollama (`qwen2.5-coder:7b`) runs privately on your GPU with zero trackers.
           </p>
-          <a href="/app" class="btn-outline-pill">Open Your Workspace &rarr;</a>
+          <a href="#live-demo" class="btn-outline-pill">Open Your Workspace &rarr;</a>
         </div>
 
         <div class="five-steps-list">
@@ -1826,7 +1826,7 @@
             <span>Download for Windows</span>
           </button>
           <button id="ctaDownloadMacBtn" type="button" class="btn-outline-pill">Download for macOS</button>
-          <a href="/app" class="btn-outline-pill">Open Live App &rarr;</a>
+          <a href="#live-demo" class="btn-outline-pill">Open Live App &rarr;</a>
         </div>
         <div style="font-size: 12.5px; color: var(--text-muted);">
           Other downloads: <a href="/api/download-installer?os=linux" style="color: var(--blue); text-decoration: underline;">Linux (.zip)</a>
@@ -1846,7 +1846,7 @@
         </span>
         <span>NebulaDesk &bull; A clean local workspace for your AI coding agents.</span>
       </div>
-      <div><a href="/app" style="color: var(--blue); font-weight: 600;">Launch Studio</a> &bull; <a href="#privacy">Privacy</a> &bull; <a href="#questions">Questions</a></div>
+      <div><a href="#features">Features</a> &bull; <a href="#privacy">Privacy</a> &bull; <a href="#questions">Questions</a></div>
     </div>
   </footer>
 
@@ -1917,7 +1917,7 @@
   </div>
 
   <!-- Floating Helper Robot Button (Bottom-Right) -->
-  <a href="/app" class="floating-bot-btn" title="Open Live AI Studio">
+  <a href="#live-demo" class="floating-bot-btn" title="Jump to Interactive Demo">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4" />
       <circle cx="12" cy="3" r="1.5" fill="white" />
@@ -2481,7 +2481,7 @@
               <div class="mock-code">Detected Files:  [index.html]  [styles.css]  [app.js]\nExport Ready:    POST /api/export-zip -> portfolio-app.zip\nSyntax Check:    0 errors, responsive on desktop &amp; mobile</div>
             </div>
             <div style="display:flex; justify-content:flex-end;">
-              <a href="/app" class="btn-blue-pill" style="height:34px; font-size:12.5px;">Try Live Preview Now &rarr;</a>
+              <a href="#questions" class="btn-blue-pill" style="height:34px; font-size:12.5px;">Download Installer &rarr;</a>
             </div>
           `,
         },
@@ -2598,10 +2598,10 @@
       function closeAcctModal() { acctModal.classList.remove('open'); }
 
       document.getElementById('navCreateAcctBtn').addEventListener('click', () => {
-        window.location.href = '/auth/login?next=/app';
+        openAcctModal();
       });
       document.getElementById('fbCreateAcctBtn').addEventListener('click', () => {
-        window.location.href = '/auth/login?next=/app';
+        openAcctModal();
       });
       document.getElementById('closeAcctModalBtn').addEventListener('click', closeAcctModal);
       acctModal.addEventListener('click', (e) => { if (e.target === acctModal) closeAcctModal(); });
@@ -2634,7 +2634,9 @@
             throw new Error(msg);
           }
           localStorage.setItem('nebulachat_jwt_token', data.access_token);
-          window.location.href = '/app';
+          closeAcctModal();
+          document.getElementById('landingRegisterForm').reset();
+          window.alert('Account created successfully! You can now download and sign in on NebulaDesk.');
         } catch (err) {
           landingAuthErr.textContent = err.message;
           landingAuthErr.style.display = 'block';
