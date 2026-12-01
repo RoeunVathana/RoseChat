@@ -626,8 +626,102 @@ def serialize_user(user: Dict[str, Any]) -> Dict[str, Any]:
         "custom_instructions": user.get("custom_instructions") or "",
         "voice_rate": float(user.get("voice_rate") or 1.0),
         "theme_accent": user.get("theme_accent") or "purple",
+        "is_admin": bool(user.get("is_admin", False)),
+        "is_active": bool(user.get("is_active", True)),
         "created_at": user["created_at"].isoformat(),
     }
+
+
+DEFAULT_ADMIN_FEATURES: Dict[str, Any] = {
+    "feature_image_gen": True,
+    "feature_video_gen": True,
+    "feature_web_search": True,
+    "feature_khmer_bridge": True,
+    "allow_registration": True,
+    "maintenance_mode": False,
+    "global_system_prompt": "",
+}
+
+_admin_schema_ready = False
+
+
+def ensure_admin_schema(cur: Any) -> None:
+    """Idempotently add admin columns, admin_settings table, and auto-promote first user if no admin exists."""
+    global _admin_schema_ready
+    if _admin_schema_ready:
+        return
+    cur.execute(
+        """
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin  BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+        CREATE TABLE IF NOT EXISTS admin_settings (
+            key        VARCHAR(80) PRIMARY KEY,
+            value      TEXT        NOT NULL DEFAULT '',
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        """
+    )
+    cur.execute("SELECT COUNT(*) AS cnt FROM users WHERE is_admin = TRUE")
+    cnt_row = cur.fetchone()
+    if cnt_row and int(cnt_row["cnt"]) == 0:
+        cur.execute(
+            """
+            UPDATE users
+               SET is_admin = TRUE
+             WHERE id = (SELECT id FROM users ORDER BY created_at ASC LIMIT 1)
+            """
+        )
+    _admin_schema_ready = True
+
+
+def get_admin_feature_flags(cur: Optional[Any] = None) -> Dict[str, Any]:
+    flags = dict(DEFAULT_ADMIN_FEATURES)
+    try:
+        if cur is not None:
+            ensure_admin_schema(cur)
+            cur.execute("SELECT key, value FROM admin_settings")
+            rows = cur.fetchall()
+        else:
+            with get_db_cursor() as local_cur:
+                ensure_admin_schema(local_cur)
+                local_cur.execute("SELECT key, value FROM admin_settings")
+                rows = local_cur.fetchall()
+        for r in rows:
+            k = r["key"]
+            v = r["value"]
+            if k in flags:
+                if isinstance(DEFAULT_ADMIN_FEATURES[k], bool):
+                    flags[k] = str(v).strip().lower() in {"1", "true", "yes", "on"}
+                else:
+                    flags[k] = str(v or "")
+    except Exception as exc:
+        logger.warning("Could not load admin_settings: %s", exc)
+    return flags
+
+
+def update_env_file_vars(updates: Dict[str, str]) -> None:
+    """Safely update specific non-secret AI configuration keys in .env while preserving comments and secrets."""
+    env_path = BASE_DIR / ".env"
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    remaining = {k: str(v) for k, v in updates.items() if k in {"OPENAI_MODEL", "OPENAI_BASE_URL", "SYSTEM_PROMPT", "CHAT_RATE_LIMIT", "AUTH_RATE_LIMIT"}}
+    new_lines: List[str] = []
+    for line in lines:
+        stripped = line.strip()
+        replaced = False
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            key = stripped.split("=", 1)[0].strip()
+            if key in remaining:
+                val = remaining.pop(key).replace("\r", " ").replace("\n", " ")
+                new_lines.append(f"{key}={val}")
+                os.environ[key] = val
+                replaced = True
+        if not replaced:
+            new_lines.append(line)
+    for key, val in remaining.items():
+        clean_val = val.replace("\r", " ").replace("\n", " ")
+        new_lines.append(f"{key}={clean_val}")
+        os.environ[key] = clean_val
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
 
 
 def get_current_user(
@@ -662,10 +756,11 @@ def get_current_user(
         ) from exc
 
     with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
         cur.execute(
             """
             SELECT id, username, email, display_name, builder_profile, age_group,
-                   custom_instructions, voice_rate, theme_accent, created_at
+                   custom_instructions, voice_rate, theme_accent, is_admin, is_active, created_at
               FROM users
              WHERE id = %s
             """,
@@ -679,7 +774,24 @@ def get_current_user(
             detail="Account no longer exists. Please sign in again.",
         )
 
-    return serialize_user(user)
+    serialized = serialize_user(user)
+    if not serialized["is_active"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account has been suspended by an administrator.",
+        )
+    return serialized
+
+
+def get_admin_user(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    if not current_user.get("is_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator privileges are required to access this endpoint.",
+        )
+    return current_user
 
 
 # ============================================================================
@@ -955,6 +1067,18 @@ async def serve_landing() -> FileResponse:
             detail="landing.html not found in application directory.",
         )
     return FileResponse(landing_path, media_type="text/html; charset=utf-8")
+
+
+@app.get("/admin", include_in_schema=False)
+async def serve_admin_dashboard() -> FileResponse:
+    """Serve the full AI Admin Management Dashboard."""
+    admin_path = BASE_DIR / "admin.html"
+    if not admin_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="admin.html not found in application directory.",
+        )
+    return FileResponse(admin_path, media_type="text/html; charset=utf-8")
 
 
 @app.get("/auth/login", include_in_schema=False)
@@ -1584,6 +1708,12 @@ async def provider_sign_in(request: Request, payload: ProviderAuthRequest) -> Di
 @app.post("/api/register", status_code=status.HTTP_201_CREATED)
 @limiter.limit(AUTH_RATE_LIMIT)
 async def register_user(request: Request, payload: RegisterRequest) -> Dict[str, Any]:
+    admin_flags = get_admin_feature_flags()
+    if not admin_flags.get("allow_registration", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="New user registration is currently disabled by the administrator.",
+        )
     password_hash = hash_password(payload.password)
 
     with get_db_cursor() as cur:
@@ -2678,8 +2808,21 @@ async def chat_stream(
         parse_uuid(payload.session_id) if payload.session_id else None
     )
 
+    admin_flags = get_admin_feature_flags()
+    if admin_flags.get("maintenance_mode", False) and not current_user.get("is_admin", False):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI Studio is currently in maintenance mode. Please try again shortly.",
+        )
+
     explicit_tool = (payload.active_tool or "").strip().lower() or None
     active_tool = detect_implicit_tool(payload.message, explicit_tool)
+    if active_tool == "image" and not admin_flags.get("feature_image_gen", True):
+        active_tool = None
+    elif active_tool == "video" and not admin_flags.get("feature_video_gen", True):
+        active_tool = None
+    elif active_tool == "search" and not admin_flags.get("feature_web_search", True):
+        active_tool = None
 
     # Combine user prompt with any attached files for AI comprehension
     stored_user_message = payload.message
@@ -2825,10 +2968,12 @@ async def chat_stream(
     session_meta = serialize_session(session_row)
 
     # Check if this is a direct "translate to khmer" request OR a Khmer-language conversation
-    direct_khmer_source = extract_direct_khmer_translation_target(payload.message, history_rows)
+    khmer_bridge_on = bool(admin_flags.get("feature_khmer_bridge", True))
+    direct_khmer_source = extract_direct_khmer_translation_target(payload.message, history_rows) if khmer_bridge_on else None
     user_has_khmer = bool(KHMER_SCRIPT_REGEX.search(payload.message))
     wants_khmer_output = (
-        direct_khmer_source is None
+        khmer_bridge_on
+        and direct_khmer_source is None
         and active_tool not in {"image", "video"}
         and not ASK_ENGLISH_REGEX.search(payload.message)
         and (user_has_khmer or bool(RESPOND_IN_KHMER_REGEX.search(payload.message)))
@@ -2874,6 +3019,9 @@ async def chat_stream(
     )
     if exec_plan["extra_instruction"]:
         active_system_prompt += f"\n\nModel Profile ({exec_plan['profile_label']}): {exec_plan['extra_instruction']}"
+    global_override = (admin_flags.get("global_system_prompt") or "").strip()
+    if global_override:
+        active_system_prompt += f"\n\nAdministrator Global Policy:\n{global_override}"
 
     if active_tool == "search" and search_sources:
         src_blocks = []
@@ -3227,6 +3375,648 @@ async def export_project_zip(
             "Content-Disposition": f'attachment; filename="{safe_project_name}.zip"',
         },
     )
+
+
+# ============================================================================
+# AI Admin Management Dashboard APIs (/api/admin/*)
+# ============================================================================
+
+class AdminUpdateUserRequest(BaseModel):
+    plan_id: Optional[str] = Field(default=None, max_length=32)
+    credits: Optional[int] = Field(default=None, ge=0, le=1000000)
+    add_credits: Optional[int] = Field(default=None, ge=-10000, le=100000)
+    is_admin: Optional[bool] = None
+    is_active: Optional[bool] = None
+    new_password: Optional[str] = Field(default=None, min_length=6, max_length=72)
+
+
+class AdminSelectModelRequest(BaseModel):
+    model: str = Field(..., min_length=1, max_length=120)
+    base_url: Optional[str] = Field(default=None, max_length=300)
+
+
+class AdminPullModelRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+
+
+class AdminConfigUpdateRequest(BaseModel):
+    openai_model: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    openai_base_url: Optional[str] = Field(default=None, max_length=300)
+    system_prompt: Optional[str] = Field(default=None, max_length=8000)
+    feature_image_gen: Optional[bool] = None
+    feature_video_gen: Optional[bool] = None
+    feature_web_search: Optional[bool] = None
+    feature_khmer_bridge: Optional[bool] = None
+    allow_registration: Optional[bool] = None
+    maintenance_mode: Optional[bool] = None
+    global_system_prompt: Optional[str] = Field(default=None, max_length=6000)
+
+
+def fetch_ollama_tags_detailed() -> Dict[str, Any]:
+    """Query local Ollama daemon for live health and detailed installed model metadata."""
+    try:
+        req = urllib.request.Request("http://127.0.0.1:11434/api/tags", method="GET")
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        models = []
+        for m in data.get("models", []):
+            details = m.get("details") or {}
+            models.append({
+                "name": m.get("name") or "",
+                "size_bytes": int(m.get("size") or 0),
+                "size_gb": round((int(m.get("size") or 0)) / (1024 ** 3), 2),
+                "family": details.get("family") or "",
+                "parameter_size": details.get("parameter_size") or "",
+                "quantization": details.get("quantization_level") or "",
+                "modified_at": m.get("modified_at") or "",
+            })
+        return {"online": True, "models": models}
+    except Exception as exc:
+        return {"online": False, "models": [], "error": str(exc)}
+
+
+@app.get("/api/admin/overview")
+async def admin_overview(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    cfg = get_ai_config()
+    ollama_info = await asyncio.to_thread(fetch_ollama_tags_detailed)
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        ensure_notebooks_table(cur)
+        flags = get_admin_feature_flags(cur)
+
+        cur.execute(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM users) AS total_users,
+                (SELECT COUNT(*) FROM users WHERE is_active = TRUE) AS active_users,
+                (SELECT COUNT(*) FROM users WHERE is_admin = TRUE) AS admin_users,
+                (SELECT COALESCE(SUM(credits), 0) FROM users) AS total_credits,
+                (SELECT COUNT(*) FROM chat_sessions) AS total_sessions,
+                (SELECT COUNT(*) FROM chat_messages) AS total_messages,
+                (SELECT COUNT(*) FROM notebooks) AS total_notebooks,
+                (SELECT COALESCE(SUM(cost_units), 0) FROM usage_events WHERE created_at >= NOW() - INTERVAL '24 hours') AS units_24h,
+                (SELECT COALESCE(SUM(cost_units), 0) FROM usage_events WHERE created_at >= NOW() - INTERVAL '7 days') AS units_7d,
+                pg_size_pretty(pg_database_size(current_database())) AS db_size
+            """
+        )
+        stats = dict(cur.fetchone() or {})
+
+        # Plan distribution
+        cur.execute(
+            """
+            SELECT COALESCE(plan_id, 'plus') AS plan_id, COUNT(*) AS cnt
+              FROM users
+             GROUP BY COALESCE(plan_id, 'plus')
+             ORDER BY cnt DESC
+            """
+        )
+        plan_dist = [
+            {
+                "plan_id": r["plan_id"],
+                "plan_name": PLANS.get(r["plan_id"], {"name": r["plan_id"]})["name"],
+                "count": int(r["cnt"]),
+            }
+            for r in cur.fetchall()
+        ]
+
+        # 7-day daily messages & usage units trend
+        cur.execute(
+            """
+            WITH days AS (
+                SELECT generate_series(
+                    DATE_TRUNC('day', NOW()) - INTERVAL '6 days',
+                    DATE_TRUNC('day', NOW()),
+                    INTERVAL '1 day'
+                ) AS day
+            )
+            SELECT
+                TO_CHAR(d.day, 'DD Mon') AS label,
+                COALESCE((SELECT COUNT(*) FROM chat_messages m WHERE DATE_TRUNC('day', m.created_at) = d.day), 0) AS messages,
+                COALESCE((SELECT SUM(u.cost_units) FROM usage_events u WHERE DATE_TRUNC('day', u.created_at) = d.day), 0) AS units
+            FROM days d
+            ORDER BY d.day ASC
+            """
+        )
+        trend_7d = [
+            {"label": r["label"], "messages": int(r["messages"]), "units": int(r["units"])}
+            for r in cur.fetchall()
+        ]
+
+    return {
+        "stats": {
+            "total_users": int(stats.get("total_users") or 0),
+            "active_users": int(stats.get("active_users") or 0),
+            "admin_users": int(stats.get("admin_users") or 0),
+            "total_credits": int(stats.get("total_credits") or 0),
+            "total_sessions": int(stats.get("total_sessions") or 0),
+            "total_messages": int(stats.get("total_messages") or 0),
+            "total_notebooks": int(stats.get("total_notebooks") or 0),
+            "units_24h": int(stats.get("units_24h") or 0),
+            "units_7d": int(stats.get("units_7d") or 0),
+            "db_size": str(stats.get("db_size") or "—"),
+        },
+        "ai": {
+            "active_model": cfg["model"],
+            "base_url": cfg["base_url"],
+            "is_local_ollama": "11434" in (cfg["base_url"] or "") or cfg["api_key"] == "ollama",
+            "ollama_online": ollama_info["online"],
+            "installed_models_count": len(ollama_info["models"]),
+        },
+        "plan_distribution": plan_dist,
+        "trend_7d": trend_7d,
+        "features": flags,
+    }
+
+
+@app.get("/api/admin/users")
+async def admin_list_users(
+    q: Optional[str] = None,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        search = (q or "").strip()
+        if search:
+            like = f"%{search}%"
+            cur.execute(
+                """
+                SELECT u.id, u.username, u.display_name, u.email, u.phone, u.auth_provider,
+                       u.plan_id, u.credits, u.is_admin, u.is_active, u.created_at,
+                       (SELECT COUNT(*) FROM chat_sessions s WHERE s.user_id = u.id) AS sessions_count,
+                       (SELECT COUNT(*) FROM chat_messages m JOIN chat_sessions s ON s.id = m.session_id WHERE s.user_id = u.id) AS messages_count,
+                       (SELECT COALESCE(SUM(e.cost_units), 0) FROM usage_events e WHERE e.user_id = u.id AND e.created_at >= NOW() - INTERVAL '7 days') AS units_7d
+                  FROM users u
+                 WHERE u.username ILIKE %s OR u.email ILIKE %s OR u.display_name ILIKE %s
+                 ORDER BY u.created_at DESC
+                 LIMIT 200
+                """,
+                (like, like, like),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT u.id, u.username, u.display_name, u.email, u.phone, u.auth_provider,
+                       u.plan_id, u.credits, u.is_admin, u.is_active, u.created_at,
+                       (SELECT COUNT(*) FROM chat_sessions s WHERE s.user_id = u.id) AS sessions_count,
+                       (SELECT COUNT(*) FROM chat_messages m JOIN chat_sessions s ON s.id = m.session_id WHERE s.user_id = u.id) AS messages_count,
+                       (SELECT COALESCE(SUM(e.cost_units), 0) FROM usage_events e WHERE e.user_id = u.id AND e.created_at >= NOW() - INTERVAL '7 days') AS units_7d
+                  FROM users u
+                 ORDER BY u.created_at DESC
+                 LIMIT 200
+                """
+            )
+        rows = cur.fetchall()
+
+    users_out = []
+    for r in rows:
+        pid = r.get("plan_id") or "plus"
+        users_out.append({
+            "id": str(r["id"]),
+            "username": r["username"],
+            "display_name": (r.get("display_name") or "").strip() or r["username"],
+            "email": r["email"],
+            "phone": r.get("phone"),
+            "auth_provider": r.get("auth_provider") or "email",
+            "plan_id": pid,
+            "plan_name": PLANS.get(pid, {"name": pid})["name"],
+            "credits": int(r.get("credits") or 0),
+            "is_admin": bool(r.get("is_admin", False)),
+            "is_active": bool(r.get("is_active", True)),
+            "sessions_count": int(r.get("sessions_count") or 0),
+            "messages_count": int(r.get("messages_count") or 0),
+            "units_7d": int(r.get("units_7d") or 0),
+            "created_at": r["created_at"].isoformat(),
+        })
+    return {"users": users_out, "plans": [{"id": k, "name": v["name"], "price": v["price"]} for k, v in PLANS.items()]}
+
+
+@app.patch("/api/admin/users/{user_id}")
+async def admin_update_user(
+    user_id: str,
+    payload: AdminUpdateUserRequest,
+    admin_user: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    target_uuid = parse_uuid(user_id, field_name="user_id")
+    if target_uuid == admin_user["id"]:
+        if payload.is_admin is False:
+            raise HTTPException(status_code=400, detail="You cannot remove your own admin privileges.")
+        if payload.is_active is False:
+            raise HTTPException(status_code=400, detail="You cannot suspend your own account.")
+
+    updates: List[str] = []
+    values: List[Any] = []
+    if payload.plan_id is not None:
+        if payload.plan_id not in PLANS:
+            raise HTTPException(status_code=400, detail="Invalid plan_id.")
+        updates.append("plan_id = %s")
+        values.append(payload.plan_id)
+        updates.append("plan_scope = %s")
+        values.append(PLANS[payload.plan_id]["scope"])
+        updates.append("plan_updated_at = NOW()")
+    if payload.credits is not None:
+        updates.append("credits = %s")
+        values.append(payload.credits)
+    elif payload.add_credits is not None:
+        updates.append("credits = GREATEST(0, credits + %s)")
+        values.append(payload.add_credits)
+    if payload.is_admin is not None:
+        updates.append("is_admin = %s")
+        values.append(payload.is_admin)
+    if payload.is_active is not None:
+        updates.append("is_active = %s")
+        values.append(payload.is_active)
+    if payload.new_password:
+        updates.append("password_hash = %s")
+        values.append(hash_password(payload.new_password))
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No valid fields provided to update.")
+    values.append(target_uuid)
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        cur.execute(
+            f"""
+            UPDATE users
+               SET {', '.join(updates)}
+             WHERE id = %s
+            RETURNING id, username, display_name, email, plan_id, credits, is_admin, is_active, created_at
+            """,
+            tuple(values),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return {
+        "user": {
+            "id": str(row["id"]),
+            "username": row["username"],
+            "display_name": row.get("display_name") or row["username"],
+            "email": row["email"],
+            "plan_id": row["plan_id"],
+            "credits": int(row["credits"]),
+            "is_admin": bool(row["is_admin"]),
+            "is_active": bool(row["is_active"]),
+            "created_at": row["created_at"].isoformat(),
+        }
+    }
+
+
+@app.delete("/api/admin/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_user(
+    user_id: str,
+    admin_user: Dict[str, Any] = Depends(get_admin_user),
+) -> Response:
+    target_uuid = parse_uuid(user_id, field_name="user_id")
+    if target_uuid == admin_user["id"]:
+        raise HTTPException(status_code=400, detail="You cannot delete your own admin account.")
+    with get_db_cursor() as cur:
+        cur.execute("DELETE FROM users WHERE id = %s RETURNING id", (target_uuid,))
+        deleted = cur.fetchone()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/admin/models")
+async def admin_list_models(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    cfg = get_ai_config()
+    ollama_info = await asyncio.to_thread(fetch_ollama_tags_detailed)
+    return {
+        "active_model": cfg["model"],
+        "base_url": cfg["base_url"],
+        "ollama_online": ollama_info["online"],
+        "installed_models": ollama_info["models"],
+        "recommended_models": [
+            {"name": "qwen2.5-coder:7b", "desc": "Fast coding, HTML/CSS/JS, Python & SQL (4.7 GB)"},
+            {"name": "qwen2.5:7b", "desc": "Balanced general chat & multilingual reasoning (4.7 GB)"},
+            {"name": "llama3.2:3b", "desc": "Ultra-fast lightweight assistant (2.0 GB)"},
+            {"name": "deepseek-r1:7b", "desc": "Deep step-by-step reasoning model (4.7 GB)"},
+        ],
+    }
+
+
+@app.post("/api/admin/models/select")
+async def admin_select_model(
+    payload: AdminSelectModelRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    updates = {"OPENAI_MODEL": payload.model.strip()}
+    if payload.base_url is not None:
+        updates["OPENAI_BASE_URL"] = payload.base_url.strip()
+    update_env_file_vars(updates)
+    cfg = get_ai_config()
+    return {"message": f"Active AI model switched to {cfg['model']}.", "active_model": cfg["model"], "base_url": cfg["base_url"]}
+
+
+@app.post("/api/admin/models/pull")
+async def admin_pull_ollama_model(
+    payload: AdminPullModelRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    model_name = payload.name.strip()
+    if not re.match(r"^[A-Za-z0-9._:/-]{2,120}$", model_name):
+        raise HTTPException(status_code=400, detail="Invalid model name format.")
+
+    def _pull() -> Dict[str, Any]:
+        req = urllib.request.Request(
+            "http://127.0.0.1:11434/api/pull",
+            data=json.dumps({"name": model_name, "stream": False}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    try:
+        res = await asyncio.to_thread(_pull)
+        return {"message": f"Model '{model_name}' pulled successfully.", "result": res}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not pull Ollama model: {exc}") from exc
+
+
+@app.delete("/api/admin/models/{model_name:path}")
+async def admin_delete_ollama_model(
+    model_name: str,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    cleaned = model_name.strip()
+    cfg = get_ai_config()
+    if cleaned == cfg["model"]:
+        raise HTTPException(status_code=400, detail="Switch to another active model before deleting the currently active model.")
+
+    def _del() -> None:
+        req = urllib.request.Request(
+            "http://127.0.0.1:11434/api/delete",
+            data=json.dumps({"name": cleaned}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="DELETE",
+        )
+        with urllib.request.urlopen(req, timeout=15):
+            pass
+
+    try:
+        await asyncio.to_thread(_del)
+        return {"message": f"Deleted model '{cleaned}' from Ollama."}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not delete Ollama model: {exc}") from exc
+
+
+@app.get("/api/admin/config")
+async def admin_get_config(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    cfg = get_ai_config()
+    flags = get_admin_feature_flags()
+    return {
+        "openai_model": cfg["model"],
+        "openai_base_url": cfg["base_url"],
+        "system_prompt": SYSTEM_PROMPT,
+        "chat_rate_limit": CHAT_RATE_LIMIT,
+        "auth_rate_limit": AUTH_RATE_LIMIT,
+        "features": flags,
+    }
+
+
+@app.patch("/api/admin/config")
+async def admin_update_config(
+    payload: AdminConfigUpdateRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    global SYSTEM_PROMPT
+    env_updates: Dict[str, str] = {}
+    if payload.openai_model is not None:
+        env_updates["OPENAI_MODEL"] = payload.openai_model.strip()
+    if payload.openai_base_url is not None:
+        env_updates["OPENAI_BASE_URL"] = payload.openai_base_url.strip()
+    if payload.system_prompt is not None:
+        SYSTEM_PROMPT = payload.system_prompt.strip() or SYSTEM_PROMPT
+        env_updates["SYSTEM_PROMPT"] = SYSTEM_PROMPT
+    if env_updates:
+        update_env_file_vars(env_updates)
+
+    db_settings: Dict[str, str] = {}
+    for flag_key in (
+        "feature_image_gen",
+        "feature_video_gen",
+        "feature_web_search",
+        "feature_khmer_bridge",
+        "allow_registration",
+        "maintenance_mode",
+    ):
+        val = getattr(payload, flag_key)
+        if val is not None:
+            db_settings[flag_key] = "true" if val else "false"
+    if payload.global_system_prompt is not None:
+        db_settings["global_system_prompt"] = payload.global_system_prompt.strip()
+
+    if db_settings:
+        with get_db_cursor() as cur:
+            ensure_admin_schema(cur)
+            for k, v in db_settings.items():
+                cur.execute(
+                    """
+                    INSERT INTO admin_settings (key, value, updated_at)
+                    VALUES (%s, %s, NOW())
+                    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                    """,
+                    (k, v),
+                )
+
+    return await admin_get_config(_admin)
+
+
+@app.get("/api/admin/sessions")
+async def admin_list_sessions(
+    q: Optional[str] = None,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        search = (q or "").strip()
+        if search:
+            like = f"%{search}%"
+            cur.execute(
+                """
+                SELECT s.id, s.title, s.created_at, s.updated_at,
+                       u.username, u.email,
+                       (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id) AS message_count
+                  FROM chat_sessions s
+                  JOIN users u ON u.id = s.user_id
+                 WHERE s.title ILIKE %s OR u.username ILIKE %s OR u.email ILIKE %s
+                 ORDER BY s.updated_at DESC
+                 LIMIT 150
+                """,
+                (like, like, like),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT s.id, s.title, s.created_at, s.updated_at,
+                       u.username, u.email,
+                       (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id) AS message_count
+                  FROM chat_sessions s
+                  JOIN users u ON u.id = s.user_id
+                 ORDER BY s.updated_at DESC
+                 LIMIT 150
+                """
+            )
+        rows = cur.fetchall()
+    return {
+        "sessions": [
+            {
+                "id": str(r["id"]),
+                "title": r["title"],
+                "username": r["username"],
+                "email": r["email"],
+                "message_count": int(r["message_count"] or 0),
+                "created_at": r["created_at"].isoformat(),
+                "updated_at": r["updated_at"].isoformat(),
+            }
+            for r in rows
+        ]
+    }
+
+
+@app.get("/api/admin/sessions/{session_id}")
+async def admin_get_session_detail(
+    session_id: str,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    sid = parse_uuid(session_id)
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT s.id, s.title, s.created_at, s.updated_at, u.username, u.email
+              FROM chat_sessions s
+              JOIN users u ON u.id = s.user_id
+             WHERE s.id = %s
+            """,
+            (sid,),
+        )
+        srow = cur.fetchone()
+        if not srow:
+            raise HTTPException(status_code=404, detail="Session not found.")
+        cur.execute(
+            """
+            SELECT id, session_id, role, content, created_at
+              FROM chat_messages
+             WHERE session_id = %s
+             ORDER BY created_at ASC, id ASC
+            """,
+            (sid,),
+        )
+        msgs = cur.fetchall()
+    return {
+        "session": {
+            "id": str(srow["id"]),
+            "title": srow["title"],
+            "username": srow["username"],
+            "email": srow["email"],
+            "created_at": srow["created_at"].isoformat(),
+            "updated_at": srow["updated_at"].isoformat(),
+        },
+        "messages": [serialize_message(m) for m in msgs],
+    }
+
+
+@app.delete("/api/admin/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_session(
+    session_id: str,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Response:
+    sid = parse_uuid(session_id)
+    with get_db_cursor() as cur:
+        cur.execute("DELETE FROM chat_sessions WHERE id = %s RETURNING id", (sid,))
+        deleted = cur.fetchone()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/admin/notebooks")
+async def admin_list_notebooks(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_notebooks_table(cur)
+        cur.execute(
+            """
+            SELECT n.id, n.title, n.content, n.created_at, n.updated_at, u.username, u.email
+              FROM notebooks n
+              JOIN users u ON u.id = n.user_id
+             ORDER BY n.updated_at DESC
+             LIMIT 150
+            """
+        )
+        rows = cur.fetchall()
+    return {
+        "notebooks": [
+            {
+                "id": str(r["id"]),
+                "title": r["title"],
+                "preview": (r.get("content") or "")[:200],
+                "chars": len(r.get("content") or ""),
+                "username": r["username"],
+                "email": r["email"],
+                "updated_at": r["updated_at"].isoformat(),
+            }
+            for r in rows
+        ]
+    }
+
+
+@app.delete("/api/admin/notebooks/{notebook_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_notebook(
+    notebook_id: str,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Response:
+    nid = parse_uuid(notebook_id, field_name="notebook_id")
+    with get_db_cursor() as cur:
+        ensure_notebooks_table(cur)
+        cur.execute("DELETE FROM notebooks WHERE id = %s RETURNING id", (nid,))
+        deleted = cur.fetchone()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Notebook not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/admin/usage")
+async def admin_usage_logs(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT e.id, e.thinking_effort, e.cost_units, e.used_credit, e.created_at,
+                   u.username, u.email, COALESCE(s.title, 'Deleted chat') AS session_title
+              FROM usage_events e
+              JOIN users u ON u.id = e.user_id
+              LEFT JOIN chat_sessions s ON s.id = e.session_id
+             ORDER BY e.created_at DESC
+             LIMIT 200
+            """
+        )
+        rows = cur.fetchall()
+    return {
+        "events": [
+            {
+                "id": int(r["id"]),
+                "username": r["username"],
+                "email": r["email"],
+                "session_title": r["session_title"],
+                "thinking_effort": r["thinking_effort"],
+                "cost_units": int(r["cost_units"]),
+                "used_credit": bool(r["used_credit"]),
+                "created_at": r["created_at"].isoformat(),
+            }
+            for r in rows
+        ]
+    }
 
 
 if __name__ == "__main__":

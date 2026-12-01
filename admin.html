@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NebulaChat — AI Admin Control Center</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('nebuladesk_theme') || 'dark';
+        var resolved = saved === 'system'
+          ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+          : (saved === 'light' ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', resolved);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #0B0B10;
+      --bg-sidebar: #12121A;
+      --surface: #171822;
+      --surface-2: #1E202E;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #F4F4FA;
+      --text-sec: #A1A1B5;
+      --text-muted: #717188;
+      --accent: #7C3AED;
+      --accent-hover: #8B5CF6;
+      --accent-soft: rgba(124, 58, 237, 0.16);
+      --blue: #3B82F6;
+      --green: #22C55E;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #EF4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --radius: 16px;
+      --transition: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="light"] {
+      --bg: #F5F7FC;
+      --bg-sidebar: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-2: #F1F4FA;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.17);
+      --text: #0F172A;
+      --text-sec: #475569;
+      --text-muted: #64748B;
+      --accent-soft: rgba(124, 58, 237, 0.10);
+      --green-soft: rgba(22, 163, 74, 0.11);
+      --amber-soft: rgba(217, 119, 6, 0.11);
+      --red-soft: rgba(220, 38, 38, 0.10);
+      color-scheme: light;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14.5px;
+      line-height: 1.55;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .admin-shell {
+      display: flex;
+      height: 100%;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .admin-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.56);
+      z-index: 35;
+    }
+    .admin-backdrop.open { display: block; }
+
+    .admin-sidebar {
+      width: 264px;
+      min-width: 264px;
+      height: 100%;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 12px 14px;
+      gap: 6px;
+      z-index: 40;
+      transition: transform 220ms ease;
+    }
+
+    .admin-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 10px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-shield {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #7C3AED, #3B82F6);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+    }
+
+    .admin-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #A78BFA;
+    }
+    html[data-theme="light"] .admin-tag { color: #6D28D9; }
+
+    .nav-group-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      padding: 10px 12px 4px;
+    }
+
+    .admin-nav-btn {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sec);
+      font-family: inherit;
+      font-size: 13.8px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: all var(--transition);
+    }
+
+    .admin-nav-btn:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .admin-nav-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(124, 58, 237, 0.32);
+      color: var(--text);
+      font-weight: 600;
+    }
+    html[data-theme="light"] .admin-nav-btn.active { color: #5B21B6; }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .back-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      color: var(--text-sec);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background var(--transition), color var(--transition);
+    }
+    .back-link:hover { background: var(--surface-2); color: var(--text); }
+
+    /* Main Content Area */
+    .admin-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .admin-topbar {
+      height: 62px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-sidebar);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .topbar-heading {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sec);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+    }
+    .dot.off { background: var(--red); box-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-sec);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
+
+    .btn {
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: all var(--transition);
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--border-strong); filter: brightness(1.06); }
+    .btn-primary {
+      background: linear-gradient(135deg, #7C3AED, #6366F1);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.34);
+    }
+    .btn-danger {
+      background: var(--red-soft);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #F87171;
+    }
+    html[data-theme="light"] .btn-danger { color: #B91C1C; }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+
+    .admin-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 26px calc(36px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .section-wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Cards & Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .kpi-label { font-size: 12.5px; color: var(--text-sec); font-weight: 500; }
+    .kpi-value { font-size: 27px; font-weight: 700; letter-spacing: -0.03em; margin-top: 6px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15.5px; font-weight: 700; letter-spacing: -0.015em; }
+    .card-sub { font-size: 12.8px; color: var(--text-sec); margin-top: 2px; }
+
+    /* Tables */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 640px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.3px;
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .badge-green { background: var(--green-soft); color: #4ADE80; }
+    .badge-amber { background: var(--amber-soft); color: #FBBF24; }
+    .badge-red { background: var(--red-soft); color: #F87171; }
+    .badge-purple { background: var(--accent-soft); color: #C4B5FD; }
+    html[data-theme="light"] .badge-green { color: #15803D; }
+    html[data-theme="light"] .badge-amber { color: #B45309; }
+    html[data-theme="light"] .badge-red { color: #B91C1C; }
+    html[data-theme="light"] .badge-purple { color: #6D28D9; }
+
+    /* Inputs & Switches */
+    .input, .select, .textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.8px;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+    .textarea { min-height: 110px; resize: vertical; line-height: 1.55; }
+    .select-sm { width: auto; padding: 5px 8px; font-size: 12.5px; border-radius: 8px; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .toggle-row:last-child { border-bottom: none; }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 2px;
+      bottom: 2px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
+
+    /* Bars */
+    .plan-bar-row { margin-bottom: 11px; }
+    .plan-bar-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+    .plan-bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .plan-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #7C3AED, #3B82F6); }
+
+    /* Modal & Login Gate */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(8px);
+      z-index: 60;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 780px;
+      max-height: 88dvh;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .transcript-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .transcript-msg {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .transcript-msg.user { border-left: 3px solid var(--accent); }
+    .transcript-msg.assistant { border-left: 3px solid var(--blue); }
+
+    .gate-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+    }
+
+    .toast-wrap {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+
+    @media (max-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 860px) {
+      .admin-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+      }
+      .admin-sidebar.open { transform: translateX(0); }
+      .mobile-menu-btn { display: inline-flex; }
+      .admin-topbar { padding: 0 14px; }
+      .admin-content { padding: 16px 14px calc(28px + env(safe-area-inset-bottom, 0px)); }
+      .status-pill { display: none; }
+    }
+
+    @media (max-width: 560px) {
+      .input, .select, .textarea { font-size: 16px; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .kpi-value { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Gate (shown when signed out or non-admin) -->
+  <div id="adminGate" class="gate-wrap" style="display: none;">
+    <div class="gate-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <div class="brand-shield">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:17px;">AI Admin Console</div>
+          <div style="font-size:12.5px;color:var(--text-sec);">Sign in with your administrator account</div>
+        </div>
+      </div>
+      <div id="gateErr" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--red-soft);color:#F87171;font-size:13px;"></div>
+      <form id="adminLoginForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label style="font-size:12.5px;color:var(--text-sec);display:block;margin-bottom:5px;">Email or Username</label>
+          <input id="gateIdentifier" class="input" type="text" required placeholder="you@example.com or username" />
+        </div>
+        <div>
+          <label style="font-size:12.5px;color:var(--text-sec);display:block;margin-bottom:5px;">Password</label>
+          <input id="gatePassword" class="input" type="password" required placeholder="Your password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="height:42px;width:100%;margin-top:4px;">Sign In to Admin Dashboard</button>
+      </form>
+      <div style="text-align:center;margin-top:16px;">
+        <a href="/" style="font-size:13px;color:var(--text-sec);text-decoration:underline;">&larr; Return to NebulaChat</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Admin Shell -->
+  <div id="adminShell" class="admin-shell" style="display: none;">
+    <div id="adminBackdrop" class="admin-backdrop"></div>
+
+    <aside id="adminSidebar" class="admin-sidebar">
+      <div class="admin-brand">
+        <div class="brand-left">
+          <div class="brand-shield">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <span>NebulaChat</span>
+        </div>
+        <span class="admin-tag">Admin</span>
+      </div>
+
+      <div class="nav-group-label">Monitor</div>
+      <button type="button" class="admin-nav-btn active" data-tab="overview">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span>Overview &amp; Analytics</span>
+      </button>
+      <button type="button" class="admin-nav-btn" data-tab="usage">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Usage &amp; Audit Logs</span>
+      </button>
+
+      <div class="nav-group-label">AI Engine</div>
+      <button type="button" class="admin-nav-btn" data-tab="models">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+        <span>AI Models &amp; Ollama</span>
+      </button>
+      <button type="button" class="admin-nav-btn" data-tab="controls">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Process Controls</span>
+      </button>
+
+      <div class="nav-group-label">Workspace Data</div>
+      <button type="button" class="admin-nav-btn" data-tab="users">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Users &amp; Plans</span>
+      </button>
+      <button type="button" class="admin-nav-btn" data-tab="sessions">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Conversations</span>
+      </button>
+      <button type="button" class="admin-nav-btn" data-tab="notebooks">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Notebooks</span>
+      </button>
+
+      <div class="sidebar-bottom">
+        <a href="/" class="back-link">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Open AI Chat Studio</span>
+        </a>
+        <a href="/landing" class="back-link">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span>Landing Page</span>
+        </a>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" type="button" class="mobile-menu-btn" aria-label="Menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span id="pageTitle" class="topbar-heading">Overview &amp; Analytics</span>
+        </div>
+        <div class="topbar-right">
+          <div id="ollamaStatusPill" class="status-pill"><span class="dot"></span><span id="ollamaStatusText">AI Ready</span></div>
+          <button id="refreshBtn" type="button" class="icon-btn" title="Refresh data" aria-label="Refresh">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+          <button id="adminThemeBtn" type="button" class="icon-btn" title="Toggle Dark/Light Mode" aria-label="Toggle theme">
+            <svg id="adminSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg id="adminMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button id="adminLogoutBtn" type="button" class="btn btn-sm">Sign out</button>
+        </div>
+      </header>
+
+      <div id="adminContent" class="admin-content"></div>
+    </main>
+  </div>
+
+  <!-- Session Transcript Inspector Modal -->
+  <div id="transcriptModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="card-head" style="margin-bottom:0;">
+        <div>
+          <div id="tmTitle" class="card-title">Conversation</div>
+          <div id="tmSub" class="card-sub"></div>
+        </div>
+        <button id="closeTranscriptBtn" type="button" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="tmMessages" class="transcript-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const TOKEN_KEY = 'nebulachat_jwt_token';
+      let token = localStorage.getItem(TOKEN_KEY) || null;
+      let currentTab = 'overview';
+      let cachedPlans = [];
+
+      const adminGate = document.getElementById('adminGate');
+      const adminShell = document.getElementById('adminShell');
+      const adminContent = document.getElementById('adminContent');
+      const adminSidebar = document.getElementById('adminSidebar');
+      const adminBackdrop = document.getElementById('adminBackdrop');
+      const pageTitle = document.getElementById('pageTitle');
+      const transcriptModal = document.getElementById('transcriptModal');
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function fmtDate(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      }
+
+      function toast(msg) {
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        document.getElementById('toastWrap').appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      }
+
+      function applyTheme(mode) {
+        const resolved = mode === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', resolved);
+        localStorage.setItem('nebuladesk_theme', resolved);
+        document.getElementById('adminSun').style.display = resolved === 'dark' ? 'block' : 'none';
+        document.getElementById('adminMoon').style.display = resolved === 'light' ? 'block' : 'none';
+      }
+      applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+      document.getElementById('adminThemeBtn').addEventListener('click', () => {
+        applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      });
+
+      function closeMobileNav() {
+        adminSidebar.classList.remove('open');
+        adminBackdrop.classList.remove('open');
+      }
+      document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+        adminSidebar.classList.toggle('open');
+        adminBackdrop.classList.toggle('open');
+      });
+      adminBackdrop.addEventListener('click', closeMobileNav);
+
+      async function api(url, opts = {}) {
+        const headers = { ...(opts.headers || {}) };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+        const res = await fetch(url, { ...opts, headers });
+        if (res.status === 204) return null;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = typeof data.detail === 'string' ? data.detail : `Request failed (${res.status})`;
+          const err = new Error(msg);
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      }
+
+      function showGate(errMsg = '') {
+        adminShell.style.display = 'none';
+        adminGate.style.display = 'flex';
+        const errBox = document.getElementById('gateErr');
+        if (errMsg) {
+          errBox.textContent = errMsg;
+          errBox.style.display = 'block';
+        } else {
+          errBox.style.display = 'none';
+        }
+      }
+
+      function drawTrendChart(canvas, trend) {
+        if (!canvas || !trend || !trend.length) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.clientWidth || 560;
+        const h = 210;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        const padL = 36, padR = 16, padT = 18, padB = 30;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const maxVal = Math.max(5, ...trend.map((d) => Math.max(d.messages, d.units)));
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + (plotH * i) / 4;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+          ctx.fillStyle = isLight ? '#64748B' : '#717188';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.fillText(String(Math.round(maxVal * (1 - i / 4))), 4, y + 4);
+        }
+
+        const step = plotW / trend.length;
+        const barW = Math.min(28, step * 0.42);
+        trend.forEach((item, idx) => {
+          const cx = padL + step * idx + step / 2;
+          const bh = (item.messages / maxVal) * plotH;
+          const grad = ctx.createLinearGradient(0, padT + plotH - bh, 0, padT + plotH);
+          grad.addColorStop(0, '#8B5CF6');
+          grad.addColorStop(1, '#3B82F6');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(cx - barW / 2, padT + plotH - bh, barW, bh, 6) : ctx.rect(cx - barW / 2, padT + plotH - bh, barW, bh);
+          ctx.fill();
+
+          ctx.fillStyle = isLight ? '#475569' : '#A1A1B5';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(item.label, cx, h - 10);
+        });
+
+        // Overlay usage units line
+        ctx.strokeStyle = '#22C55E';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        trend.forEach((item, idx) => {
+          const cx = padL + step * idx + step / 2;
+          const y = padT + plotH - (item.units / maxVal) * plotH;
+          if (idx === 0) ctx.moveTo(cx, y);
+          else ctx.lineTo(cx, y);
+        });
+        ctx.stroke();
+      }
+
+      const TAB_TITLES = {
+        overview: 'Overview & Analytics',
+        models: 'AI Models & Ollama',
+        controls: 'AI Process Controls',
+        users: 'Users & Subscription Plans',
+        sessions: 'Conversations Inspector',
+        notebooks: 'Workspace Notebooks',
+        usage: 'Usage & Audit Logs',
+      };
+
+      async function renderTab(tab) {
+        currentTab = tab;
+        pageTitle.textContent = TAB_TITLES[tab] || 'Admin';
+        document.querySelectorAll('.admin-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        closeMobileNav();
+        adminContent.innerHTML = '<div class="section-wrap"><div class="card" style="text-align:center;padding:38px;color:var(--text-sec);">Loading live data...</div></div>';
+
+        try {
+          if (tab === 'overview') return await loadOverview();
+          if (tab === 'models') return await loadModels();
+          if (tab === 'controls') return await loadControls();
+          if (tab === 'users') return await loadUsers();
+          if (tab === 'sessions') return await loadSessions();
+          if (tab === 'notebooks') return await loadNotebooks();
+          if (tab === 'usage') return await loadUsageLogs();
+        } catch (err) {
+          if (err.status === 401 || err.status === 403) {
+            showGate(err.message);
+            return;
+          }
+          adminContent.innerHTML = `<div class="section-wrap"><div class="card" style="color:#F87171;">${esc(err.message)}</div></div>`;
+        }
+      }
+
+      async function loadOverview() {
+        const d = await api('/api/admin/overview');
+        const s = d.stats;
+        const ai = d.ai;
+        const pill = document.getElementById('ollamaStatusPill');
+        pill.innerHTML = `<span class="dot${ai.ollama_online ? '' : ' off'}"></span><span>${esc(ai.active_model)}</span>`;
+
+        const totalPlanUsers = Math.max(1, d.plan_distribution.reduce((a, b) => a + b.count, 0));
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="kpi-grid">
+              <div class="card">
+                <div class="kpi-label">Total Users</div>
+                <div class="kpi-value">${s.total_users}</div>
+                <div class="kpi-sub">${s.active_users} active &middot; ${s.admin_users} admin</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">Conversations</div>
+                <div class="kpi-value">${s.total_sessions}</div>
+                <div class="kpi-sub">${s.total_messages} total messages</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">AI Usage (7 Days)</div>
+                <div class="kpi-value">${s.units_7d}</div>
+                <div class="kpi-sub">${s.units_24h} units in last 24h</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">Saved Notebooks</div>
+                <div class="kpi-value">${s.total_notebooks}</div>
+                <div class="kpi-sub">PostgreSQL DB: ${esc(s.db_size)}</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">Active AI Engine</div>
+                <div class="kpi-value" style="font-size:18px;margin-top:10px;word-break:break-all;">${esc(ai.active_model)}</div>
+                <div class="kpi-sub">${ai.ollama_online ? `Ollama Online (${ai.installed_models_count} models)` : 'Cloud / External API'}</div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <div class="card-title">7-Day Messages &amp; Usage Activity</div>
+                    <div class="card-sub">Purple bars: messages &middot; Green line: quota units</div>
+                  </div>
+                </div>
+                <canvas id="trendCanvas" style="width:100%;height:210px;display:block;"></canvas>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <div class="card-title">Plan Distribution &amp; System Health</div>
+                    <div class="card-sub">Live PostgreSQL workspace breakdown</div>
+                  </div>
+                </div>
+                ${d.plan_distribution.map((p) => {
+                  const pct = Math.round((p.count / totalPlanUsers) * 100);
+                  return `<div class="plan-bar-row">
+                    <div class="plan-bar-top"><span>${esc(p.plan_name)}</span><strong>${p.count} (${pct}%)</strong></div>
+                    <div class="plan-bar-track"><div class="plan-bar-fill" style="width:${pct}%"></div></div>
+                  </div>`;
+                }).join('')}
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;">
+                  <span class="badge badge-green">PostgreSQL Connected</span>
+                  <span class="badge ${ai.ollama_online ? 'badge-green' : 'badge-amber'}">Ollama ${ai.ollama_online ? 'Online' : 'Offline'}</span>
+                  <span class="badge ${d.features.maintenance_mode ? 'badge-red' : 'badge-purple'}">${d.features.maintenance_mode ? 'Maintenance ON' : 'Live Mode'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        requestAnimationFrame(() => drawTrendChart(document.getElementById('trendCanvas'), d.trend_7d));
+      }
+
+      async function loadModels() {
+        const d = await api('/api/admin/models');
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Active AI Provider &amp; Model</div>
+                  <div class="card-sub">Switch models live in .env — takes effect immediately on the next chat</div>
+                </div>
+                <span class="badge ${d.ollama_online ? 'badge-green' : 'badge-amber'}">Ollama ${d.ollama_online ? 'Running' : 'Offline'}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;">
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">Active Model Name</label>
+                  <input id="activeModelInput" class="input" value="${esc(d.active_model)}" />
+                </div>
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">Provider Base URL</label>
+                  <input id="activeBaseUrlInput" class="input" value="${esc(d.base_url)}" />
+                </div>
+                <button id="saveModelBtn" type="button" class="btn btn-primary">Apply Model</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Installed Local Ollama Models</div>
+                  <div class="card-sub">Select any installed model as active or delete unused models</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <input id="pullModelInput" class="input" style="width:220px;height:36px;" placeholder="e.g. llama3.2:3b" />
+                  <button id="pullModelBtn" type="button" class="btn btn-primary">Pull Model</button>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Model</th><th>Parameters</th><th>Size</th><th>Quantization</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    ${d.installed_models.length === 0 ? '<tr><td colspan="6" style="color:var(--text-muted);text-align:center;padding:24px;">No local Ollama models detected.</td></tr>' : d.installed_models.map((m) => {
+                      const isActive = m.name === d.active_model;
+                      return `<tr>
+                        <td><strong>${esc(m.name)}</strong></td>
+                        <td>${esc(m.parameter_size || '—')}</td>
+                        <td>${m.size_gb} GB</td>
+                        <td>${esc(m.quantization || '—')}</td>
+                        <td>${isActive ? '<span class="badge badge-green">Active</span>' : '<span class="badge badge-purple">Installed</span>'}</td>
+                        <td style="display:flex;gap:6px;">
+                          ${!isActive ? `<button type="button" class="btn btn-sm btn-primary" data-use-model="${esc(m.name)}">Set Active</button>` : ''}
+                          ${!isActive ? `<button type="button" class="btn btn-sm btn-danger" data-del-model="${esc(m.name)}">Delete</button>` : ''}
+                        </td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom:10px;">Recommended Local Models</div>
+              <div class="kpi-grid">
+                ${d.recommended_models.map((r) => `
+                  <div style="padding:14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+                    <strong style="font-size:14px;">${esc(r.name)}</strong>
+                    <span style="font-size:12.5px;color:var(--text-sec);flex:1;">${esc(r.desc)}</span>
+                    <button type="button" class="btn btn-sm" data-quick-pull="${esc(r.name)}">Pull ${esc(r.name)}</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('saveModelBtn').addEventListener('click', async () => {
+          const model = document.getElementById('activeModelInput').value.trim();
+          const base_url = document.getElementById('activeBaseUrlInput').value.trim();
+          if (!model) return;
+          const res = await api('/api/admin/models/select', { method: 'POST', body: JSON.stringify({ model, base_url }) });
+          toast(res.message);
+          loadModels();
+        });
+
+        async function doPull(name) {
+          if (!name) return;
+          toast(`Pulling ${name} via Ollama (this may take a few minutes)...`);
+          try {
+            const res = await api('/api/admin/models/pull', { method: 'POST', body: JSON.stringify({ name }) });
+            toast(res.message);
+            loadModels();
+          } catch (err) { toast(err.message); }
+        }
+
+        document.getElementById('pullModelBtn').addEventListener('click', () => doPull(document.getElementById('pullModelInput').value.trim()));
+        adminContent.querySelectorAll('[data-quick-pull]').forEach((b) => b.addEventListener('click', () => doPull(b.dataset.quickPull)));
+        adminContent.querySelectorAll('[data-use-model]').forEach((b) => b.addEventListener('click', async () => {
+          const res = await api('/api/admin/models/select', { method: 'POST', body: JSON.stringify({ model: b.dataset.useModel }) });
+          toast(res.message);
+          loadModels();
+        }));
+        adminContent.querySelectorAll('[data-del-model]').forEach((b) => b.addEventListener('click', async () => {
+          if (!window.confirm(`Delete Ollama model "${b.dataset.delModel}"?`)) return;
+          const res = await api(`/api/admin/models/${encodeURIComponent(b.dataset.delModel)}`, { method: 'DELETE' });
+          toast(res.message);
+          loadModels();
+        }));
+      }
+
+      async function loadControls() {
+        const d = await api('/api/admin/config');
+        const f = d.features;
+        const toggles = [
+          { key: 'feature_image_gen', title: 'Auto Image Generation & SVG/PNG Studio', desc: 'Allows Create Image tool and automatic visual artwork generation' },
+          { key: 'feature_video_gen', title: '60fps Video & Motion Canvas Studio', desc: 'Allows Create Video tool and animated HTML5 canvas scenes' },
+          { key: 'feature_web_search', title: 'Live Web Search & Remote URL Reader', desc: 'Enables multi-engine web lookup and SSRF-safe live website inspection' },
+          { key: 'feature_khmer_bridge', title: 'Khmer Neural Translation & Bilingual Bridge', desc: 'Automatically translates Khmer chats and Markdown tables accurately' },
+          { key: 'allow_registration', title: 'Allow Public New User Registration', desc: 'Turn off to make this AI private / invite-only' },
+          { key: 'maintenance_mode', title: 'Maintenance Mode (Admins Only)', desc: 'Temporarily pause AI chat for regular users while you update models' },
+        ];
+
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Live AI Process Toggles</div>
+                  <div class="card-sub">Every toggle takes effect immediately on the live backend</div>
+                </div>
+              </div>
+              ${toggles.map((t) => `
+                <div class="toggle-row">
+                  <div>
+                    <div style="font-weight:600;font-size:14px;">${esc(t.title)}</div>
+                    <div style="font-size:12.5px;color:var(--text-sec);">${esc(t.desc)}</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" data-flag="${t.key}" ${f[t.key] ? 'checked' : ''} />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Global System Prompt &amp; Admin Policy</div>
+                  <div class="card-sub">Appended automatically to every AI conversation across all users</div>
+                </div>
+              </div>
+              <label style="font-size:12.5px;color:var(--text-sec);display:block;margin-bottom:6px;">Base System Prompt (.env)</label>
+              <textarea id="cfgBasePrompt" class="textarea" style="margin-bottom:14px;">${esc(d.system_prompt || '')}</textarea>
+              <label style="font-size:12.5px;color:var(--text-sec);display:block;margin-bottom:6px;">Administrator Global Policy (PostgreSQL)</label>
+              <textarea id="cfgGlobalPolicy" class="textarea" placeholder="Example: Always be polite, prioritize security best practices, and cite live sources when available.">${esc(f.global_system_prompt || '')}</textarea>
+              <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+                <button id="savePolicyBtn" type="button" class="btn btn-primary">Save AI Configuration</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        adminContent.querySelectorAll('[data-flag]').forEach((chk) => {
+          chk.addEventListener('change', async () => {
+            const payload = {};
+            payload[chk.dataset.flag] = chk.checked;
+            await api('/api/admin/config', { method: 'PATCH', body: JSON.stringify(payload) });
+            toast(`Updated ${chk.dataset.flag.replace('feature_', '').replace(/_/g, ' ')}.`);
+          });
+        });
+
+        document.getElementById('savePolicyBtn').addEventListener('click', async () => {
+          await api('/api/admin/config', {
+            method: 'PATCH',
+            body: JSON.stringify({
+              system_prompt: document.getElementById('cfgBasePrompt').value,
+              global_system_prompt: document.getElementById('cfgGlobalPolicy').value,
+            }),
+          });
+          toast('Global AI prompts saved.');
+        });
+      }
+
+      async function loadUsers(searchQuery = '') {
+        const d = await api(`/api/admin/users${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ''}`);
+        cachedPlans = d.plans || [];
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Users &amp; Subscription Plans (${d.users.length})</div>
+                  <div class="card-sub">Manage plans, bonus credits, admin roles, and account status</div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <input id="userSearchInput" class="input" style="width:240px;height:36px;" placeholder="Search name or email..." value="${esc(searchQuery)}" />
+                  <button id="userSearchBtn" type="button" class="btn">Search</button>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>User</th><th>Plan</th><th>Credits</th><th>Chats / 7d Units</th><th>Role &amp; Status</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    ${d.users.map((u) => `
+                      <tr>
+                        <td>
+                          <strong>${esc(u.display_name)}</strong>
+                          <div style="font-size:12px;color:var(--text-muted);">${esc(u.email)} &middot; @${esc(u.username)}</div>
+                        </td>
+                        <td>
+                          <select class="select select-sm" data-user-plan="${u.id}">
+                            ${cachedPlans.map((p) => `<option value="${p.id}"${p.id === u.plan_id ? ' selected' : ''}>${esc(p.name)} ($${p.price})</option>`).join('')}
+                          </select>
+                        </td>
+                        <td>
+                          <strong>${u.credits}</strong>
+                          <button type="button" class="btn btn-sm" style="margin-left:6px;" data-add-cred="${u.id}">+50</button>
+                        </td>
+                        <td>${u.sessions_count} chats &middot; ${u.messages_count} msgs<div style="font-size:12px;color:var(--text-muted);">${u.units_7d} units (7d)</div></td>
+                        <td>
+                          ${u.is_admin ? '<span class="badge badge-purple">Admin</span>' : '<span class="badge badge-amber">User</span>'}
+                          ${u.is_active ? '<span class="badge badge-green">Active</span>' : '<span class="badge badge-red">Suspended</span>'}
+                        </td>
+                        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button type="button" class="btn btn-sm" data-toggle-admin="${u.id}" data-val="${!u.is_admin}">${u.is_admin ? 'Revoke Admin' : 'Make Admin'}</button>
+                          <button type="button" class="btn btn-sm" data-toggle-active="${u.id}" data-val="${!u.is_active}">${u.is_active ? 'Suspend' : 'Activate'}</button>
+                          <button type="button" class="btn btn-sm btn-danger" data-del-user="${u.id}" data-name="${esc(u.username)}">Delete</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('userSearchBtn').addEventListener('click', () => loadUsers(document.getElementById('userSearchInput').value.trim()));
+        document.getElementById('userSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadUsers(e.target.value.trim()); });
+
+        adminContent.querySelectorAll('[data-user-plan]').forEach((sel) => sel.addEventListener('change', async () => {
+          try {
+            await api(`/api/admin/users/${sel.dataset.userPlan}`, { method: 'PATCH', body: JSON.stringify({ plan_id: sel.value }) });
+            toast('User plan updated.');
+          } catch (err) { toast(err.message); loadUsers(searchQuery); }
+        }));
+        adminContent.querySelectorAll('[data-add-cred]').forEach((b) => b.addEventListener('click', async () => {
+          await api(`/api/admin/users/${b.dataset.addCred}`, { method: 'PATCH', body: JSON.stringify({ add_credits: 50 }) });
+          toast('Added +50 credits.');
+          loadUsers(searchQuery);
+        }));
+        adminContent.querySelectorAll('[data-toggle-admin]').forEach((b) => b.addEventListener('click', async () => {
+          try {
+            await api(`/api/admin/users/${b.dataset.toggleAdmin}`, { method: 'PATCH', body: JSON.stringify({ is_admin: b.dataset.val === 'true' }) });
+            toast('Admin role updated.');
+            loadUsers(searchQuery);
+          } catch (err) { toast(err.message); }
+        }));
+        adminContent.querySelectorAll('[data-toggle-active]').forEach((b) => b.addEventListener('click', async () => {
+          try {
+            await api(`/api/admin/users/${b.dataset.toggleActive}`, { method: 'PATCH', body: JSON.stringify({ is_active: b.dataset.val === 'true' }) });
+            toast('Account status updated.');
+            loadUsers(searchQuery);
+          } catch (err) { toast(err.message); }
+        }));
+        adminContent.querySelectorAll('[data-del-user]').forEach((b) => b.addEventListener('click', async () => {
+          if (!window.confirm(`Permanently delete user "${b.dataset.name}" and all their chats?`)) return;
+          try {
+            await api(`/api/admin/users/${b.dataset.delUser}`, { method: 'DELETE' });
+            toast('User deleted.');
+            loadUsers(searchQuery);
+          } catch (err) { toast(err.message); }
+        }));
+      }
+
+      async function loadSessions(searchQuery = '') {
+        const d = await api(`/api/admin/sessions${searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : ''}`);
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">All Workspace Conversations (${d.sessions.length})</div>
+                  <div class="card-sub">Inspect AI responses across users or remove unwanted sessions</div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <input id="sessSearchInput" class="input" style="width:240px;height:36px;" placeholder="Search title or user..." value="${esc(searchQuery)}" />
+                  <button id="sessSearchBtn" type="button" class="btn">Search</button>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Title</th><th>User</th><th>Messages</th><th>Last Active</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    ${d.sessions.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">No conversations found.</td></tr>' : d.sessions.map((s) => `
+                      <tr>
+                        <td><strong>${esc(s.title)}</strong></td>
+                        <td>${esc(s.username)} <span style="font-size:12px;color:var(--text-muted);">(${esc(s.email)})</span></td>
+                        <td>${s.message_count}</td>
+                        <td>${esc(fmtDate(s.updated_at))}</td>
+                        <td style="display:flex;gap:6px;">
+                          <button type="button" class="btn btn-sm" data-inspect-sess="${s.id}">Inspect</button>
+                          <button type="button" class="btn btn-sm btn-danger" data-del-sess="${s.id}">Delete</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('sessSearchBtn').addEventListener('click', () => loadSessions(document.getElementById('sessSearchInput').value.trim()));
+        document.getElementById('sessSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadSessions(e.target.value.trim()); });
+
+        adminContent.querySelectorAll('[data-inspect-sess]').forEach((b) => b.addEventListener('click', async () => {
+          const detail = await api(`/api/admin/sessions/${b.dataset.inspectSess}`);
+          document.getElementById('tmTitle').textContent = detail.session.title;
+          document.getElementById('tmSub').textContent = `${detail.session.username} (${detail.session.email}) • ${detail.messages.length} messages`;
+          const box = document.getElementById('tmMessages');
+          box.innerHTML = detail.messages.map((m) => `
+            <div class="transcript-msg ${esc(m.role)}">
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">${esc(m.role)} &middot; ${esc(fmtDate(m.created_at))}</div>
+              <div>${esc(m.content)}</div>
+            </div>
+          `).join('');
+          transcriptModal.classList.add('open');
+        }));
+
+        adminContent.querySelectorAll('[data-del-sess]').forEach((b) => b.addEventListener('click', async () => {
+          if (!window.confirm('Delete this conversation permanently?')) return;
+          await api(`/api/admin/sessions/${b.dataset.delSess}`, { method: 'DELETE' });
+          toast('Conversation deleted.');
+          loadSessions(searchQuery);
+        }));
+      }
+
+      async function loadNotebooks() {
+        const d = await api('/api/admin/notebooks');
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">All User Notebooks (${d.notebooks.length})</div>
+                  <div class="card-sub">Persistent study and research notebooks stored in PostgreSQL</div>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Title</th><th>Owner</th><th>Size</th><th>Updated</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${d.notebooks.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">No notebooks created yet.</td></tr>' : d.notebooks.map((n) => `
+                      <tr>
+                        <td><strong>${esc(n.title)}</strong><div style="font-size:12px;color:var(--text-muted);">${esc(n.preview)}</div></td>
+                        <td>${esc(n.username)}</td>
+                        <td>${n.chars} chars</td>
+                        <td>${esc(fmtDate(n.updated_at))}</td>
+                        <td><button type="button" class="btn btn-sm btn-danger" data-del-nb="${n.id}">Delete</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+        adminContent.querySelectorAll('[data-del-nb]').forEach((b) => b.addEventListener('click', async () => {
+          if (!window.confirm('Delete this notebook?')) return;
+          await api(`/api/admin/notebooks/${b.dataset.delNb}`, { method: 'DELETE' });
+          toast('Notebook deleted.');
+          loadNotebooks();
+        }));
+      }
+
+      async function loadUsageLogs() {
+        const d = await api('/api/admin/usage');
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Live Usage &amp; Quota Audit Logs (${d.events.length})</div>
+                  <div class="card-sub">Real-time record of every AI request processed</div>
+                </div>
+                <button id="exportAuditBtn" type="button" class="btn btn-primary">Export JSON</button>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Time</th><th>User</th><th>Conversation</th><th>Thinking Effort</th><th>Cost Units</th><th>Source</th></tr></thead>
+                  <tbody>
+                    ${d.events.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No usage events logged yet.</td></tr>' : d.events.map((e) => `
+                      <tr>
+                        <td>${esc(fmtDate(e.created_at))}</td>
+                        <td><strong>${esc(e.username)}</strong></td>
+                        <td>${esc(e.session_title)}</td>
+                        <td><span class="badge badge-purple">${esc(e.thinking_effort)}</span></td>
+                        <td><strong>${e.cost_units}</strong></td>
+                        <td>${e.used_credit ? '<span class="badge badge-amber">Extra Credit</span>' : '<span class="badge badge-green">Plan Quota</span>'}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('exportAuditBtn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(d.events, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'nebulachat-admin-audit.json';
+          a.click();
+          toast('Exported audit logs.');
+        });
+      }
+
+      document.querySelectorAll('.admin-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => renderTab(btn.dataset.tab));
+      });
+      document.getElementById('refreshBtn').addEventListener('click', () => renderTab(currentTab));
+      document.getElementById('closeTranscriptBtn').addEventListener('click', () => transcriptModal.classList.remove('open'));
+      transcriptModal.addEventListener('click', (e) => { if (e.target === transcriptModal) transcriptModal.classList.remove('open'); });
+      document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+        localStorage.removeItem(TOKEN_KEY);
+        token = null;
+        showGate();
+      });
+
+      document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              identifier: document.getElementById('gateIdentifier').value.trim(),
+              password: document.getElementById('gatePassword').value,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || 'Invalid credentials.');
+          token = data.access_token;
+          localStorage.setItem(TOKEN_KEY, token);
+          await initAdmin();
+        } catch (err) {
+          showGate(err.message);
+        }
+      });
+
+      async function initAdmin() {
+        if (!token) {
+          showGate();
+          return;
+        }
+        try {
+          const me = await api('/api/me');
+          if (!me.user || !me.user.is_admin) {
+            showGate('This account does not have Administrator privileges.');
+            return;
+          }
+          adminGate.style.display = 'none';
+          adminShell.style.display = 'flex';
+          await renderTab('overview');
+        } catch (err) {
+          showGate(err.message || 'Please sign in as an administrator.');
+        }
+      }
+
+      initAdmin();
+    })();
+  </script>
+</body>
+</html>

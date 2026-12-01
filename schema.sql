@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
     plan_id             VARCHAR(32)  NOT NULL DEFAULT 'plus',
     plan_scope          VARCHAR(16)  NOT NULL DEFAULT 'personal',
     credits             INTEGER      NOT NULL DEFAULT 0,
+    is_admin            BOOLEAN      NOT NULL DEFAULT FALSE,
+    is_active           BOOLEAN      NOT NULL DEFAULT TRUE,
     plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
@@ -44,6 +46,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS theme_accent        VARCHAR(24)  NOT 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_id             VARCHAR(32)  NOT NULL DEFAULT 'plus';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_scope          VARCHAR(16)  NOT NULL DEFAULT 'personal';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS credits             INTEGER      NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin            BOOLEAN      NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active           BOOLEAN      NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW();
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique
@@ -133,3 +137,12 @@ CREATE TABLE IF NOT EXISTS notebooks (
 
 CREATE INDEX IF NOT EXISTS idx_notebooks_user_updated
     ON notebooks (user_id, updated_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 7. Admin Settings Table (Live AI Process Toggles & System Configuration)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS admin_settings (
+    key        VARCHAR(80) PRIMARY KEY,
+    value      TEXT        NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
