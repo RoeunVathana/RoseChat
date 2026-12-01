@@ -4260,6 +4260,722 @@
     }
 
     /* ======================================================================
+       6 Full-Canvas Studio Hub Views (Search, Students, Images, Videos, Library, Customise)
+       ====================================================================== */
+    .studio-hub-view {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 18px 6px 40px;
+      animation: fadeUp 220ms ease-out;
+    }
+
+    .studio-hub-view[hidden] {
+      display: none !important;
+    }
+
+    /* 1. Search Chats Full View */
+    .hub-search-pill {
+      width: 100%;
+      height: 54px;
+      border-radius: 999px;
+      background: #1B1C20;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 22px;
+      margin-bottom: 28px;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .hub-search-pill:focus-within {
+      border-color: rgba(124, 58, 237, 0.55);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.16);
+    }
+
+    .hub-search-pill input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 15.5px;
+    }
+
+    .hub-section-label {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .hub-search-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hub-search-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background var(--transition-fast);
+    }
+
+    .hub-search-row:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .hub-search-row-title {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hub-search-row-date {
+      font-size: 13px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* 2. Students Hub View */
+    .hub-center-hero {
+      text-align: center;
+      padding: 18px 0 26px;
+    }
+
+    .hub-center-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+      opacity: 0.92;
+    }
+
+    .hub-center-title {
+      font-size: clamp(24px, 3vw, 31px);
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .hub-center-sub {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+    }
+
+    .student-cards-row {
+      display: grid;
+      grid-template-columns: 1.75fr 1fr 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+
+    .student-visual-card {
+      border: none;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-family: inherit;
+      padding: 0;
+      transition: transform var(--transition-fast);
+    }
+
+    .student-visual-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .student-card-art {
+      height: 158px;
+      width: 100%;
+      border-radius: 22px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .student-card-label {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1.35;
+      padding: 0 2px;
+    }
+
+    .student-notebook-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 24px;
+      border-radius: 20px;
+      background: #17181C;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 10px;
+    }
+
+    .student-notebook-banner h4 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .student-notebook-banner p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .btn-pill-soft {
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-pill-soft:hover {
+      background: rgba(124, 58, 237, 0.22);
+      border-color: rgba(124, 58, 237, 0.45);
+    }
+
+    /* 3 & 4. Images & Videos Inline Studio Composer + Templates */
+    .media-hero-glow {
+      position: relative;
+      padding: 26px 0 10px;
+    }
+
+    .media-hero-glow::before {
+      content: '';
+      position: absolute;
+      inset: -20px 8%;
+      background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.20) 0%, rgba(124, 58, 237, 0.12) 45%, transparent 74%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .media-hero-glow > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .studio-composer-box {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto 28px;
+      border-radius: 26px;
+      background: #1B1C20;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      padding: 16px 18px 14px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .studio-composer-box textarea {
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 15.5px;
+      line-height: 1.45;
+      min-height: 36px;
+      max-height: 120px;
+    }
+
+    .studio-composer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .studio-composer-left,
+    .studio-composer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .studio-tool-tag {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .studio-selectors-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .studio-select {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .studio-select option {
+      background: #1B1C20;
+      color: #F5F4FA;
+    }
+
+    /* Image Style Templates Strip */
+    .image-templates-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+      max-width: 780px;
+      margin: 8px auto 0;
+    }
+
+    .img-tpl-card {
+      position: relative;
+      height: 154px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      cursor: pointer;
+      display: flex;
+      align-items: flex-end;
+      padding: 12px 14px;
+      text-align: left;
+      font-family: inherit;
+      transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .img-tpl-card:hover {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .img-tpl-card span {
+      position: relative;
+      z-index: 2;
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Videos Category Pills + 3x3 Template Grid */
+    .video-filter-bar {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 4px 0 24px;
+    }
+
+    .video-filter-pill {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: #1B1C20;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .video-filter-pill.active {
+      background: #2B4C7E;
+      border-color: rgba(96, 165, 250, 0.5);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .video-templates-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      max-width: 780px;
+      margin: 0 auto 28px;
+    }
+
+    .vid-tpl-card {
+      position: relative;
+      height: 146px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      cursor: pointer;
+      display: flex;
+      align-items: flex-end;
+      padding: 14px 16px;
+      text-align: left;
+      font-family: inherit;
+      transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .vid-tpl-card:hover {
+      transform: translateY(-3px) scale(1.015);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    }
+
+    .vid-tpl-card span {
+      position: relative;
+      z-index: 2;
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+    }
+
+    /* 5. Library Full-Canvas View */
+    .hub-page-heading {
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: 22px;
+    }
+
+    .lib-docs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+
+    .lib-doc-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: #17181C;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      transition: background var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .lib-doc-row:hover {
+      background: #1E2028;
+      border-color: rgba(124, 58, 237, 0.35);
+    }
+
+    .lib-doc-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .lib-doc-title {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .lib-doc-date {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .lib-media-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .lib-media-tile {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #18191E;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lib-media-tile svg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .lib-media-badge {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.65);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+    }
+
+    /* 6. Customise (Discover / Connectors / Skills) Full-Canvas View */
+    .customise-top-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 28px;
+    }
+
+    .customise-tab-btn {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .customise-tab-btn.active {
+      background: rgba(255, 255, 255, 0.11);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .customise-head-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 26px;
+    }
+
+    .customise-search-box {
+      width: 240px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #17181C;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 15px;
+    }
+
+    .customise-search-box input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+
+    .customise-group-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 22px 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .customise-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 28px;
+    }
+
+    .skill-row-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 12px;
+      border-radius: 16px;
+      transition: background var(--transition-fast);
+    }
+
+    .skill-row-card:hover {
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .skill-icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-size: 18px;
+    }
+
+    .skill-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .skill-name {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .skill-desc {
+      font-size: 12.8px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .skill-add-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 20px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all var(--transition-fast);
+    }
+
+    .skill-add-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+
+    .skill-add-btn.enabled {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #4ADE80;
+      font-size: 15px;
+    }
+
+    /* Light Mode overrides for all 6 Full-Canvas Hub Views */
+    html[data-theme="light"] .hub-search-pill,
+    html[data-theme="light"] .studio-composer-box,
+    html[data-theme="light"] .student-notebook-banner,
+    html[data-theme="light"] .lib-doc-row,
+    html[data-theme="light"] .customise-search-box,
+    html[data-theme="light"] .video-filter-pill {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.10);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.045);
+    }
+
+    html[data-theme="light"] .hub-search-row {
+      border-bottom-color: rgba(15, 23, 42, 0.07);
+    }
+
+    html[data-theme="light"] .hub-search-row:hover,
+    html[data-theme="light"] .skill-row-card:hover {
+      background: rgba(15, 23, 42, 0.04);
+    }
+
+    html[data-theme="light"] .studio-tool-tag,
+    html[data-theme="light"] .studio-select,
+    html[data-theme="light"] .btn-pill-soft,
+    html[data-theme="light"] .lib-doc-icon {
+      background: #F3F5FB;
+      border-color: rgba(15, 23, 42, 0.10);
+      color: #0F172A;
+    }
+
+    html[data-theme="light"] .studio-select option {
+      background: #FFFFFF;
+      color: #0F172A;
+    }
+
+    html[data-theme="light"] .video-filter-pill.active,
+    html[data-theme="light"] .customise-tab-btn.active {
+      background: #7C3AED;
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .lib-media-tile {
+      background: #F1F5F9;
+      border-color: rgba(15, 23, 42, 0.10);
+    }
+
+    html[data-theme="light"] .skill-add-btn.enabled {
+      background: rgba(22, 163, 74, 0.12);
+      color: #15803D;
+    }
+
+    @media (max-width: 900px) {
+      .student-cards-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .image-templates-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .video-templates-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lib-media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .customise-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ======================================================================
        Responsive
        ====================================================================== */
     @media (max-width: 820px) {
@@ -4482,6 +5198,9 @@
 
       <div id="chatScroll" class="chat-scroll">
         <div class="chat-container">
+          <!-- Full-Canvas Studio Hub View (Search chats, Students, Images, Videos, Library, Customise) -->
+          <section id="studioHubView" class="studio-hub-view" hidden></section>
+
           <!-- Centered Welcome Studio -->
           <section id="welcomeScreen" class="welcome-screen">
             <div class="welcome-logo" aria-hidden="true">
@@ -6991,6 +7710,8 @@
         if (state.isStreaming && state.abortController) {
           state.abortController.abort();
         }
+        if (typeof exitHubView === 'function') exitHubView();
+        setSidebarNavActive(null);
         state.activeSessionId = null;
         state.messages = [];
         els.activeChatTitle.textContent = 'New Chat';
@@ -7006,6 +7727,8 @@
         }
         try {
           const data = await apiFetch(`/api/sessions/${sessionId}/messages`);
+          if (typeof exitHubView === 'function') exitHubView();
+          setSidebarNavActive(null);
           state.activeSessionId = data.session.id;
           state.messages = data.messages || [];
           syncPromptHistoryFromMessages(state.messages);
@@ -7779,6 +8502,7 @@
         }
 
         if (state.isStreaming) return;
+        if (typeof exitHubView === 'function') exitHubView();
 
         const outgoingAttachments = state.attachments.slice();
         const apiAttachments = outgoingAttachments.map((a) => ({
@@ -8581,6 +9305,7 @@
             showToast('Notebook created!', 'success');
           }
           renderNotebookList();
+          if (currentHubView === 'students') renderStudentsHub();
           closeNotebookModal();
         } catch (err) {
           showToast(err.message || 'Could not save notebook.', 'error');
@@ -8599,62 +9324,695 @@
         }
       }
 
+      // ======================================================================
+      // 6 Full-Canvas Interactive Hub Views (Search, Students, Images, Videos, Library, Customise)
+      // ======================================================================
+      const studioHubView = document.getElementById('studioHubView');
+      const composerDockEl = document.querySelector('.composer-dock');
+      let currentHubView = null;
+      let activeVideoCategory = 'All';
+      let activeCustomiseTab = 'discover';
+      let showAllLibraryDocs = false;
+
+      const STORAGE_SKILLS_KEY = 'nebuladesk_enabled_skills';
+      let enabledSkills = (() => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_SKILLS_KEY) || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      })();
+
+      const IMAGE_TEMPLATES = [
+        { name: 'Dappled', style: 'Dappled golden sunlight, warm natural bokeh, editorial photography illustration', bg: 'linear-gradient(145deg, #F59E0B 0%, #B45309 48%, #451A03 100%)', icon: '☀️' },
+        { name: 'Paint', style: 'Expressive oil painting brushstrokes, rich canvas texture, fine art portrait palette', bg: 'linear-gradient(145deg, #38BDF8 0%, #2563EB 45%, #F59E0B 100%)', icon: '🎨' },
+        { name: 'Jump', style: 'Dynamic high-energy sky action scene, dramatic wide-angle perspective, crisp blue horizon', bg: 'linear-gradient(145deg, #60A5FA 0%, #1D4ED8 55%, #0F172A 100%)', icon: '⚡' },
+        { name: 'Slide', style: 'Cinematic stadium spotlight action shot, dramatic motion blur, vibrant emerald and contrast lighting', bg: 'linear-gradient(145deg, #22C55E 0%, #14532D 55%, #090D0B 100%)', icon: '🏟️' },
+        { name: 'Pastel', style: 'Cozy pastel anime/storybook illustration, soft warm shading, charming hand-drawn details', bg: 'linear-gradient(145deg, #F9A8D4 0%, #C084FC 55%, #FDE68A 100%)', icon: '🌸' },
+        { name: 'Neon', style: 'Futuristic cyberpunk neon cityscape, glowing purple & cyan reflections, atmospheric fog', bg: 'linear-gradient(145deg, #7C3AED 0%, #EC4899 55%, #06B6D4 100%)', icon: '🌆' },
+      ];
+
+      const VIDEO_TEMPLATES = [
+        { name: 'Video game', cat: 'Style', bg: 'linear-gradient(135deg, #312E81 0%, #7C3AED 45%, #EC4899 100%)', prompt: 'Create a 60fps looping cyberpunk anime video game cityscape motion animation with neon rain, glowing skyline signs, and floating HUD particles.' },
+        { name: 'Decades fashion', cat: 'Style', bg: 'linear-gradient(135deg, #0EA5E9 0%, #F59E0B 60%, #78350F 100%)', prompt: 'Create a retro 1980s California sunset palm-tree synthwave motion scene with glowing horizon stripes, shimmering ocean waves, and animated VHS scanlines.' },
+        { name: 'Plush world', cat: 'Creators', bg: 'linear-gradient(135deg, #10B981 0%, #FBBF24 55%, #EF4444 100%)', prompt: 'Create a playful colorful 3D toy-block bouncing character animation scene with soft floating clouds, pastel blocks, and joyful bounce physics.' },
+        { name: 'Career day', cat: 'Creators', bg: 'linear-gradient(135deg, #0284C7 0%, #38BDF8 50%, #1E293B 100%)', prompt: 'Create a futuristic science lab motion animation with glowing holographic DNA helix, floating beaker bubbles, and clean animated data readouts.' },
+        { name: 'Scrapbook', cat: 'GIFs', bg: 'linear-gradient(135deg, #1E1B4B 0%, #581C87 55%, #F472B6 100%)', prompt: 'Create a stylized animated paper-cutout collage scrapbook motion loop with floating Polaroid frames, sparkles, and bold editorial typography.' },
+        { name: '360 photo booth', cat: 'GIFs', bg: 'linear-gradient(135deg, #F59E0B 0%, #B45309 48%, #1C1917 100%)', prompt: 'Create a glamorous 360-degree rotating golden spotlight stage motion animation with lens flares, bokeh rings, and orbiting camera sparkle trails.' },
+        { name: 'Birthday balloons', cat: 'Celebration', bg: 'linear-gradient(135deg, #EC4899 0%, #8B5CF6 50%, #38BDF8 100%)', prompt: 'Create a festive HAPPY BIRTHDAY 60fps animated celebration video with floating metallic balloons, physics confetti bursts, and glowing typography.' },
+        { name: 'Storybook', cat: 'Celebration', bg: 'linear-gradient(135deg, #059669 0%, #65A30D 55%, #FEF08A 100%)', prompt: 'Create a magical watercolor storybook forest animation with drifting golden fireflies, swaying painted trees, and gentle starlight.' },
+        { name: 'Product showcase', cat: 'Creators', bg: 'linear-gradient(135deg, #334155 0%, #6366F1 55%, #0F172A 100%)', prompt: 'Create a luxury studio product showcase turntable motion video with sleek rotating 3D showcase card, rim lighting sweeps, and crisp spec callouts.' },
+      ];
+
+      const CUSTOMISE_SKILLS = [
+        { id: 'focus_energy', group: 'Everyday tools', tab: 'skills', name: 'Focus your energy', desc: 'Align your workload with your highest-impact priorities', icon: '🎯', bg: 'rgba(124, 58, 237, 0.16)', instruction: 'Help prioritize tasks ruthlessly using 80/20 impact analysis and crisp action steps.' },
+        { id: 'fresh_ideas', group: 'Everyday tools', tab: 'skills', name: 'Generate fresh ideas', desc: 'Turn any topic into 5 creative, unconventional concepts', icon: '💡', bg: 'rgba(245, 158, 11, 0.16)', instruction: 'When brainstorming, always offer 5 distinct, creative, non-obvious angles.' },
+        { id: 'more_perspectives', group: 'Everyday tools', tab: 'skills', name: 'Get more perspectives', desc: 'Compare 3-5 viewpoints, pros, cons, and blind spots', icon: '🧭', bg: 'rgba(59, 130, 246, 0.16)', instruction: 'Analyze decisions from multiple viewpoints with balanced pros, cons, and trade-offs.' },
+        { id: 'writing_style', group: 'Everyday tools', tab: 'skills', name: 'Match your writing style', desc: 'Keep tone natural, concise, and clear without fluff', icon: '✍️', bg: 'rgba(236, 72, 153, 0.16)', instruction: 'Write in a crisp, natural, human tone with short clear paragraphs and zero filler.' },
+        { id: 'meeting_prep', group: 'Everyday tools', tab: 'skills', name: 'Prep for meetings', desc: 'Generate sharp agendas, key questions, and follow-ups', icon: '📝', bg: 'rgba(16, 185, 129, 0.16)', instruction: 'Structure meeting notes into Agenda, Key Decisions, Questions to Ask, and Action Items.' },
+        { id: 'web_connector', group: 'Everyday tools', tab: 'connectors', name: 'Live Web & URL Reader', desc: 'Inspect remote websites, domains, and live search links', icon: '🌐', bg: 'rgba(37, 99, 235, 0.18)', instruction: 'Always cite live web URLs clearly as clickable Markdown links.' },
+        { id: 'business_growth', group: 'Business essentials', tab: 'skills', name: 'Business Strategy', desc: 'Grow your small business with lean marketing & KPIs', icon: '🏪', bg: 'rgba(168, 85, 247, 0.18)', instruction: 'Give practical, ROI-focused small-business growth and pricing recommendations.' },
+        { id: 'productivity_suite', group: 'Business essentials', tab: 'connectors', name: 'Productivity suite', desc: 'Organize docs, notebooks, checklists, and sprints', icon: '📈', bg: 'rgba(132, 204, 22, 0.18)', instruction: 'Format plans with clear milestones, owners, and copyable checklists.' },
+        { id: 'code_architect', group: 'Business essentials', tab: 'skills', name: 'Senior Code Architect', desc: 'Production-ready architecture, security & clean code', icon: '⚙️', bg: 'rgba(14, 165, 233, 0.18)', instruction: 'Always write clean, secure, production-grade code with error handling and zero placeholders.' },
+        { id: 'study_coach', group: 'Business essentials', tab: 'skills', name: 'Student Study Coach', desc: 'Step-by-step tutoring, quizzes & active recall memory', icon: '🎓', bg: 'rgba(249, 115, 22, 0.18)', instruction: 'Explain complex topics step-by-step and end with a quick check-your-understanding question.' },
+      ];
+
+      function formatRelativeDate(isoStr) {
+        if (!isoStr) return '';
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return '';
+        const now = new Date();
+        const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const diffDays = Math.round((startToday - startDate) / 86400000);
+        if (diffDays === 0) return 'Today';
+        if (diffDays === 1) return 'Yesterday';
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      }
+
+      function formatDocTimestamp(isoStr) {
+        if (!isoStr) return '';
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return '';
+        const datePart = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        const timePart = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+        return `${datePart}, ${timePart}`;
+      }
+
+      function exitHubView() {
+        currentHubView = null;
+        studioHubView.hidden = true;
+        studioHubView.innerHTML = '';
+        if (composerDockEl) composerDockEl.style.display = '';
+        renderChatView();
+      }
+
+      function showHubView(viewKey, keepBottomComposer = false) {
+        currentHubView = viewKey;
+        setSidebarNavActive(viewKey);
+        els.welcomeScreen.style.display = 'none';
+        els.messagesList.hidden = true;
+        studioHubView.hidden = false;
+        if (composerDockEl) composerDockEl.style.display = keepBottomComposer ? '' : 'none';
+        els.chatScroll.scrollTop = 0;
+        closeMobileSidebar();
+      }
+
+      // 1. Full-Canvas Search Chats View (Screenshot 2)
+      function renderSearchChatsHub(initialQuery = '') {
+        showHubView('search', false);
+        els.activeChatTitle.textContent = 'Search chats';
+        studioHubView.innerHTML = `
+          <div style="max-width: 740px; margin: 12px auto 0;">
+            <div class="hub-search-pill">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--text-muted); flex-shrink: 0;">
+                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input id="hubSearchInput" type="search" placeholder="Search chats" value="${escapeHtml(initialQuery)}" autocomplete="off" />
+            </div>
+            <div class="hub-section-label"><span>Recent</span><span id="hubSearchCount"></span></div>
+            <div id="hubSearchList" class="hub-search-list"></div>
+          </div>
+        `;
+
+        const inputEl = document.getElementById('hubSearchInput');
+        const listEl = document.getElementById('hubSearchList');
+        const countEl = document.getElementById('hubSearchCount');
+
+        const drawRows = () => {
+          const q = inputEl.value.trim().toLowerCase();
+          const matches = q
+            ? state.sessions.filter((s) => (s.title || '').toLowerCase().includes(q))
+            : state.sessions;
+          countEl.textContent = `${matches.length} chat${matches.length === 1 ? '' : 's'}`;
+          listEl.innerHTML = '';
+          if (matches.length === 0) {
+            listEl.innerHTML = `<div class="session-empty" style="padding: 40px 12px;">${state.user ? 'No matching conversations found.' : 'Sign in to search your saved conversations.'}</div>`;
+            return;
+          }
+          matches.forEach((s) => {
+            const row = document.createElement('div');
+            row.className = 'hub-search-row';
+            row.innerHTML = `
+              <span class="hub-search-row-title">${escapeHtml(s.title)}</span>
+              <span class="hub-search-row-date">${escapeHtml(formatRelativeDate(s.updated_at || s.created_at))}</span>
+            `;
+            row.addEventListener('click', () => selectSession(s.id));
+            listEl.appendChild(row);
+          });
+        };
+
+        inputEl.addEventListener('input', drawRows);
+        drawRows();
+        setTimeout(() => inputEl.focus(), 30);
+      }
+
+      // 2. Full-Canvas Students View (Screenshot 3)
+      function renderStudentsHub() {
+        showHubView('students', true);
+        setMode('learn');
+        els.activeChatTitle.textContent = 'Students';
+        els.messageInput.placeholder = 'Ask NebulaChat a study question...';
+
+        const nbCardsHtml = notebooksData.length > 0
+          ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:14px;">
+              ${notebooksData.slice(0, 6).map((nb) => `
+                <button type="button" class="lib-doc-row" data-student-nb="${escapeHtml(nb.id)}" style="text-align:left;padding:13px 16px;">
+                  <div class="lib-doc-icon">&#128214;</div>
+                  <div style="min-width:0;">
+                    <div class="lib-doc-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(nb.title)}</div>
+                    <div class="lib-doc-date">${escapeHtml(formatRelativeDate(nb.updated_at))}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>`
+          : '';
+
+        studioHubView.innerHTML = `
+          <div style="max-width: 780px; margin: 0 auto;">
+            <div class="hub-center-hero">
+              <div class="hub-center-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" />
+                </svg>
+              </div>
+              <h1 class="hub-center-title">Level up your studying</h1>
+            </div>
+
+            <div class="student-cards-row">
+              <button type="button" class="student-visual-card" id="stuSyllabusBtn">
+                <div class="student-card-art" style="background: radial-gradient(circle at 50% 45%, #FFF1F2 0%, #FDE68A 26%, #C4B5FD 62%, #312E81 100%);">
+                  <div style="width:74px;height:96px;border-radius:12px;background:linear-gradient(160deg,#FFF,#F5D0FE);box-shadow:0 12px 30px rgba(79,70,229,0.35);display:grid;place-items:center;font-size:28px;">📘</div>
+                </div>
+                <span class="student-card-label">Turn your syllabus into a study notebook</span>
+              </button>
+
+              <button type="button" class="student-visual-card" id="stuExploreBtn">
+                <div class="student-card-art" style="background: radial-gradient(circle at 50% 50%, #FDE68A 0%, #60A5FA 28%, #1E1B4B 68%, #090A14 100%);">
+                  <div style="width:110px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.45);transform:rotate(-20deg);box-shadow:0 0 28px rgba(96,165,250,0.85);"></div>
+                </div>
+                <span class="student-card-label">Try immersive explorations</span>
+              </button>
+
+              <button type="button" class="student-visual-card" id="stuQuizBtn">
+                <div class="student-card-art" style="background: #141715;">
+                  <div style="display:grid;grid-template-columns:repeat(3,28px);gap:6px;">
+                    <span style="grid-column:2;width:28px;height:28px;border-radius:50%;background:#4ADE80;color:#052E16;display:grid;place-items:center;font-weight:700;">✓</span>
+                    <span style="grid-column:2;width:28px;height:28px;border-radius:50%;background:#4ADE80;display:block;"></span>
+                    <span style="grid-column:3;width:28px;height:28px;border-radius:50%;background:#4ADE80;color:#052E16;display:grid;place-items:center;font-weight:700;">✓</span>
+                    <span style="width:28px;height:28px;border-radius:50%;background:#4ADE80;color:#052E16;display:grid;place-items:center;font-weight:700;">✓</span>
+                    <span style="width:28px;height:28px;border-radius:50%;background:#4ADE80;display:block;"></span>
+                    <span style="width:28px;height:28px;border-radius:50%;background:#4ADE80;display:block;"></span>
+                  </div>
+                </div>
+                <span class="student-card-label">Quiz yourself</span>
+              </button>
+
+              <button type="button" class="student-visual-card" id="stuFlashcardsBtn">
+                <div class="student-card-art" style="background: linear-gradient(145deg, #1E1B2E 0%, #0F172A 100%);">
+                  <div style="display:flex;gap:8px;transform:rotate(-8deg);">
+                    <span style="width:46px;height:66px;border-radius:10px;background:#FEF3C7;display:grid;place-items:center;font-size:22px;box-shadow:0 8px 18px rgba(0,0,0,0.4);">🗼</span>
+                    <span style="width:46px;height:66px;border-radius:10px;background:#EDE9FE;display:grid;place-items:center;font-size:22px;margin-top:14px;box-shadow:0 8px 18px rgba(0,0,0,0.4);">🧠</span>
+                  </div>
+                </div>
+                <span class="student-card-label">Create flashcards</span>
+              </button>
+            </div>
+
+            <div class="hub-section-label"><span>Your study notebooks</span></div>
+            ${nbCardsHtml}
+            <div class="student-notebook-banner">
+              <div>
+                <h4>Learning tailored to you</h4>
+                <p>Set up a study notebook to get custom lessons and track your progress.</p>
+              </div>
+              <button id="stuNewNotebookBtn" type="button" class="btn-pill-soft">
+                <span>+</span>
+                <span>New notebook</span>
+              </button>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('stuSyllabusBtn').addEventListener('click', () => {
+          openNotebookModal(null);
+          notebookTitleInput.value = 'Course Syllabus Study Notebook';
+          notebookContentInput.value = '# Course Syllabus\n\n## Week 1–2: Core Foundations\n- Paste your syllabus topics here\n\n## Key Exam Dates & Deadlines\n- Midterm:\n- Final Project:\n';
+        });
+        document.getElementById('stuExploreBtn').addEventListener('click', () => {
+          sendMessage('Take me on an interactive, immersive visual exploration of how Neural Networks learn — use analogies, visual diagrams, and ask me a question at each step.');
+        });
+        document.getElementById('stuQuizBtn').addEventListener('click', () => {
+          sendMessage('Quiz me with 5 interactive multiple-choice questions on Computer Science & Algorithms (one question at a time, wait for my answer, and explain why).');
+        });
+        document.getElementById('stuFlashcardsBtn').addEventListener('click', () => {
+          sendMessage('Create 10 active-recall study flashcards (Front Question + Back Answer) covering Databases, SQL Indexes, and REST APIs.');
+        });
+        document.getElementById('stuNewNotebookBtn').addEventListener('click', () => openNotebookModal(null));
+        studioHubView.querySelectorAll('[data-student-nb]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const nb = notebooksData.find((x) => x.id === btn.dataset.studentNb);
+            if (nb) openNotebookModal(nb);
+          });
+        });
+      }
+
+      // 3. Full-Canvas Create Images Studio (Screenshot 1)
+      function renderImagesHub() {
+        showHubView('images', false);
+        els.activeChatTitle.textContent = 'Create images';
+        const activeModelText = els.effortTriggerLabel?.textContent || 'Auto';
+
+        studioHubView.innerHTML = `
+          <div class="media-hero-glow">
+            <div class="hub-center-hero" style="padding-bottom: 22px;">
+              <div class="hub-center-icon" style="font-size: 24px;">🎨</div>
+              <h1 class="hub-center-title">Create images</h1>
+              <p class="hub-center-sub">Try a template or describe an idea in chat. Create with Nebula Studio.</p>
+            </div>
+
+            <div class="studio-composer-box">
+              <textarea id="imgStudioInput" rows="2" placeholder="Describe your image"></textarea>
+              <div class="studio-composer-row">
+                <div class="studio-composer-left">
+                  <button id="imgStudioAttachBtn" type="button" class="plus-btn" title="Upload reference image">+</button>
+                  <span class="studio-tool-tag">🖼️ Images</span>
+                </div>
+                <div class="studio-composer-right">
+                  <span style="font-size: 13px; color: var(--text-secondary); padding: 0 6px;">${escapeHtml(activeModelText)}</span>
+                  <button id="imgStudioSendBtn" type="button" class="send-btn" title="Generate image">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="studio-selectors-row">
+                <select id="imgAspectSelect" class="studio-select" aria-label="Aspect ratio">
+                  <option value="16:9 Landscape (viewBox 0 0 800 450)">Aspect ratio: 16:9 Landscape</option>
+                  <option value="1:1 Square (viewBox 0 0 600 600)">Aspect ratio: 1:1 Square</option>
+                  <option value="9:16 Portrait (viewBox 0 0 450 800)">Aspect ratio: 9:16 Portrait</option>
+                  <option value="4:3 Classic (viewBox 0 0 800 600)">Aspect ratio: 4:3 Classic</option>
+                </select>
+                <select id="imgFormatSelect" class="studio-select" aria-label="Format and style">
+                  <option value="High-detail layered SVG + HD PNG">Format: SVG + HD PNG</option>
+                  <option value="Dappled golden sunlight illustration">Style: Dappled Sunlight</option>
+                  <option value="Expressive oil paint texture artwork">Style: Oil Paint</option>
+                  <option value="Cozy pastel storybook illustration">Style: Pastel Art</option>
+                  <option value="Cyberpunk neon glow artwork">Style: Neon Cyberpunk</option>
+                  <option value="Minimalist modern flat vector">Style: Minimal Vector</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="image-templates-strip" id="imgTemplatesStrip">
+              ${IMAGE_TEMPLATES.map((tpl, i) => `
+                <button type="button" class="img-tpl-card" data-img-tpl="${i}" style="background: ${tpl.bg};">
+                  <div style="position:absolute;top:14px;right:14px;font-size:24px;opacity:0.9;">${tpl.icon}</div>
+                  <span>${escapeHtml(tpl.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+        const imgInput = document.getElementById('imgStudioInput');
+        const submitImageStudio = (overridePrompt = null) => {
+          const base = (overridePrompt !== null ? overridePrompt : imgInput.value).trim();
+          if (!base) {
+            imgInput.focus();
+            showToast('Describe the image you want to create.', 'info');
+            return;
+          }
+          const aspect = document.getElementById('imgAspectSelect').value;
+          const fmt = document.getElementById('imgFormatSelect').value;
+          state.activeTool = 'image';
+          renderComposerContextBar();
+          sendMessage(`Create image: ${base}\nAspect Ratio: ${aspect}\nStyle / Format: ${fmt}`);
+        };
+
+        document.getElementById('imgStudioAttachBtn').addEventListener('click', () => els.fileUploadInput.click());
+        document.getElementById('imgStudioSendBtn').addEventListener('click', () => submitImageStudio());
+        imgInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submitImageStudio();
+          }
+        });
+        studioHubView.querySelectorAll('[data-img-tpl]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tpl = IMAGE_TEMPLATES[Number(btn.dataset.imgTpl)];
+            if (!tpl) return;
+            imgInput.value = `A stunning ${tpl.name} style scene — ${tpl.style}`;
+            imgInput.focus();
+            showToast(`Loaded "${tpl.name}" template — edit or press Enter to generate!`, 'info');
+          });
+        });
+        setTimeout(() => imgInput.focus(), 30);
+      }
+
+      // 4. Full-Canvas Videos Studio (Screenshot 4)
+      function renderVideosHub() {
+        showHubView('videos', false);
+        els.activeChatTitle.textContent = 'Videos';
+        const activeModelText = els.effortTriggerLabel?.textContent || 'Auto';
+        const categories = ['All', 'Style', 'GIFs', 'Celebration', 'Creators'];
+
+        studioHubView.innerHTML = `
+          <div style="max-width: 820px; margin: 0 auto;">
+            <div class="video-filter-bar" id="videoFilterBar">
+              ${categories.map((c) => `
+                <button type="button" class="video-filter-pill${activeVideoCategory === c ? ' active' : ''}" data-vcat="${c}">${c}</button>
+              `).join('')}
+            </div>
+
+            <div class="video-templates-grid" id="videoTemplatesGrid"></div>
+
+            <div class="studio-composer-box" style="margin-bottom: 8px;">
+              <textarea id="vidStudioInput" rows="2" placeholder="Describe your video"></textarea>
+              <div class="studio-composer-row">
+                <div class="studio-composer-left">
+                  <button id="vidStudioAttachBtn" type="button" class="plus-btn" title="Attach storyboard or image">+</button>
+                  <span class="studio-tool-tag">🎬 Videos</span>
+                </div>
+                <div class="studio-composer-right">
+                  <span style="font-size: 13px; color: var(--text-secondary); padding: 0 6px;">${escapeHtml(activeModelText)}</span>
+                  <button id="vidStudioSendBtn" type="button" class="send-btn" title="Generate 60fps video">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="studio-selectors-row">
+                <select id="vidAspectSelect" class="studio-select" aria-label="Video orientation">
+                  <option value="Landscape 16:9 (800x450)">Landscape (16:9)</option>
+                  <option value="Portrait 9:16 (450x800)">Portrait (9:16)</option>
+                  <option value="Square 1:1 (600x600)">Square (1:1)</option>
+                </select>
+                <select id="vidFormatSelect" class="studio-select" aria-label="Video format">
+                  <option value="60fps Interactive Canvas Animation">Format: 60fps Canvas Video</option>
+                  <option value="Seamless Looping Motion GIF">Format: Looping GIF Scene</option>
+                  <option value="Kinetic Typography Title Sequence">Format: Kinetic Typography</option>
+                  <option value="3D Particle & Glow Showcase">Format: 3D Particle Showcase</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const gridEl = document.getElementById('videoTemplatesGrid');
+        const vidInput = document.getElementById('vidStudioInput');
+
+        const drawVideoCards = () => {
+          const list = activeVideoCategory === 'All'
+            ? VIDEO_TEMPLATES
+            : VIDEO_TEMPLATES.filter((t) => t.cat === activeVideoCategory);
+          gridEl.innerHTML = '';
+          list.forEach((tpl) => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'vid-tpl-card';
+            card.style.background = tpl.bg;
+            card.innerHTML = `
+              <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,0.62) 0%, transparent 55%);"></div>
+              <span>${escapeHtml(tpl.name)}</span>
+            `;
+            card.addEventListener('click', () => {
+              vidInput.value = tpl.prompt;
+              vidInput.focus();
+              showToast(`Selected "${tpl.name}" template — press Enter to render!`, 'info');
+            });
+            gridEl.appendChild(card);
+          });
+        };
+
+        studioHubView.querySelectorAll('[data-vcat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeVideoCategory = btn.dataset.vcat;
+            studioHubView.querySelectorAll('[data-vcat]').forEach((b) => b.classList.toggle('active', b === btn));
+            drawVideoCards();
+          });
+        });
+
+        const submitVideoStudio = () => {
+          const base = vidInput.value.trim();
+          if (!base) {
+            vidInput.focus();
+            showToast('Describe the video scene you want to create.', 'info');
+            return;
+          }
+          const orient = document.getElementById('vidAspectSelect').value;
+          const fmt = document.getElementById('vidFormatSelect').value;
+          state.activeTool = 'video';
+          renderComposerContextBar();
+          sendMessage(`Create video: ${base}\nOrientation: ${orient}\nFormat: ${fmt}`);
+        };
+
+        document.getElementById('vidStudioAttachBtn').addEventListener('click', () => els.fileUploadInput.click());
+        document.getElementById('vidStudioSendBtn').addEventListener('click', submitVideoStudio);
+        vidInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submitVideoStudio();
+          }
+        });
+        drawVideoCards();
+      }
+
+      // 5. Full-Canvas Library View (Screenshot 5 — Real PostgreSQL Documents & Media)
+      async function renderLibraryHub() {
+        showHubView('library', false);
+        els.activeChatTitle.textContent = 'Library';
+        if (!state.token) {
+          studioHubView.innerHTML = `<div class="session-empty" style="padding: 60px 16px;">Please sign in to view your saved Documents and Media library.</div>`;
+          return;
+        }
+        studioHubView.innerHTML = `
+          <div style="max-width: 820px; margin: 0 auto;">
+            <h1 class="hub-page-heading">Library</h1>
+            <div style="padding: 36px 0; color: var(--text-muted);">Loading your Documents &amp; Media from PostgreSQL...</div>
+          </div>
+        `;
+        try {
+          const data = await apiFetch('/api/library');
+          libraryData = {
+            images: data.images || [],
+            videos: data.videos || [],
+            projects: data.projects || [],
+          };
+          drawLibraryHubContent();
+        } catch (err) {
+          studioHubView.innerHTML = `<div class="session-empty" style="padding: 48px;">${escapeHtml(err.message || 'Could not load library.')}</div>`;
+        }
+      }
+
+      function drawLibraryHubContent() {
+        const docs = showAllLibraryDocs ? libraryData.projects : libraryData.projects.slice(0, 3);
+        const mediaItems = [...libraryData.images, ...libraryData.videos]
+          .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+        studioHubView.innerHTML = `
+          <div style="max-width: 820px; margin: 0 auto;">
+            <h1 class="hub-page-heading">Library</h1>
+
+            <div class="hub-section-label">
+              <span>Documents</span>
+              ${libraryData.projects.length > 3 ? `<button id="libToggleDocsBtn" type="button" class="icon-btn" title="Show all documents">${showAllLibraryDocs ? '&#8964;' : '&rsaquo;'}</button>` : ''}
+            </div>
+            <div id="hubLibDocsList" class="lib-docs-list">
+              ${docs.length === 0 ? '<div class="session-empty" style="padding:18px;text-align:left;">No generated code documents yet. Build a project to save it here.</div>' : ''}
+            </div>
+
+            <div class="hub-section-label">
+              <span>Media</span>
+              <span style="font-size: 12px; color: var(--text-muted);">${mediaItems.length} item${mediaItems.length === 1 ? '' : 's'}</span>
+            </div>
+            <div id="hubLibMediaGrid" class="lib-media-grid">
+              ${mediaItems.length === 0 ? '<div style="grid-column:1/-1;color:var(--text-muted);font-size:13.5px;padding:18px 0;">No generated images or videos yet — open <strong>Images</strong> or <strong>Videos</strong> to create your first visual!</div>' : ''}
+            </div>
+          </div>
+        `;
+
+        const toggleBtn = document.getElementById('libToggleDocsBtn');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', () => {
+            showAllLibraryDocs = !showAllLibraryDocs;
+            drawLibraryHubContent();
+          });
+        }
+
+        const docsList = document.getElementById('hubLibDocsList');
+        docs.forEach((doc) => {
+          const row = document.createElement('div');
+          row.className = 'lib-doc-row';
+          row.innerHTML = `
+            <div class="lib-doc-icon">&lt;/&gt;</div>
+            <div style="min-width:0;flex:1;">
+              <div class="lib-doc-title">${escapeHtml(doc.title)}</div>
+              <div class="lib-doc-date">${escapeHtml(formatDocTimestamp(doc.created_at))} &middot; ${doc.files_count || 1} file${(doc.files_count || 1) > 1 ? 's' : ''}</div>
+            </div>
+          `;
+          row.addEventListener('click', () => selectSession(doc.session_id));
+          docsList.appendChild(row);
+        });
+
+        const mediaGrid = document.getElementById('hubLibMediaGrid');
+        mediaItems.forEach((item) => {
+          const tile = document.createElement('div');
+          tile.className = 'lib-media-tile';
+          tile.title = `${item.title} — click to open chat`;
+          if (item.type === 'image' && window.DOMPurify) {
+            const safeSvg = DOMPurify.sanitize(item.svg || '', {
+              USE_PROFILES: { svg: true, svgFilters: true },
+              ADD_TAGS: ['linearGradient', 'radialGradient', 'stop', 'filter', 'feGaussianBlur', 'feMerge', 'feMergeNode', 'defs'],
+            });
+            tile.innerHTML = `${safeSvg}<span class="lib-media-badge" title="Image">🖼️</span>`;
+          } else {
+            tile.innerHTML = `<iframe sandbox="allow-scripts" style="width:100%;height:100%;border:none;pointer-events:none;" srcdoc="${escapeHtml(item.html || '')}"></iframe><span class="lib-media-badge" title="Video">🎬</span>`;
+          }
+          tile.addEventListener('click', () => selectSession(item.session_id));
+          mediaGrid.appendChild(tile);
+        });
+      }
+
+      // 6. Full-Canvas Customise Apps & Skills Marketplace (Screenshot 6)
+      async function toggleCustomiseSkill(skillId) {
+        const exists = enabledSkills.includes(skillId);
+        if (exists) {
+          enabledSkills = enabledSkills.filter((id) => id !== skillId);
+        } else {
+          enabledSkills.push(skillId);
+        }
+        try {
+          localStorage.setItem(STORAGE_SKILLS_KEY, JSON.stringify(enabledSkills));
+        } catch {
+          // ignore
+        }
+
+        const activeSkillObjs = CUSTOMISE_SKILLS.filter((s) => enabledSkills.includes(s.id));
+        const skillsBlock = activeSkillObjs.length > 0
+          ? 'Enabled NebulaChat Skills:\n' + activeSkillObjs.map((s) => `- ${s.name}: ${s.instruction}`).join('\n')
+          : '';
+
+        if (state.token && state.user) {
+          try {
+            const data = await apiFetch('/api/account', {
+              method: 'PATCH',
+              body: JSON.stringify({ custom_instructions: skillsBlock }),
+            });
+            if (data && data.user) state.user = data.user;
+          } catch {
+            // keep local toggle even if offline
+          }
+        }
+        const sk = CUSTOMISE_SKILLS.find((s) => s.id === skillId);
+        showToast(
+          exists ? `Removed "${sk?.name || skillId}"` : `Added "${sk?.name || skillId}" to your AI!`,
+          exists ? 'info' : 'success'
+        );
+      }
+
+      function renderCustomiseHub() {
+        showHubView('customise', false);
+        els.activeChatTitle.textContent = 'Customise';
+
+        studioHubView.innerHTML = `
+          <div style="max-width: 820px; margin: 0 auto;">
+            <div class="customise-top-tabs" role="tablist">
+              <button type="button" class="customise-tab-btn${activeCustomiseTab === 'discover' ? ' active' : ''}" data-ctab="discover">Discover</button>
+              <button type="button" class="customise-tab-btn${activeCustomiseTab === 'connectors' ? ' active' : ''}" data-ctab="connectors">Connectors</button>
+              <button type="button" class="customise-tab-btn${activeCustomiseTab === 'skills' ? ' active' : ''}" data-ctab="skills">Skills</button>
+            </div>
+
+            <div class="customise-head-row">
+              <div>
+                <h1 class="hub-page-heading" style="margin-bottom: 6px;">Customise NebulaChat</h1>
+                <p style="font-size: 14px; color: var(--text-secondary);">Add apps and skills so that NebulaChat can work smarter for you</p>
+              </div>
+              <div class="customise-search-box">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--text-muted); flex-shrink: 0;">
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input id="customiseSearchInput" type="search" placeholder="Search" autocomplete="off" />
+              </div>
+            </div>
+
+            <div id="customiseSkillsBody"></div>
+          </div>
+        `;
+
+        const searchEl = document.getElementById('customiseSearchInput');
+        const bodyEl = document.getElementById('customiseSkillsBody');
+
+        const drawSkills = () => {
+          const q = searchEl.value.trim().toLowerCase();
+          const filtered = CUSTOMISE_SKILLS.filter((s) => {
+            const tabOk = activeCustomiseTab === 'discover' || s.tab === activeCustomiseTab;
+            const qOk = !q || s.name.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q);
+            return tabOk && qOk;
+          });
+
+          const groups = Array.from(new Set(filtered.map((s) => s.group)));
+          if (groups.length === 0) {
+            bodyEl.innerHTML = '<div class="session-empty" style="padding: 36px;">No matching skills or connectors found.</div>';
+            return;
+          }
+
+          bodyEl.innerHTML = groups.map((gName) => {
+            const items = filtered.filter((s) => s.group === gName);
+            return `
+              <div class="customise-group-title"><span>${escapeHtml(gName)}</span><span style="opacity:0.55;">&rsaquo;</span></div>
+              <div class="customise-grid">
+                ${items.map((sk) => {
+                  const isOn = enabledSkills.includes(sk.id);
+                  return `
+                    <div class="skill-row-card">
+                      <div class="skill-icon-box" style="background:${sk.bg};">${sk.icon}</div>
+                      <div class="skill-meta">
+                        <div class="skill-name">${escapeHtml(sk.name)}</div>
+                        <div class="skill-desc">${escapeHtml(sk.desc)}</div>
+                      </div>
+                      <button type="button" class="skill-add-btn${isOn ? ' enabled' : ''}" data-toggle-skill="${sk.id}" title="${isOn ? 'Enabled — click to remove' : 'Add skill'}">
+                        ${isOn ? '&#10003;' : '+'}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          }).join('');
+
+          bodyEl.querySelectorAll('[data-toggle-skill]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              await toggleCustomiseSkill(btn.dataset.toggleSkill);
+              drawSkills();
+            });
+          });
+        };
+
+        studioHubView.querySelectorAll('[data-ctab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeCustomiseTab = btn.dataset.ctab;
+            studioHubView.querySelectorAll('[data-ctab]').forEach((b) => b.classList.toggle('active', b === btn));
+            drawSkills();
+          });
+        });
+        searchEl.addEventListener('input', drawSkills);
+        drawSkills();
+      }
+
       // Wire up all Gemini Sidebar & Modal Listeners
       document.getElementById('tabSpaceChat').addEventListener('click', () => setWorkspaceSpace('chat'));
       document.getElementById('tabSpaceSpark').addEventListener('click', () => setWorkspaceSpace('spark'));
 
-      document.getElementById('navSearchChatsBtn').addEventListener('click', () => {
-        const box = document.getElementById('sidebarInlineSearch');
-        const opening = !box.classList.contains('open');
-        box.classList.toggle('open', opening);
-        setSidebarNavActive(opening ? 'search' : null);
-        if (opening) {
-          setTimeout(() => els.sessionSearchInput.focus(), 30);
-        } else {
-          els.sessionSearchInput.value = '';
-          state.sessionSearch = '';
-          renderSessionList();
-        }
-      });
-
-      document.getElementById('navStudentsBtn').addEventListener('click', () => {
-        setSidebarNavActive('students');
-        setMode('learn');
-        startNewChat();
-        renderCustomStarterCards(
-          STUDENT_STARTERS,
-          'Students Study Hub',
-          'Step-by-step tutoring, flashcards, essay outlines, and exam prep tailored for students.'
-        );
-        els.messageInput.placeholder = 'Ask a homework question, paste notes, or request a study quiz...';
-        closeMobileSidebar();
-      });
-
-      document.getElementById('navImagesBtn').addEventListener('click', () => {
-        setSidebarNavActive('images');
-        if (state.activeTool !== 'image') setActiveTool('image');
-        openLibraryModal('images');
-        closeMobileSidebar();
-      });
-
-      document.getElementById('navVideosBtn').addEventListener('click', () => {
-        setSidebarNavActive('videos');
-        if (state.activeTool !== 'video') setActiveTool('video');
-        openLibraryModal('videos');
-        closeMobileSidebar();
-      });
-
-      document.getElementById('navLibraryBtn').addEventListener('click', () => {
-        setSidebarNavActive('library');
-        openLibraryModal('all');
-        closeMobileSidebar();
-      });
-
-      document.getElementById('navCustomiseBtn').addEventListener('click', () => {
-        setSidebarNavActive('customise');
-        openSettingsModal('personalization');
-        closeMobileSidebar();
-      });
+      document.getElementById('navSearchChatsBtn').addEventListener('click', () => renderSearchChatsHub());
+      document.getElementById('navStudentsBtn').addEventListener('click', () => renderStudentsHub());
+      document.getElementById('navImagesBtn').addEventListener('click', () => renderImagesHub());
+      document.getElementById('navVideosBtn').addEventListener('click', () => renderVideosHub());
+      document.getElementById('navLibraryBtn').addEventListener('click', () => renderLibraryHub());
+      document.getElementById('navCustomiseBtn').addEventListener('click', () => renderCustomiseHub());
 
       document.getElementById('newNotebookBtn').addEventListener('click', () => {
         openNotebookModal(null);
