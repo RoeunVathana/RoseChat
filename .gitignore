@@ -13,7 +13,9 @@ __pycache__/
 
 # Build intermediates & temporary files
 installer/*.zip
+backups/
 _check_*.js
 *.log
 .DS_Store
 Thumbs.db
+

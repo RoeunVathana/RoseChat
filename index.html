@@ -4986,6 +4986,46 @@
       .customise-grid { grid-template-columns: 1fr; }
     }
 
+    .update-alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 18px;
+      background: linear-gradient(90deg, rgba(124, 58, 237, 0.22), rgba(37, 99, 235, 0.20));
+      border-bottom: 1px solid rgba(124, 58, 237, 0.35);
+      font-size: 13px;
+      color: var(--text-primary);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .update-alert-banner.visible {
+      display: flex;
+      animation: fadeUp 200ms ease-out;
+    }
+
+    .update-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .update-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    html[data-theme="light"] .update-alert-banner {
+      background: linear-gradient(90deg, #F5F3FF, #EFF6FF);
+      border-bottom-color: rgba(124, 58, 237, 0.24);
+      color: #1E1B4B;
+    }
+
     /* ======================================================================
        Comprehensive Multi-Device Responsive System (Desktop, Tablet, Mobile)
        ====================================================================== */
@@ -5593,6 +5633,19 @@
         </div>
       </header>
 
+      <!-- Live Zero-Data-Loss Update Alert Banner -->
+      <div id="updateAlertBanner" class="update-alert-banner" role="status" aria-live="polite">
+        <div class="update-banner-left">
+          <span style="font-size: 15px;">&#10024;</span>
+          <span id="updateBannerText">A new version of NebulaChat is available — your chats, accounts &amp; notebooks stay 100% safe!</span>
+        </div>
+        <div class="update-banner-actions">
+          <button id="bannerWhatsNewBtn" type="button" class="msg-util-btn" style="height: 28px; font-size: 12px;">What's New</button>
+          <button id="bannerUpdateNowBtn" type="button" class="btn-primary-sm" style="height: 28px; padding: 0 12px; font-size: 12px;">Update Now</button>
+          <button id="bannerDismissBtn" type="button" class="icon-btn" style="width: 26px; height: 26px;" title="Dismiss" aria-label="Dismiss update alert">&times;</button>
+        </div>
+      </div>
+
       <div id="chatScroll" class="chat-scroll">
         <div class="chat-container">
           <!-- Full-Canvas Studio Hub View (Search chats, Students, Images, Videos, Library, Customise) -->
@@ -6063,6 +6116,31 @@
           <button id="askAiNotebookBtn" type="button" class="btn-add-credits">Ask AI about this Notebook</button>
           <button id="saveNotebookBtn" type="button" class="btn-primary-sm" style="height: 36px; padding: 0 18px;">Save Notebook</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safe Zero-Data-Loss App Update Modal -->
+  <div id="updateModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+    <div class="notebook-modal-card" style="max-width: 560px;">
+      <div class="modal-header" style="margin-bottom: 0;">
+        <div>
+          <h2 id="updateModalTitle" class="modal-title" style="font-size: 19px;">New Update Available</h2>
+          <p id="updateModalVerLine" style="font-size: 13px; color: var(--text-secondary); margin-top: 2px;">v1.1.0 &rarr; v1.2.0</p>
+        </div>
+        <button id="closeUpdateModalBtn" type="button" class="icon-btn" aria-label="Close update dialog">&times;</button>
+      </div>
+      <div style="padding: 12px 14px; border-radius: 12px; background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.34); font-size: 13px; color: var(--text-primary); line-height: 1.5;">
+        <strong>&#128737; Safe Zero-Data-Loss Update:</strong> Your <code>.env</code> config, user accounts, chat history, credits, and notebooks are <strong>never deleted</strong>. A backup is saved automatically before updating.
+      </div>
+      <div>
+        <div style="font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">What's New</div>
+        <ul id="updateModalNotes" style="padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: var(--text-primary);"></ul>
+      </div>
+      <div id="updateProgressMsg" style="display: none; font-size: 13px; color: var(--accent-light);"></div>
+      <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+        <a id="updateDownloadExeLink" href="/download/NebulaDesk_1.0.0_x64-setup.exe" class="btn-add-credits" style="text-decoration: none; display: inline-flex; align-items: center;">Download Installer (.exe)</a>
+        <button id="confirmApplyUpdateBtn" type="button" class="btn-primary-sm" style="height: 36px; padding: 0 18px;">Update Now (Keep All Data)</button>
       </div>
     </div>
   </div>
@@ -7626,6 +7704,13 @@
                 <button type="button" class="icon-btn" title="Edit builder profile">${penIcon}</button>
               </div>
             </div>
+            <div class="settings-row">
+              <div class="settings-row-info">
+                <div class="settings-row-title">App version &amp; updates</div>
+                <div class="settings-row-sub">Installed: <strong id="settingsAppVer">v${escapeHtml(appVersionInfo.current_version || '1.1.0')}</strong> &middot; Safe zero-data-loss updates</div>
+              </div>
+              <button id="settingsCheckUpdatesBtn" type="button" class="btn-add-credits">Check for Updates</button>
+            </div>
             <div class="settings-row" style="margin-top: 12px;">
               <div class="settings-row-info">
                 <div class="settings-row-title">Sign out</div>
@@ -7648,6 +7733,9 @@
           document.getElementById('settingsSwitchPlanBtn').addEventListener('click', () => {
             closeSettingsModal();
             openPlansModal();
+          });
+          document.getElementById('settingsCheckUpdatesBtn').addEventListener('click', () => {
+            checkForAppUpdates(true);
           });
           document.getElementById('settingsSignOutBtn').addEventListener('click', () => {
             closeSettingsModal();
@@ -10642,6 +10730,88 @@ window.addEventListener('load', function() {
       });
 
       // ======================================================================
+      // Live Zero-Data-Loss Update Alert & Safe In-Place Updater
+      // ======================================================================
+      let appVersionInfo = { current_version: '1.1.0', latest_version: '1.1.0', update_available: false, release_notes: [] };
+      const updateAlertBanner = document.getElementById('updateAlertBanner');
+      const updateModal = document.getElementById('updateModal');
+
+      function closeUpdateModal() {
+        updateModal.classList.remove('open');
+      }
+
+      function openUpdateModal() {
+        const info = appVersionInfo || {};
+        document.getElementById('updateModalTitle').textContent = info.release_title || `NebulaDesk v${info.latest_version}`;
+        document.getElementById('updateModalVerLine').textContent = `Current: v${info.current_version}  →  Latest: v${info.latest_version}`;
+        const notesEl = document.getElementById('updateModalNotes');
+        const notes = Array.isArray(info.release_notes) && info.release_notes.length > 0
+          ? info.release_notes
+          : ['Latest improvements, security patches, and AI engine upgrades.'];
+        notesEl.innerHTML = notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+        const dlLink = document.getElementById('updateDownloadExeLink');
+        if (dlLink && info.download_url) dlLink.href = info.download_url;
+        document.getElementById('updateProgressMsg').style.display = 'none';
+        updateModal.classList.add('open');
+      }
+
+      async function checkForAppUpdates(manual = false) {
+        try {
+          const data = await fetch('/api/system/version').then((r) => r.json());
+          if (!data || !data.current_version) return;
+          appVersionInfo = data;
+          const verEl = document.getElementById('settingsAppVer');
+          if (verEl) verEl.textContent = `v${data.current_version}`;
+
+          if (data.update_available) {
+            document.getElementById('updateBannerText').innerHTML =
+              `<strong>New version v${escapeHtml(data.latest_version)} is available!</strong> (You have v${escapeHtml(data.current_version)}) — Update safely without deleting any saved user data.`;
+            updateAlertBanner.classList.add('visible');
+            if (manual) openUpdateModal();
+          } else {
+            updateAlertBanner.classList.remove('visible');
+            if (manual) showToast(`You are on the latest version (v${data.current_version}).`, 'success');
+          }
+        } catch {
+          if (manual) showToast('Could not check for updates right now.', 'error');
+        }
+      }
+
+      async function applySafeUpdateNow() {
+        if (!state.token) {
+          closeUpdateModal();
+          openAuthModal('login');
+          showToast('Please sign in first to run the safe in-place updater.', 'info');
+          return;
+        }
+        const btn = document.getElementById('confirmApplyUpdateBtn');
+        const prog = document.getElementById('updateProgressMsg');
+        btn.disabled = true;
+        btn.textContent = 'Updating safely...';
+        prog.style.display = 'block';
+        prog.textContent = 'Backing up current code, downloading new version, and preserving .env & PostgreSQL user data...';
+        try {
+          const res = await apiFetch('/api/system/apply-update', { method: 'POST' });
+          prog.textContent = res.message || 'Update complete! Reloading...';
+          showToast(res.message || 'Updated safely without losing any data!', 'success');
+          updateAlertBanner.classList.remove('visible');
+          setTimeout(() => window.location.reload(), 1400);
+        } catch (err) {
+          prog.textContent = `Update notice: ${err.message || 'Could not apply automatically. Use Download Installer (.exe) instead.'}`;
+          showToast(err.message || 'Auto-update failed.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Update Now (Keep All Data)';
+        }
+      }
+
+      document.getElementById('bannerWhatsNewBtn').addEventListener('click', openUpdateModal);
+      document.getElementById('bannerUpdateNowBtn').addEventListener('click', openUpdateModal);
+      document.getElementById('bannerDismissBtn').addEventListener('click', () => updateAlertBanner.classList.remove('visible'));
+      document.getElementById('closeUpdateModalBtn').addEventListener('click', closeUpdateModal);
+      updateModal.addEventListener('click', (e) => { if (e.target === updateModal) closeUpdateModal(); });
+      document.getElementById('confirmApplyUpdateBtn').addEventListener('click', applySafeUpdateNow);
+
+      // ======================================================================
       // Initialization
       // ======================================================================
       async function bootstrap() {
@@ -10659,6 +10829,8 @@ window.addEventListener('load', function() {
         syncThinkingEffortUI();
         renderAuthUI();
         loadModelsCatalog();
+        checkForAppUpdates(false);
+        setInterval(() => checkForAppUpdates(false), 15 * 60 * 1000);
 
         try {
           const health = await fetch('/api/health').then((r) => r.json());

@@ -683,6 +683,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
         <span>Process Controls</span>
       </button>
+      <button type="button" class="admin-nav-btn" data-tab="updates">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Releases &amp; Updates</span>
+      </button>
 
       <div class="nav-group-label">Workspace Data</div>
       <button type="button" class="admin-nav-btn" data-tab="users">
@@ -906,6 +910,7 @@
         overview: 'Overview & Analytics',
         models: 'AI Models & Ollama',
         controls: 'AI Process Controls',
+        updates: 'Releases & Safe Updates',
         users: 'Users & Subscription Plans',
         sessions: 'Conversations Inspector',
         notebooks: 'Workspace Notebooks',
@@ -923,6 +928,7 @@
           if (tab === 'overview') return await loadOverview();
           if (tab === 'models') return await loadModels();
           if (tab === 'controls') return await loadControls();
+          if (tab === 'updates') return await loadUpdatesTab();
           if (tab === 'users') return await loadUsers();
           if (tab === 'sessions') return await loadSessions();
           if (tab === 'notebooks') return await loadNotebooks();
@@ -1190,6 +1196,77 @@
             }),
           });
           toast('Global AI prompts saved.');
+        });
+      }
+
+      async function loadUpdatesTab() {
+        const v = await api('/api/system/version');
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="kpi-grid">
+              <div class="card">
+                <div class="kpi-label">Installed Version</div>
+                <div class="kpi-value">v${esc(v.current_version)}</div>
+                <div class="kpi-sub">Path: ${esc(v.install_dir)}</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">Latest Published</div>
+                <div class="kpi-value">v${esc(v.latest_version)}</div>
+                <div class="kpi-sub">${v.update_available ? '<span class="badge badge-amber">Update Alert Active</span>' : '<span class="badge badge-green">Up to date</span>'}</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">User Data Protection</div>
+                <div class="kpi-value" style="font-size:19px;margin-top:10px;color:#4ADE80;">100% Preserved</div>
+                <div class="kpi-sub">Updates never delete .env, accounts, chats, or notebooks</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Publish New Version Alert to All Users</div>
+                  <div class="card-sub">When you publish a higher version (e.g. 1.2.0), every user's NebulaChat app immediately alerts them to update safely without losing saved data.</div>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:180px 1fr;gap:12px;margin-bottom:12px;">
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">New Version</label>
+                  <input id="pubVerInput" class="input" placeholder="e.g. 1.2.0" value="${esc(v.latest_version)}" />
+                </div>
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">Release Title</label>
+                  <input id="pubTitleInput" class="input" placeholder="e.g. NebulaDesk v1.2.0 — Faster AI & New Themes" value="${esc(v.release_title || '')}" />
+                </div>
+              </div>
+              <div style="margin-bottom:12px;">
+                <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">Installer Download URL (.exe)</label>
+                <input id="pubUrlInput" class="input" value="${esc(v.download_url || '')}" />
+              </div>
+              <div style="margin-bottom:14px;">
+                <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">What's New (one bullet per line)</label>
+                <textarea id="pubNotesInput" class="textarea" placeholder="Improved AI speed&#10;New Khmer tools&#10;Bug fixes">${esc((v.release_notes || []).join('\n'))}</textarea>
+              </div>
+              <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+                <a href="/download/NebulaDesk_1.0.0_x64-setup.exe" class="btn">Download Windows Wizard (.exe)</a>
+                <button id="publishReleaseBtn" type="button" class="btn btn-primary">Publish Update Alert</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('publishReleaseBtn').addEventListener('click', async () => {
+          const version = document.getElementById('pubVerInput').value.trim();
+          const title = document.getElementById('pubTitleInput').value.trim();
+          const download_url = document.getElementById('pubUrlInput').value.trim();
+          const notes = document.getElementById('pubNotesInput').value.split('\n').map((s) => s.trim()).filter(Boolean);
+          try {
+            const res = await api('/api/admin/publish-update', {
+              method: 'POST',
+              body: JSON.stringify({ version, title, notes, download_url }),
+            });
+            toast(res.message);
+            loadUpdatesTab();
+          } catch (err) { toast(err.message); }
         });
       }
 
@@ -1485,3 +1562,4 @@
   </script>
 </body>
 </html>
+

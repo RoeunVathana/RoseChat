@@ -1,0 +1,14 @@
+{
+  "version": "1.1.0",
+  "released_at": "2026-12-01",
+  "title": "NebulaDesk v1.1.0 — Drive-Picker Wizard, Safe Auto-Updater & AI Admin Console",
+  "notes": [
+    "4-step Windows installer wizard: pick any PC drive (C:, D:, E:) or browse folder",
+    "Zero-data-loss live auto-updater: preserves .env, accounts, chats, notebooks & credits",
+    "Full AI Admin Management Dashboard (/admin) with live Ollama model & feature controls",
+    "6 Full-Canvas Studio Hubs (Search, Students, Images, Videos, Library, Customise)",
+    "Markdown-safe Khmer Neural Translation & Live Remote Website Lookup"
+  ],
+  "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.0.0_x64-setup.exe",
+  "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main"
+}

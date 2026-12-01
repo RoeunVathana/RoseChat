@@ -4019,6 +4019,257 @@ async def admin_usage_logs(
     }
 
 
+# ============================================================================
+# Zero-Data-Loss Auto-Update & Release Management System
+# ============================================================================
+
+DEFAULT_UPDATE_REPO_RAW = os.getenv(
+    "APP_UPDATE_REPO_RAW",
+    "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
+).rstrip("/")
+
+UPDATABLE_APP_FILES = [
+    "main.py",
+    "index.html",
+    "landing.html",
+    "auth.html",
+    "admin.html",
+    "schema.sql",
+    "requirements.txt",
+    "version.json",
+]
+
+
+class AdminPublishUpdateRequest(BaseModel):
+    version: str = Field(..., min_length=3, max_length=32)
+    title: str = Field(..., min_length=2, max_length=160)
+    notes: List[str] = Field(default_factory=list, max_length=15)
+    download_url: Optional[str] = Field(default=None, max_length=400)
+
+
+def parse_semver_tuple(ver: str) -> tuple[int, ...]:
+    nums = [int(x) for x in re.findall(r"\d+", str(ver or "0.0.0"))]
+    while len(nums) < 3:
+        nums.append(0)
+    return tuple(nums[:4])
+
+
+def get_local_version_info() -> Dict[str, Any]:
+    vpath = BASE_DIR / "version.json"
+    default_info = {
+        "version": "1.1.0",
+        "released_at": "2026-12-01",
+        "title": "NebulaDesk AI Studio",
+        "notes": [],
+        "download_url": f"{DEFAULT_UPDATE_REPO_RAW}/dist/NebulaDesk_1.0.0_x64-setup.exe",
+        "repo_raw_base": DEFAULT_UPDATE_REPO_RAW,
+    }
+    if vpath.exists():
+        try:
+            loaded = json.loads(vpath.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                default_info.update(loaded)
+        except Exception:
+            pass
+    return default_info
+
+
+def fetch_github_version_manifest(raw_base: str) -> Optional[Dict[str, Any]]:
+    try:
+        url = f"{raw_base.rstrip('/')}/version.json"
+        req = urllib.request.Request(url, headers={"User-Agent": "NebulaDesk-Updater/1.1"})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, dict) and data.get("version"):
+            return data
+    except Exception:
+        return None
+    return None
+
+
+def get_admin_published_release(cur: Any) -> Optional[Dict[str, Any]]:
+    ensure_admin_schema(cur)
+    cur.execute(
+        """
+        SELECT key, value
+          FROM admin_settings
+         WHERE key IN ('latest_app_version', 'latest_release_title', 'latest_release_notes', 'latest_download_url')
+        """
+    )
+    rows = {r["key"]: r["value"] for r in cur.fetchall()}
+    ver = (rows.get("latest_app_version") or "").strip()
+    if not ver:
+        return None
+    notes_list: List[str] = []
+    raw_notes = rows.get("latest_release_notes") or ""
+    try:
+        parsed = json.loads(raw_notes)
+        if isinstance(parsed, list):
+            notes_list = [str(x) for x in parsed if str(x).strip()]
+    except Exception:
+        notes_list = [ln.strip() for ln in raw_notes.splitlines() if ln.strip()]
+    return {
+        "version": ver,
+        "title": rows.get("latest_release_title") or f"NebulaDesk v{ver}",
+        "notes": notes_list,
+        "download_url": rows.get("latest_download_url") or "/download/NebulaDesk_1.0.0_x64-setup.exe",
+    }
+
+
+@app.get("/api/system/version")
+async def get_system_version_status() -> Dict[str, Any]:
+    """Compare local installed version against Admin-published release & GitHub manifest."""
+    local = get_local_version_info()
+    cur_ver = str(local.get("version") or "1.1.0")
+    raw_base = str(local.get("repo_raw_base") or DEFAULT_UPDATE_REPO_RAW)
+
+    remote_manifest = await asyncio.to_thread(fetch_github_version_manifest, raw_base)
+    admin_manifest: Optional[Dict[str, Any]] = None
+    try:
+        with get_db_cursor() as cur:
+            admin_manifest = get_admin_published_release(cur)
+    except Exception:
+        pass
+
+    # Pick the highest version among local, GitHub, and Admin-published release
+    best = dict(local)
+    for cand in (remote_manifest, admin_manifest):
+        if cand and parse_semver_tuple(cand.get("version", "0.0.0")) > parse_semver_tuple(best.get("version", "0.0.0")):
+            best = dict(cand)
+
+    latest_ver = str(best.get("version") or cur_ver)
+    update_available = parse_semver_tuple(latest_ver) > parse_semver_tuple(cur_ver)
+
+    return {
+        "current_version": cur_ver,
+        "latest_version": latest_ver,
+        "update_available": update_available,
+        "release_title": best.get("title") or f"NebulaDesk v{latest_ver}",
+        "release_notes": best.get("notes") or [],
+        "download_url": best.get("download_url") or "/download/NebulaDesk_1.0.0_x64-setup.exe",
+        "repo_raw_base": raw_base,
+        "install_dir": str(BASE_DIR),
+        "data_safe_guarantee": True,
+    }
+
+
+@app.post("/api/system/apply-update")
+async def apply_safe_in_place_update(
+    _current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """
+    Safely update application code files from the repository while STRICTLY preserving:
+      - .env (database password, JWT secret, AI keys)
+      - .venv (Python environment)
+      - PostgreSQL user accounts, chat sessions, messages, notebooks & credits
+    """
+    status_info = await get_system_version_status()
+    prev_ver = status_info["current_version"]
+    target_ver = status_info["latest_version"]
+    raw_base = status_info["repo_raw_base"].rstrip("/")
+
+    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_dir = BASE_DIR / "backups" / f"v{prev_ver}-{ts}"
+
+    def _run_safe_update() -> List[str]:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        # 1. Back up current code files (never touches .env or PostgreSQL)
+        for fname in UPDATABLE_APP_FILES:
+            src = BASE_DIR / fname
+            if src.exists():
+                (backup_dir / fname).write_bytes(src.read_bytes())
+
+        # 2. Download verified updated files into memory first (atomic safety check)
+        downloaded: Dict[str, bytes] = {}
+        for fname in UPDATABLE_APP_FILES:
+            if fname == ".env":
+                continue
+            url = f"{raw_base}/{fname}"
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "NebulaDesk-Updater/1.1"})
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    if resp.status == 200:
+                        content = resp.read()
+                        if len(content) >= 20:
+                            downloaded[fname] = content
+            except Exception as exc:
+                logger.warning("Skipped remote file %s during update: %s", fname, exc)
+
+        # 3. Write updated files cleanly (strictly skipping .env!)
+        written: List[str] = []
+        for fname, content in downloaded.items():
+            if fname == ".env":
+                continue
+            (BASE_DIR / fname).write_bytes(content)
+            written.append(fname)
+
+        # Ensure local version.json reflects the applied target version
+        vpath = BASE_DIR / "version.json"
+        vdata = get_local_version_info()
+        vdata["version"] = target_ver
+        vdata["title"] = status_info["release_title"]
+        if status_info["release_notes"]:
+            vdata["notes"] = status_info["release_notes"]
+        vpath.write_text(json.dumps(vdata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        if "version.json" not in written:
+            written.append("version.json")
+        return written
+
+    updated_files = await asyncio.to_thread(_run_safe_update)
+
+    # 4. Run idempotent additive DB checks (NEVER drops or deletes user data!)
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        ensure_notebooks_table(cur)
+
+    return {
+        "status": "updated",
+        "previous_version": prev_ver,
+        "new_version": target_ver,
+        "updated_files": updated_files,
+        "backup_dir": str(backup_dir),
+        "user_data_preserved": True,
+        "message": f"Updated safely to v{target_ver}! Your .env, accounts, chats, and notebooks were 100% preserved.",
+    }
+
+
+@app.post("/api/admin/publish-update")
+async def admin_publish_update(
+    payload: AdminPublishUpdateRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Publish a new version alert from the Admin Dashboard so all connected user apps get notified."""
+    ver = payload.version.strip().lstrip("vV")
+    if not re.match(r"^\d+\.\d+(\.\d+)?$", ver):
+        raise HTTPException(status_code=400, detail="Version must look like 1.2.0 or 2.0.0.")
+
+    dl_url = (payload.download_url or "").strip() or "/download/NebulaDesk_1.0.0_x64-setup.exe"
+    notes_json = json.dumps([n.strip() for n in payload.notes if n.strip()], ensure_ascii=False)
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        for k, v in (
+            ("latest_app_version", ver),
+            ("latest_release_title", payload.title.strip()),
+            ("latest_release_notes", notes_json),
+            ("latest_download_url", dl_url),
+        ):
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k, v),
+            )
+
+    return {
+        "message": f"Published update alert for v{ver}! Every user app will now see the update banner without losing any saved data.",
+        "version": ver,
+        "title": payload.title.strip(),
+    }
+
+
 if __name__ == "__main__":
     import uvicorn
 

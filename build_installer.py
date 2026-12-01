@@ -28,6 +28,7 @@ PAYLOAD_FILES = [
     "landing.html",
     "auth.html",
     "admin.html",
+    "version.json",
     "schema.sql",
     "requirements.txt",
     ".env.example",
