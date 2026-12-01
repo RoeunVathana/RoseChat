@@ -30,7 +30,7 @@ import zipfile
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, AsyncGenerator, Dict, Generator, List, Optional
+from typing import Any, AsyncGenerator, Dict, Generator, List, Mapping, Optional, Sequence
 
 import bcrypt
 import jwt
@@ -1658,6 +1658,12 @@ async def verify_phone_otp(request: Request, payload: PhoneVerifyRequest) -> Dic
             )
             user = cur.fetchone()
 
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create or load user account.",
+        )
+
     token = create_access_token(str(user["id"]), user["username"])
     return {
         "access_token": token,
@@ -1696,6 +1702,12 @@ async def provider_sign_in(request: Request, payload: ProviderAuthRequest) -> Di
                 (uname, payload.email, payload.provider, random_hash, dname, dname),
             )
             user = cur.fetchone()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create or load user account.",
+        )
 
     token = create_access_token(str(user["id"]), user["username"])
     return {
@@ -1754,6 +1766,12 @@ async def register_user(request: Request, payload: RegisterRequest) -> Dict[str,
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Username or email is already registered.",
             ) from exc
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create user account.",
+        )
 
     token = create_access_token(str(user["id"]), user["username"])
     return {
@@ -1880,7 +1898,8 @@ async def update_account(
                 tuple(values),
             )
             row = cur.fetchone()
-            return {"user": serialize_user(row)}
+            if row:
+                return {"user": serialize_user(row)}
 
     return {"user": current_user}
 
@@ -2087,6 +2106,12 @@ async def create_session(
         )
         row = cur.fetchone()
 
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create chat session.",
+        )
+
     return {"session": serialize_session(row)}
 
 
@@ -2255,6 +2280,11 @@ async def create_notebook(
             (current_user["id"], payload.title, payload.content),
         )
         row = cur.fetchone()
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create notebook.",
+        )
     return {"notebook": serialize_notebook(row)}
 
 
@@ -2613,7 +2643,7 @@ def translate_markdown_safe(markdown_text: str, sl: str = "auto", tl: str = "km"
 
 def extract_direct_khmer_translation_target(
     message: str,
-    history_rows: List[Dict[str, Any]],
+    history_rows: Sequence[Mapping[str, Any]],
 ) -> Optional[str]:
     """If user asks 'translate to khmer', return the text to translate (inline or previous assistant reply)."""
     msg = (message or "").strip()
@@ -2885,6 +2915,11 @@ async def chat_stream(
                 (user_id, initial_title),
             )
             session_row = cur.fetchone()
+            if not session_row:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Failed to create chat session.",
+                )
             session_uuid = str(session_row["id"])
         else:
             cur.execute(
@@ -2965,6 +3000,12 @@ async def chat_stream(
         )
         session_row = cur.fetchone()
 
+    if not session_row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat session not found.",
+        )
+
     session_meta = serialize_session(session_row)
 
     # Check if this is a direct "translate to khmer" request OR a Khmer-language conversation
@@ -3010,7 +3051,7 @@ async def chat_stream(
             context_text,
         )
 
-    openai_messages: List[Dict[str, str]] = []
+    openai_messages: List[Any] = []
     active_system_prompt = build_system_prompt(
         payload.mode,
         payload.language,
