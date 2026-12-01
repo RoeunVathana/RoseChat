@@ -1592,6 +1592,7 @@
 
     .composer-textarea {
       flex: 1;
+      min-width: 0;
       border: none;
       outline: none;
       resize: none;
@@ -1599,15 +1600,25 @@
       color: var(--text-primary);
       font-family: inherit;
       font-size: 15px;
-      line-height: 1.5;
+      line-height: 24px;
       max-height: 180px;
-      min-height: 24px;
-      padding: 6px 0;
+      min-height: 40px;
+      padding: 8px 0;
       overflow-y: auto;
+    }
+
+    .composer-textarea:placeholder-shown {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      height: 40px !important;
     }
 
     .composer-textarea::placeholder {
       color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .send-btn {
@@ -8801,8 +8812,12 @@
       }
 
       function autoResizeTextarea() {
+        if (!els.messageInput.value) {
+          els.messageInput.style.height = '40px';
+          return;
+        }
         els.messageInput.style.height = 'auto';
-        els.messageInput.style.height = `${Math.min(els.messageInput.scrollHeight, 180)}px`;
+        els.messageInput.style.height = `${Math.min(Math.max(els.messageInput.scrollHeight, 40), 180)}px`;
       }
 
       els.collapseSidebarBtn.addEventListener('click', () => toggleSidebar(false));
