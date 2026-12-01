@@ -522,7 +522,10 @@ def get_db_cursor() -> Generator[RealDictCursor, None, None]:
 
 def get_ai_config() -> Dict[str, str]:
     """Read AI provider settings fresh from .env so saving .env takes effect without restart."""
-    load_dotenv(BASE_DIR / ".env", override=True)
+    # Keep platform-provided environment variables authoritative in production.
+    # A local .env may fill in development-only defaults, but must never overwrite
+    # Railway/Docker/Kubernetes secrets such as OPENAI_API_KEY.
+    load_dotenv(BASE_DIR / ".env", override=False)
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
     base_url = os.getenv("OPENAI_BASE_URL", "").strip() or "https://api.openai.com/v1"
