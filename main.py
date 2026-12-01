@@ -38,7 +38,7 @@ import psycopg2
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import APIError, APIConnectionError, AsyncOpenAI, AuthenticationError, RateLimitError
 from passlib.context import CryptContext
@@ -643,6 +643,7 @@ def serialize_user(user: Dict[str, Any]) -> Dict[str, Any]:
         "custom_instructions": user.get("custom_instructions") or "",
         "voice_rate": float(user.get("voice_rate") or 1.0),
         "theme_accent": user.get("theme_accent") or "purple",
+        "avatar_url": user.get("avatar_url") or "",
         "is_admin": bool(user.get("is_admin", False)),
         "is_active": bool(user.get("is_active", True)),
         "created_at": user["created_at"].isoformat(),
@@ -669,8 +670,9 @@ def ensure_admin_schema(cur: Any) -> None:
         return
     cur.execute(
         """
-        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin  BOOLEAN NOT NULL DEFAULT FALSE;
-        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin   BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active  BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT    NOT NULL DEFAULT '';
         CREATE TABLE IF NOT EXISTS admin_settings (
             key        VARCHAR(80) PRIMARY KEY,
             value      TEXT        NOT NULL DEFAULT '',
@@ -777,7 +779,7 @@ def get_current_user(
         cur.execute(
             """
             SELECT id, username, email, display_name, builder_profile, age_group,
-                   custom_instructions, voice_rate, theme_accent, is_admin, is_active, created_at
+                   custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
               FROM users
              WHERE id = %s
             """,
@@ -6424,6 +6426,310 @@ async def admin_save_payment_config(
     return {
         "message": "Saved Bakong KHQR merchant configuration!",
         "gateway": get_payment_gateway_config(),
+    }
+
+
+# ============================================================================
+# Real Remote Google OAuth 2.0 Sign-In (Authorization Code + GIS ID-Token)
+# ============================================================================
+
+class GoogleIdTokenRequest(BaseModel):
+    credential: str = Field(..., min_length=20, max_length=4096)
+
+
+class AdminGoogleOAuthConfigRequest(BaseModel):
+    client_id: str = Field(..., min_length=8, max_length=255)
+    client_secret: str = Field(default="", max_length=255)
+    redirect_uri: Optional[str] = Field(default="", max_length=320)
+
+
+def get_google_oauth_config(request: Optional[Request] = None) -> Dict[str, Any]:
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "").strip()
+    try:
+        with get_db_cursor() as cur:
+            ensure_admin_schema(cur)
+            cur.execute(
+                "SELECT key, value FROM admin_settings WHERE key IN ('google_client_id','google_client_secret','google_redirect_uri')"
+            )
+            for row in cur.fetchall():
+                k = row["key"]
+                v = (row["value"] or "").strip()
+                if not v:
+                    continue
+                if k == "google_client_id":
+                    client_id = v
+                elif k == "google_client_secret":
+                    client_secret = v
+                elif k == "google_redirect_uri":
+                    redirect_uri = v
+    except Exception:
+        pass
+
+    if not redirect_uri:
+        if request is not None:
+            base = str(request.base_url).rstrip("/")
+            redirect_uri = f"{base}/api/auth/google/callback"
+        else:
+            redirect_uri = "http://localhost:8000/api/auth/google/callback"
+
+    return {
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": redirect_uri,
+        "configured": bool(client_id and client_secret),
+    }
+
+
+def _upsert_google_oauth_user(
+    email: str,
+    display_name: str,
+    avatar_url: str,
+) -> tuple[str, Dict[str, Any]]:
+    clean_email = email.strip().lower()
+    clean_name = (display_name or "").strip() or clean_email.split("@")[0].replace(".", " ").title()
+    clean_avatar = (avatar_url or "").strip()[:500]
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        cur.execute(
+            """
+            SELECT id, username, email, display_name, builder_profile, age_group,
+                   custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
+              FROM users
+             WHERE LOWER(email) = LOWER(%s)
+             LIMIT 1
+            """,
+            (clean_email,),
+        )
+        user = cur.fetchone()
+        if user:
+            if not user.get("is_active", True):
+                raise HTTPException(status_code=403, detail="This account has been suspended.")
+            if clean_avatar and clean_avatar != (user.get("avatar_url") or ""):
+                cur.execute(
+                    """
+                    UPDATE users
+                       SET avatar_url = %s,
+                           auth_provider = 'google'
+                     WHERE id = %s
+                    RETURNING id, username, email, display_name, builder_profile, age_group,
+                              custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
+                    """,
+                    (clean_avatar, user["id"]),
+                )
+                updated_u = cur.fetchone()
+                if updated_u:
+                    user = updated_u
+        else:
+            uname = ensure_unique_username(cur, clean_name)
+            random_hash = hash_password(secrets.token_urlsafe(24))
+            cur.execute(
+                """
+                INSERT INTO users (username, email, auth_provider, password_hash, display_name, builder_profile, avatar_url, plan_id, plan_scope)
+                VALUES (%s, %s, 'google', %s, %s, %s, %s, 'gold', 'personal')
+                RETURNING id, username, email, display_name, builder_profile, age_group,
+                          custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
+                """,
+                (uname, clean_email, random_hash, clean_name, clean_name, clean_avatar),
+            )
+            user = cur.fetchone()
+
+    if not user:
+        raise HTTPException(status_code=500, detail="Could not create Google account record.")
+    token = create_access_token(str(user["id"]), user["username"])
+    return token, serialize_user(user)
+
+
+@app.get("/api/auth/google/status")
+async def google_oauth_status(request: Request) -> Dict[str, Any]:
+    cfg = get_google_oauth_config(request)
+    return {
+        "configured": cfg["configured"],
+        "client_id": cfg["client_id"] if cfg["configured"] else "",
+        "redirect_uri": cfg["redirect_uri"],
+    }
+
+
+@app.get("/api/auth/google/start", include_in_schema=False)
+async def google_oauth_start(request: Request) -> RedirectResponse:
+    """Redirect browser directly to Google's official remote OAuth 2.0 Account Picker."""
+    cfg = get_google_oauth_config(request)
+    if not cfg["configured"]:
+        err_msg = urllib.parse.quote("Google OAuth Client ID & Secret are not configured yet. Set them in Admin -> Process Controls or .env.")
+        return RedirectResponse(url=f"/auth/login?google_error={err_msg}", status_code=302)
+
+    # Cryptographically signed short-lived CSRF state JWT (10 minutes)
+    now = datetime.now(timezone.utc)
+    state_jwt = jwt.encode(
+        {
+            "purpose": "google_oauth_state",
+            "nonce": secrets.token_urlsafe(12),
+            "iat": now,
+            "exp": now + timedelta(minutes=10),
+        },
+        JWT_SECRET_KEY,
+        algorithm=JWT_ALGORITHM,
+    )
+    params = urllib.parse.urlencode(
+        {
+            "client_id": cfg["client_id"],
+            "redirect_uri": cfg["redirect_uri"],
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state_jwt,
+            "access_type": "online",
+            "prompt": "select_account",
+        }
+    )
+    return RedirectResponse(url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+
+
+@app.get("/api/auth/google/callback", include_in_schema=False)
+async def google_oauth_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+) -> RedirectResponse:
+    """Receive remote Google OAuth 2.0 callback, verify account with Google APIs, and log user in."""
+    if error:
+        return RedirectResponse(url=f"/auth/login?google_error={urllib.parse.quote(error)}", status_code=302)
+    if not code or not state:
+        return RedirectResponse(url="/auth/login?google_error=Missing+Google+OAuth+authorization+code", status_code=302)
+
+    # 1. Verify signed CSRF state JWT
+    try:
+        st_payload = jwt.decode(state, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        if st_payload.get("purpose") != "google_oauth_state":
+            raise ValueError("Invalid OAuth state")
+    except Exception:
+        return RedirectResponse(url="/auth/login?google_error=Expired+or+invalid+Google+sign-in+session.+Please+try+again.", status_code=302)
+
+    cfg = get_google_oauth_config(request)
+    if not cfg["configured"]:
+        return RedirectResponse(url="/auth/login?google_error=Google+OAuth+not+configured", status_code=302)
+
+    # 2. Exchange authorization code for Google access_token & fetch verified profile
+    def _exchange_code_with_google() -> Dict[str, Any]:
+        token_body = urllib.parse.urlencode(
+            {
+                "code": code,
+                "client_id": cfg["client_id"],
+                "client_secret": cfg["client_secret"],
+                "redirect_uri": cfg["redirect_uri"],
+                "grant_type": "authorization_code",
+            }
+        ).encode("utf-8")
+        tok_req = urllib.request.Request(
+            "https://oauth2.googleapis.com/token",
+            data=token_body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        with urllib.request.urlopen(tok_req, timeout=15) as tresp:
+            tok_data = json.loads(tresp.read().decode("utf-8"))
+        access_tok = tok_data.get("access_token")
+        if not access_tok:
+            raise RuntimeError("Google did not return an access token.")
+
+        u_req = urllib.request.Request(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_tok}"},
+        )
+        with urllib.request.urlopen(u_req, timeout=12) as uresp:
+            return json.loads(uresp.read().decode("utf-8"))
+
+    try:
+        profile = await asyncio.to_thread(_exchange_code_with_google)
+        g_email = str(profile.get("email") or "").strip().lower()
+        if not g_email:
+            raise RuntimeError("Google account did not share an email address.")
+        g_name = str(profile.get("name") or "").strip()
+        g_pic = str(profile.get("picture") or "").strip()
+        jwt_token, _user_data = _upsert_google_oauth_user(g_email, g_name, g_pic)
+        return RedirectResponse(url=f"/?google_token={urllib.parse.quote(jwt_token)}", status_code=302)
+    except Exception as exc:
+        logger.warning("Remote Google OAuth callback failed: %s", exc)
+        return RedirectResponse(url=f"/auth/login?google_error={urllib.parse.quote(str(exc)[:180])}", status_code=302)
+
+
+@app.post("/api/auth/google/id-token")
+async def google_id_token_sign_in(
+    request: Request,
+    payload: GoogleIdTokenRequest,
+) -> Dict[str, Any]:
+    """Verify a Google Identity Services (GIS) ID token directly against Google's tokeninfo endpoint."""
+    cfg = get_google_oauth_config(request)
+    if not cfg["client_id"]:
+        raise HTTPException(status_code=503, detail="Google Client ID is not configured.")
+
+    def _verify_id_token() -> Dict[str, Any]:
+        url = f"https://oauth2.googleapis.com/tokeninfo?id_token={urllib.parse.quote(payload.credential)}"
+        with urllib.request.urlopen(url, timeout=12) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    try:
+        info = await asyncio.to_thread(_verify_id_token)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid or expired Google ID token.") from exc
+
+    if info.get("aud") != cfg["client_id"]:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    email = str(info.get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=400, detail="Google token missing email.")
+
+    token, user_obj = _upsert_google_oauth_user(
+        email,
+        str(info.get("name") or ""),
+        str(info.get("picture") or ""),
+    )
+    return {"access_token": token, "token_type": "bearer", "user": user_obj}
+
+
+@app.get("/api/admin/oauth/google")
+async def admin_get_google_oauth_config(
+    request: Request,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    cfg = get_google_oauth_config(request)
+    return {
+        "configured": cfg["configured"],
+        "client_id": cfg["client_id"],
+        "has_client_secret": bool(cfg["client_secret"]),
+        "redirect_uri": cfg["redirect_uri"],
+    }
+
+
+@app.post("/api/admin/oauth/google")
+async def admin_save_google_oauth_config(
+    request: Request,
+    payload: AdminGoogleOAuthConfigRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        pairs = [("google_client_id", payload.client_id.strip())]
+        if payload.client_secret.strip():
+            pairs.append(("google_client_secret", payload.client_secret.strip()))
+        if payload.redirect_uri is not None:
+            pairs.append(("google_redirect_uri", payload.redirect_uri.strip()))
+        for k, v in pairs:
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k, v),
+            )
+    cfg = get_google_oauth_config(request)
+    return {
+        "message": "Saved Google OAuth 2.0 configuration! Remote 'Continue with Google' is now live.",
+        "configured": cfg["configured"],
+        "redirect_uri": cfg["redirect_uri"],
     }
 
 

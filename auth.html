@@ -1043,8 +1043,52 @@
       });
 
       // ======================================================================
-      // Step 2D: Continue with Google / Apple
+      // Step 2D: Remote Google OAuth 2.0 & Apple Sign-In
       // ======================================================================
+      let googleOAuthStatus = {
+        loaded: false,
+        configured: false,
+        client_id: '',
+        redirect_uri: `${window.location.origin}/api/auth/google/callback`,
+      };
+
+      async function fetchGoogleOAuthStatus() {
+        try {
+          const resp = await fetch('/api/auth/google/status');
+          if (resp.ok) {
+            const data = await resp.json();
+            googleOAuthStatus = {
+              loaded: true,
+              configured: Boolean(data.configured),
+              client_id: data.client_id || '',
+              redirect_uri: data.redirect_uri || `${window.location.origin}/api/auth/google/callback`,
+            };
+            const btnGoogle = document.getElementById('btnGoogle');
+            if (btnGoogle) {
+              btnGoogle.title = googleOAuthStatus.configured
+                ? 'Sign in with your Google Account (Remote OAuth 2.0)'
+                : 'Continue with Google (Configure Google OAuth Client ID & Secret in /admin for remote sign-in)';
+            }
+          }
+        } catch {
+          // keep fallback status
+        }
+        return googleOAuthStatus;
+      }
+
+      fetchGoogleOAuthStatus();
+
+      const googleErrorParam = params.get('google_error');
+      if (googleErrorParam) {
+        showError(googleErrorParam);
+        try {
+          const cleanParams = new URLSearchParams(window.location.search);
+          cleanParams.delete('google_error');
+          const cleanQs = cleanParams.toString();
+          window.history.replaceState({}, '', `${window.location.pathname}${cleanQs ? '?' + cleanQs : ''}`);
+        } catch {}
+      }
+
       function openProviderStep(provider) {
         authState.provider = provider;
         const label = provider === 'apple' ? 'Apple' : 'Google';
@@ -1055,7 +1099,28 @@
         setTimeout(() => document.getElementById('providerEmailInput').focus(), 40);
       }
 
-      document.getElementById('btnGoogle').addEventListener('click', () => openProviderStep('google'));
+      document.getElementById('btnGoogle').addEventListener('click', async () => {
+        clearBanners();
+        const btn = document.getElementById('btnGoogle');
+        const labelSpan = btn.querySelector('span');
+        if (!googleOAuthStatus.loaded || !googleOAuthStatus.configured) {
+          if (labelSpan) labelSpan.textContent = 'Connecting to Google...';
+          btn.disabled = true;
+          await fetchGoogleOAuthStatus();
+          btn.disabled = false;
+          if (labelSpan) labelSpan.textContent = 'Continue with Google';
+        }
+        if (googleOAuthStatus.configured) {
+          if (labelSpan) labelSpan.textContent = 'Redirecting to Google...';
+          btn.disabled = true;
+          window.location.href = '/api/auth/google/start';
+          return;
+        }
+        openProviderStep('google');
+        showInfo(
+          `Remote Google OAuth is not configured yet. To enable live Google.com sign-in, add your Google Client ID & Secret in Admin (/admin -> Process Controls) or .env with Authorized Redirect URI: ${googleOAuthStatus.redirect_uri} — or sign in below with your Gmail.`
+        );
+      });
       document.getElementById('btnApple').addEventListener('click', () => openProviderStep('apple'));
 
       document.getElementById('providerForm').addEventListener('submit', async (e) => {

@@ -6600,7 +6600,7 @@
             </svg>
           </button>
           <button id="topbarAuthBtn" class="btn-primary-sm">Sign In</button>
-          <button id="topbarProfileBtn" type="button" title="Account & Profile Settings" aria-label="Account profile" style="display: none; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid rgba(167, 139, 250, 0.55); background: linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);">U</button>
+          <button id="topbarProfileBtn" type="button" title="Account & Profile Settings" aria-label="Account profile" style="display: none; width: 34px; height: 34px; padding: 0; overflow: hidden; border-radius: 50%; border: 1.5px solid rgba(167, 139, 250, 0.55); background: linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);">U</button>
         </div>
       </header>
 
@@ -6882,6 +6882,28 @@
       </div>
 
       <div id="authError" class="auth-error" role="alert"></div>
+
+      <a
+        id="modalGoogleOAuthBtn"
+        href="/api/auth/google/start"
+        style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 42px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.05); color: var(--text-primary); font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease; margin-bottom: 14px;"
+        onmouseenter="this.style.background='rgba(255,255,255,0.1)'; this.style.borderColor='rgba(167,139,250,0.5)';"
+        onmouseleave="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='var(--border)';"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.4-1.6 4.1-5.5 4.1-3.3 0-6-2.7-6-6.2s2.7-6.2 6-6.2c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/>
+          <path fill="#34A853" d="M3.3 7.5l3.2 2.3C7.4 7.8 9.5 6.3 12 6.3c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2c-3.8 0-7.1 2.2-8.7 5.3z"/>
+          <path fill="#FBBC05" d="M12 21.8c2.6 0 4.8-.9 6.4-2.4l-3-2.5c-.8.6-1.9 1-3.4 1-3.1 0-5.7-2.1-6.6-5l-3.3 2.5C3.7 19.3 7.6 21.8 12 21.8z"/>
+          <path fill="#4285F4" d="M21.4 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.3-2.1 3l3 2.5c1.8-1.6 3-4.1 3-7.8z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </a>
+
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em;">
+        <span style="flex: 1; height: 1px; background: var(--border);"></span>
+        <span>or email</span>
+        <span style="flex: 1; height: 1px; background: var(--border);"></span>
+      </div>
 
       <form id="authForm" novalidate>
         <div id="registerUsernameGroup" class="form-group" style="display: none;">
@@ -9305,9 +9327,13 @@
           const shownName = state.user.display_name || state.user.username;
           els.welcomeHeading.textContent = `Welcome back, ${shownName}`;
           const initial = (shownName || state.user.email || 'U').charAt(0).toUpperCase();
+          const avatarUrl = (state.user.avatar_url || '').trim();
+          const safeAvatarHtml = avatarUrl
+            ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(shownName)}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" onerror="this.parentNode.textContent='${escapeHtml(initial)}';" />`
+            : escapeHtml(initial);
           if (topProfileBtn) {
             topProfileBtn.style.display = 'inline-flex';
-            topProfileBtn.textContent = initial;
+            topProfileBtn.innerHTML = safeAvatarHtml;
             topProfileBtn.title = `${shownName} — Account & Settings`;
             topProfileBtn.onclick = () => openSettingsModal('account');
           }
@@ -9315,7 +9341,7 @@
           els.sidebarFooter.innerHTML = `
             <div class="sidebar-profile-row">
               <div id="userProfileTrigger" class="sidebar-profile-main" title="View plan & usage limits">
-                <div class="sidebar-profile-avatar">${escapeHtml(initial)}</div>
+                <div class="sidebar-profile-avatar" style="overflow:hidden;">${safeAvatarHtml}</div>
                 <div class="sidebar-profile-meta">
                   <div class="sidebar-profile-name">${escapeHtml(shownName)}</div>
                   <div id="sidebarProfilePlan" class="sidebar-profile-plan">${escapeHtml(planLabel)}</div>
@@ -13011,6 +13037,18 @@ ${S_CLOSE}`;
       // ======================================================================
       async function bootstrap() {
         const params = new URLSearchParams(window.location.search);
+        const paramGoogleToken = params.get('google_token');
+        let signedInViaGoogle = false;
+        if (paramGoogleToken) {
+          state.token = paramGoogleToken;
+          try { localStorage.setItem(STORAGE_TOKEN_KEY, paramGoogleToken); } catch {}
+          signedInViaGoogle = true;
+          try {
+            params.delete('google_token');
+            const cleanQs = params.toString();
+            window.history.replaceState({}, '', `${window.location.pathname}${cleanQs ? '?' + cleanQs : ''}`);
+          } catch {}
+        }
         const paramMode = params.get('mode');
         const paramLang = params.get('lang');
         const paramPrompt = params.get('prompt');
@@ -13048,6 +13086,9 @@ ${S_CLOSE}`;
             }
             renderAuthUI();
             if (me.usage) updateUsageUI(me.usage);
+            if (signedInViaGoogle) {
+              showToast(`Signed in with Google as ${state.user.display_name || state.user.email}!`, 'success');
+            }
             await Promise.all([loadSessions(), loadNotebooks()]);
           } catch {
             // 401 handler clears auth

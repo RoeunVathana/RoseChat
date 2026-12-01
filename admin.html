@@ -1135,7 +1135,15 @@
       }
 
       async function loadControls() {
-        const d = await api('/api/admin/config');
+        const [d, gOAuth] = await Promise.all([
+          api('/api/admin/config'),
+          api('/api/admin/oauth/google').catch(() => ({
+            configured: false,
+            client_id: '',
+            has_client_secret: false,
+            redirect_uri: `${window.location.origin}/api/auth/google/callback`,
+          })),
+        ]);
         const f = d.features;
         const toggles = [
           { key: 'feature_image_gen', title: 'Auto Image Generation & SVG/PNG Studio', desc: 'Allows Create Image tool and automatic visual artwork generation' },
@@ -1148,6 +1156,47 @@
 
         adminContent.innerHTML = `
           <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Remote Sign in with Google (OAuth 2.0)</div>
+                  <div class="card-sub">Connect Google Cloud OAuth credentials so users sign in remotely via accounts.google.com</div>
+                </div>
+                <span class="badge ${gOAuth.configured ? 'badge-emerald' : 'badge-amber'}" style="padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;${gOAuth.configured ? 'background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(52,211,153,0.35);' : 'background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(251,191,36,0.35);'}">
+                  ${gOAuth.configured ? 'Connected — Remote OAuth Live' : 'Setup Required'}
+                </span>
+              </div>
+
+              <div style="margin-bottom:14px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <div style="font-size:11.5px;color:var(--text-sec);margin-bottom:3px;">Authorized Redirect URI (paste into Google Cloud Console &rarr; OAuth 2.0 Client)</div>
+                  <code id="googleRedirectDisplay" style="font-size:12.5px;color:#c4b5fd;word-break:break-all;">${esc(gOAuth.redirect_uri || '')}</code>
+                </div>
+                <button id="copyGoogleRedirectBtn" type="button" class="btn" style="padding:7px 12px;font-size:12px;flex-shrink:0;">Copy URI</button>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+                <div>
+                  <label style="font-size:12.5px;color:var(--text-sec);display:block;margin-bottom:6px;">Google OAuth Client ID</label>
+                  <input id="cfgGoogleClientId" class="input" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${esc(gOAuth.client_id || '')}" style="width:100%;" />
+                </div>
+                <div>
+                  <label style="font-size:12.5px;color:var(--text-sec);display:block;margin-bottom:6px;">Google OAuth Client Secret</label>
+                  <input id="cfgGoogleClientSecret" class="input" type="password" placeholder="${gOAuth.has_client_secret ? '•••••••• (saved — leave blank to keep)' : 'GOCSPX-...'}" style="width:100%;" />
+                </div>
+              </div>
+
+              <div style="margin-bottom:14px;">
+                <label style="font-size:12.5px;color:var(--text-sec);display:block;margin-bottom:6px;">Custom Redirect URI (optional — leave blank to auto-detect current host)</label>
+                <input id="cfgGoogleRedirectUri" class="input" type="text" placeholder="${esc(gOAuth.redirect_uri || 'http://localhost:8000/api/auth/google/callback')}" value="" style="width:100%;" />
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <a href="/api/auth/google/start" target="_blank" rel="noopener" class="btn" style="text-decoration:none;font-size:12.5px;">Test Google Sign-In &rarr;</a>
+                <button id="saveGoogleOAuthBtn" type="button" class="btn btn-primary">Save Google OAuth Settings</button>
+              </div>
+            </div>
+
             <div class="card">
               <div class="card-head">
                 <div>
@@ -1186,6 +1235,30 @@
             </div>
           </div>
         `;
+
+        document.getElementById('copyGoogleRedirectBtn').addEventListener('click', async () => {
+          const uriText = document.getElementById('googleRedirectDisplay').textContent.trim();
+          try {
+            await navigator.clipboard.writeText(uriText);
+            toast('Copied Authorized Redirect URI!');
+          } catch {
+            toast(uriText);
+          }
+        });
+
+        document.getElementById('saveGoogleOAuthBtn').addEventListener('click', async () => {
+          const client_id = document.getElementById('cfgGoogleClientId').value.trim();
+          const client_secret = document.getElementById('cfgGoogleClientSecret').value.trim();
+          const redirect_uri_val = document.getElementById('cfgGoogleRedirectUri').value.trim();
+          const payload = { client_id, client_secret };
+          if (redirect_uri_val) payload.redirect_uri = redirect_uri_val;
+          const res = await api('/api/admin/oauth/google', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          toast(res.message || 'Google OAuth settings saved.');
+          loadControls();
+        });
 
         adminContent.querySelectorAll('[data-flag]').forEach((chk) => {
           chk.addEventListener('change', async () => {
