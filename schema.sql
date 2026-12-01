@@ -1,0 +1,135 @@
+-- ============================================================================
+-- NebulaChat — PostgreSQL Database Schema (pgAdmin Ready)
+-- ============================================================================
+-- How to run in pgAdmin 4:
+--   1. Create a database (e.g., `nebulachat`).
+--   2. Right-click the database -> Query Tool.
+--   3. Paste or open this file and click Execute (F5).
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ----------------------------------------------------------------------------
+-- 1. Users Table (Auth + Subscription Plan & Credits)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    username            VARCHAR(50)  NOT NULL UNIQUE,
+    email               VARCHAR(255) NOT NULL UNIQUE,
+    phone               VARCHAR(32)  UNIQUE,
+    auth_provider       VARCHAR(24)  NOT NULL DEFAULT 'email',
+    password_hash       TEXT         NOT NULL,
+    display_name        VARCHAR(100) NOT NULL DEFAULT '',
+    builder_profile     VARCHAR(100) NOT NULL DEFAULT '',
+    age_group           VARCHAR(32)  NOT NULL DEFAULT '18 or older',
+    custom_instructions TEXT         NOT NULL DEFAULT '',
+    voice_rate          NUMERIC(3,2) NOT NULL DEFAULT 1.00,
+    theme_accent        VARCHAR(24)  NOT NULL DEFAULT 'purple',
+    plan_id             VARCHAR(32)  NOT NULL DEFAULT 'plus',
+    plan_scope          VARCHAR(16)  NOT NULL DEFAULT 'personal',
+    credits             INTEGER      NOT NULL DEFAULT 0,
+    plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+-- Safe idempotent column additions for existing databases
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone               VARCHAR(32);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_provider       VARCHAR(24)  NOT NULL DEFAULT 'email';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name        VARCHAR(100) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS builder_profile     VARCHAR(100) NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS age_group           VARCHAR(32)  NOT NULL DEFAULT '18 or older';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_instructions TEXT         NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_rate          NUMERIC(3,2) NOT NULL DEFAULT 1.00;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS theme_accent        VARCHAR(24)  NOT NULL DEFAULT 'purple';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_id             VARCHAR(32)  NOT NULL DEFAULT 'plus';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_scope          VARCHAR(16)  NOT NULL DEFAULT 'personal';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS credits             INTEGER      NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW();
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique
+    ON users (phone) WHERE phone IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_users_email_lower
+    ON users (LOWER(email));
+
+CREATE INDEX IF NOT EXISTS idx_users_username_lower
+    ON users (LOWER(username));
+
+-- ----------------------------------------------------------------------------
+-- 2. Chat Sessions Table
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS chat_sessions (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      VARCHAR(255) NOT NULL DEFAULT 'New Chat',
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_updated
+    ON chat_sessions (user_id, updated_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 3. Chat Messages Table
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id         BIGSERIAL PRIMARY KEY,
+    session_id UUID        NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    role       VARCHAR(20) NOT NULL CHECK (role IN ('system', 'user', 'assistant')),
+    content    TEXT        NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_session_order
+    ON chat_messages (session_id, created_at ASC, id ASC);
+
+-- ----------------------------------------------------------------------------
+-- 4. Usage Events Table (Real 5-Hour & Weekly Plan Quota Tracking)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS usage_events (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    session_id      UUID        REFERENCES chat_sessions(id) ON DELETE SET NULL,
+    thinking_effort VARCHAR(16) NOT NULL DEFAULT 'medium',
+    cost_units      INTEGER     NOT NULL DEFAULT 1,
+    used_credit     BOOLEAN     NOT NULL DEFAULT FALSE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_usage_events_user_created
+    ON usage_events (user_id, created_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 5. Automatic `updated_at` Maintenance Trigger
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION touch_chat_session_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE chat_sessions
+       SET updated_at = NOW()
+     WHERE id = NEW.session_id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_touch_chat_session_on_message ON chat_messages;
+
+CREATE TRIGGER trg_touch_chat_session_on_message
+AFTER INSERT ON chat_messages
+FOR EACH ROW
+EXECUTE FUNCTION touch_chat_session_updated_at();
+
+-- ----------------------------------------------------------------------------
+-- 6. Notebooks Table (Persistent Research & Study Notebooks)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notebooks (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      VARCHAR(255) NOT NULL DEFAULT 'Untitled Notebook',
+    content    TEXT         NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notebooks_user_updated
+    ON notebooks (user_id, updated_at DESC);

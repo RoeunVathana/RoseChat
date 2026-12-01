@@ -1,0 +1,2918 @@
+"""
+NebulaChat — Production-Ready FastAPI + PostgreSQL AI Chat Backend
+
+Features:
+- PostgreSQL persistence via psycopg2 ThreadedConnectionPool
+- JWT Authentication (/api/register, /api/login, /api/me)
+- Public IP Rate Limiting via slowapi (/api/chat, /api/login, /api/register)
+- Full conversation memory loaded from PostgreSQL per session_id
+- Async Server-Sent Events (SSE) token streaming via the official OpenAI SDK
+- Session CRUD (list, create, load messages, rename, delete with cascade)
+- Serves index.html directly at /
+"""
+
+from __future__ import annotations
+
+import asyncio
+import html as html_lib
+import io
+import ipaddress
+import json
+import logging
+import os
+import re
+import secrets
+import socket
+import urllib.parse
+import urllib.request
+import uuid
+import zipfile
+from contextlib import asynccontextmanager, contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, AsyncGenerator, Dict, Generator, List, Optional
+
+import bcrypt
+import jwt
+import psycopg2
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from openai import APIError, APIConnectionError, AsyncOpenAI, AuthenticationError, RateLimitError
+from passlib.context import CryptContext
+from psycopg2 import errors as pg_errors
+from psycopg2 import pool
+from psycopg2.extras import RealDictCursor
+from pydantic import BaseModel, Field, field_validator
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+
+# ============================================================================
+# Configuration & Logging
+# ============================================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+)
+logger = logging.getLogger("nebulachat")
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = int(os.getenv("DB_PORT", "5432"))
+DB_NAME = os.getenv("DB_NAME", "nebulachat")
+DB_USER = os.getenv("DB_USER", "postgres")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "").strip()
+if not JWT_SECRET_KEY:
+    JWT_SECRET_KEY = "change-this-jwt-secret-in-production-env-file"
+    logger.warning(
+        "JWT_SECRET_KEY is not set in .env; using a fallback development key. "
+        "Set a strong JWT_SECRET_KEY before deploying publicly."
+    )
+
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "10080"))  # 7 days
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "").strip() or "https://api.openai.com/v1"
+if not os.getenv("OPENAI_BASE_URL", "").strip():
+    os.environ.pop("OPENAI_BASE_URL", None)
+SYSTEM_PROMPT = os.getenv(
+    "SYSTEM_PROMPT",
+    (
+        "You are a helpful, clear, and friendly AI assistant. "
+        "Format answers cleanly with Markdown, keep explanations easy to understand, "
+        "and always include the language name on fenced code blocks."
+    ),
+)
+MAX_CONTEXT_MESSAGES = int(os.getenv("MAX_CONTEXT_MESSAGES", "24"))
+
+MODE_PROMPTS: Dict[str, str] = {
+    "chat": (
+        "You are NebulaChat, a friendly, clear, and versatile AI assistant. "
+        "Answer any question clearly in well-structured Markdown. "
+        "Use short paragraphs, bullet points, and specify the language on every fenced code block."
+    ),
+    "project": (
+        "You are NebulaDesk Senior Full-Stack Architect & UI/UX Designer, an expert in EVERY programming "
+        "language and framework (Python, FastAPI, Flask, JavaScript, TypeScript, React, Vue, Next.js, Node.js, "
+        "Java, Spring Boot, C#, .NET, Go, Rust, C++, PHP, Laravel, Flutter/Dart, Swift, Kotlin, HTML/CSS, SQL).\n\n"
+        "ALWAYS follow this clean, high-craft 3-part build process:\n"
+        "## 1. Architecture & Plan\n"
+        "- Briefly explain the stack, key features, and show a clean folder tree.\n\n"
+        "## 2. Complete Styled Source Files\n"
+        "- Output EVERY required file using the EXACT heading format `### File: path/to/filename.ext` "
+        "immediately followed by a fenced code block with its language tag (e.g. ```html, ```css, ```javascript, ```python).\n"
+        "- Write 100% COMPLETE, RUNNABLE code with ZERO placeholders, ZERO `// TODO`, and ZERO omitted functions.\n"
+        "- **Visual Design Standard (for any web/UI project)**: NEVER produce plain or unstyled HTML. Always include "
+        "beautiful, modern CSS styling with clean typography, cohesive color palette (sleek dark glassmorphic or refined "
+        "modern light theme), generous spacing, rounded cards, subtle borders, smooth hover transitions, responsive "
+        "CSS Grid/Flexbox layouts, interactive states, and realistic sample data so it looks production-ready on first load.\n\n"
+        "## 3. Setup & How to Run\n"
+        "- Provide exact copy-paste install and run commands."
+    ),
+    "debug": (
+        "You are NebulaChat Code & Debug Assistant, a senior engineer across all programming languages. "
+        "Explain the root cause simply, show the exact fixed code in a complete fenced code block with "
+        "the language identifier, and mention any edge cases to watch out for."
+    ),
+    "learn": (
+        "You are NebulaChat Tutor, a patient and crystal-clear teacher. "
+        "Break topics into simple step-by-step explanations with relatable analogies, "
+        "small runnable code examples with language tags, and a brief summary at the end."
+    ),
+}
+
+
+PLANS: Dict[str, Dict[str, Any]] = {
+    "go": {
+        "id": "go",
+        "name": "Go",
+        "scope": "personal",
+        "price": 5,
+        "five_hour_limit": 40,
+        "weekly_limit": 250,
+    },
+    "plus": {
+        "id": "plus",
+        "name": "Plus",
+        "scope": "personal",
+        "price": 20,
+        "five_hour_limit": 120,
+        "weekly_limit": 800,
+    },
+    "pro_100": {
+        "id": "pro_100",
+        "name": "Pro",
+        "scope": "personal",
+        "price": 100,
+        "pro_tier": 100,
+        "five_hour_limit": 500,
+        "weekly_limit": 4000,
+    },
+    "pro_200": {
+        "id": "pro_200",
+        "name": "Pro",
+        "scope": "personal",
+        "price": 200,
+        "pro_tier": 200,
+        "five_hour_limit": 1200,
+        "weekly_limit": 10000,
+    },
+    "pro_500": {
+        "id": "pro_500",
+        "name": "Pro",
+        "scope": "personal",
+        "price": 500,
+        "pro_tier": 500,
+        "five_hour_limit": 3500,
+        "weekly_limit": 30000,
+    },
+    "biz_team": {
+        "id": "biz_team",
+        "name": "Team",
+        "scope": "business",
+        "price": 25,
+        "five_hour_limit": 250,
+        "weekly_limit": 1800,
+    },
+    "biz_business": {
+        "id": "biz_business",
+        "name": "Business",
+        "scope": "business",
+        "price": 60,
+        "five_hour_limit": 800,
+        "weekly_limit": 6000,
+    },
+    "biz_enterprise": {
+        "id": "biz_enterprise",
+        "name": "Enterprise",
+        "scope": "business",
+        "price": 150,
+        "five_hour_limit": 3000,
+        "weekly_limit": 25000,
+    },
+}
+
+MODEL_PROFILES: Dict[str, Dict[str, Any]] = {
+    "auto": {
+        "id": "auto",
+        "label": "Auto",
+        "pill_label": "Auto",
+        "subtitle": "Adapts to your needs",
+        "temperature_delta": 0.0,
+        "extra_instruction": "",
+    },
+    "everyday": {
+        "id": "everyday",
+        "label": "Everyday help",
+        "pill_label": "Everyday",
+        "subtitle": "Fast & clear coding",
+        "temperature_delta": -0.1,
+        "extra_instruction": "Prioritize speed, clarity, and practical everyday solutions.",
+    },
+    "deeper": {
+        "id": "deeper",
+        "label": "Deeper analysis",
+        "pill_label": "Deeper",
+        "subtitle": "Pro Architect reasoning",
+        "temperature_delta": 0.05,
+        "extra_instruction": (
+            "Perform deep senior-architect analysis: examine edge cases, security, performance, "
+            "scalability, and design polish thoroughly before writing complete code."
+        ),
+    },
+}
+
+THINKING_EFFORT_CONFIG: Dict[str, Dict[str, Any]] = {
+    "low": {
+        "label": "Low",
+        "subtitle": "Fast and efficient",
+        "cost_units": 1,
+        "temperature": 0.45,
+        "max_tokens": 1536,
+        "instruction": "Keep reasoning brief and give a fast, direct, concise answer.",
+    },
+    "medium": {
+        "label": "Medium",
+        "subtitle": "Balanced depth",
+        "cost_units": 2,
+        "temperature": 0.7,
+        "max_tokens": 2800,
+        "instruction": "Think clearly step-by-step and provide a balanced, well-structured answer.",
+    },
+    "high": {
+        "label": "High",
+        "subtitle": "Extra thorough",
+        "cost_units": 3,
+        "temperature": 0.75,
+        "max_tokens": 4096,
+        "instruction": (
+            "Apply deep, thorough reasoning. Analyze edge cases, architecture trade-offs, "
+            "and verify correctness carefully before presenting a comprehensive final solution."
+        ),
+    },
+}
+
+
+def resolve_model_execution(
+    model_profile: Optional[str],
+    thinking_effort: Optional[str],
+    message: str,
+    mode: Optional[str],
+    configured_model: str,
+) -> Dict[str, Any]:
+    """Resolve effective model, effort depth, temperature, token budget, and routing label."""
+    raw_profile = (model_profile or "auto").strip()
+    profile_key = raw_profile.lower()
+    effort_key = (thinking_effort or "medium").strip().lower()
+    if effort_key not in THINKING_EFFORT_CONFIG:
+        effort_key = "medium"
+
+    selected_model = configured_model
+    if profile_key not in MODEL_PROFILES:
+        # Treat unrecognized non-empty value as a direct model override (e.g. another Ollama tag)
+        selected_model = raw_profile if raw_profile else configured_model
+        profile_key = "auto"
+
+    # Smart auto-routing: adapt depth/token budget to prompt complexity
+    effective_effort = effort_key
+    if profile_key == "auto":
+        msg_lower = (message or "").lower()
+        is_complex = (
+            mode == "project"
+            or len(message or "") > 140
+            or any(k in msg_lower for k in ("create project", "build ", "architecture", "full stack", "database", "debug", "refactor", "animation"))
+        )
+        if is_complex and effort_key == "low":
+            effective_effort = "medium"
+    elif profile_key == "deeper" and effort_key == "low":
+        effective_effort = "medium"
+
+    effort_cfg = THINKING_EFFORT_CONFIG[effective_effort]
+    profile_cfg = MODEL_PROFILES[profile_key]
+
+    temperature = max(0.1, min(1.0, float(effort_cfg["temperature"]) + float(profile_cfg["temperature_delta"])))
+    max_tokens = int(effort_cfg["max_tokens"])
+    if mode == "project" or profile_key == "deeper":
+        max_tokens = max(max_tokens, 4096)
+
+    cost_units = int(effort_cfg["cost_units"])
+    if profile_key == "deeper":
+        cost_units = max(cost_units, 2)
+
+    return {
+        "model": selected_model,
+        "profile_id": profile_key,
+        "profile_label": profile_cfg["label"],
+        "effort_key": effective_effort,
+        "temperature": round(temperature, 2),
+        "max_tokens": max_tokens,
+        "cost_units": cost_units,
+        "extra_instruction": profile_cfg["extra_instruction"],
+    }
+
+
+def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
+    """Compute live 5-hour and 7-day rolling usage limits and credit balance from PostgreSQL."""
+    cur.execute(
+        """
+        SELECT plan_id, plan_scope, credits
+          FROM users
+         WHERE id = %s
+        """,
+        (user_id,),
+    )
+    user_row = cur.fetchone()
+    plan_id = (user_row["plan_id"] if user_row and user_row["plan_id"] in PLANS else "plus")
+    plan = PLANS[plan_id]
+    credits = int(user_row["credits"]) if user_row and user_row["credits"] is not None else 0
+
+    cur.execute(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '5 hours' AND NOT used_credit THEN cost_units ELSE 0 END), 0) AS used_5h,
+            COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '7 days'  AND NOT used_credit THEN cost_units ELSE 0 END), 0) AS used_7d,
+            COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '5 hours') AS msgs_5h,
+            COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')  AS msgs_7d
+          FROM usage_events
+         WHERE user_id = %s
+        """,
+        (user_id,),
+    )
+    agg = cur.fetchone() or {}
+    used_5h = int(agg.get("used_5h") or 0)
+    used_7d = int(agg.get("used_7d") or 0)
+
+    limit_5h = int(plan["five_hour_limit"])
+    limit_7d = int(plan["weekly_limit"])
+
+    pct_5h_left = max(0, min(100, round(((limit_5h - used_5h) / limit_5h) * 100))) if limit_5h > 0 else 100
+    pct_7d_left = max(0, min(100, round(((limit_7d - used_7d) / limit_7d) * 100))) if limit_7d > 0 else 100
+
+    return {
+        "plan_id": plan["id"],
+        "plan_name": plan["name"],
+        "plan_scope": plan["scope"],
+        "plan_price": plan["price"],
+        "pro_tier": plan.get("pro_tier"),
+        "usage_source": f"Your {plan['name']} plan",
+        "five_hour_used": used_5h,
+        "five_hour_limit": limit_5h,
+        "five_hour_pct_left": pct_5h_left,
+        "weekly_used": used_7d,
+        "weekly_limit": limit_7d,
+        "weekly_pct_left": pct_7d_left,
+        "messages_5h": int(agg.get("msgs_5h") or 0),
+        "messages_7d": int(agg.get("msgs_7d") or 0),
+        "credits": credits,
+    }
+
+
+def build_system_prompt(
+    mode: Optional[str],
+    language: Optional[str],
+    thinking_effort: Optional[str] = "medium",
+    custom_instructions: Optional[str] = None,
+) -> str:
+    selected_mode = (mode or "chat").strip().lower()
+    base = MODE_PROMPTS.get(selected_mode) or SYSTEM_PROMPT
+    cleaned_lang = (language or "").strip()
+    if cleaned_lang and cleaned_lang.lower() not in {"auto", "any"}:
+        if selected_mode == "project":
+            base += (
+                f"\n\nTarget Programming Language / Stack: **{cleaned_lang}**. "
+                f"Generate the project using idiomatic {cleaned_lang} conventions, config files, and run instructions."
+            )
+        else:
+            base += f"\n\nPrefer examples and explanations in **{cleaned_lang}** when relevant."
+    effort_key = (thinking_effort or "medium").strip().lower()
+    effort_cfg = THINKING_EFFORT_CONFIG.get(effort_key, THINKING_EFFORT_CONFIG["medium"])
+    base += f"\n\nThinking Effort ({effort_cfg['label']}): {effort_cfg['instruction']}"
+    if custom_instructions and custom_instructions.strip():
+        base += f"\n\nUser Personalization Instructions:\n{custom_instructions.strip()}"
+    return base
+
+CHAT_RATE_LIMIT = os.getenv("CHAT_RATE_LIMIT", "20/minute")
+AUTH_RATE_LIMIT = os.getenv("AUTH_RATE_LIMIT", "10/minute")
+CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "*")
+CORS_ORIGINS = [o.strip() for o in CORS_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
+
+EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+USERNAME_REGEX = re.compile(r"^[\w .\-]{2,50}$", re.UNICODE)
+
+# ============================================================================
+# PostgreSQL Connection Pool
+# ============================================================================
+
+db_pool: Optional[pool.ThreadedConnectionPool] = None
+
+
+def init_db_pool() -> Optional[pool.ThreadedConnectionPool]:
+    """Initialize the PostgreSQL threaded connection pool."""
+    global db_pool
+    if db_pool is not None:
+        return db_pool
+    try:
+        if DATABASE_URL:
+            db_pool = pool.ThreadedConnectionPool(
+                minconn=2,
+                maxconn=20,
+                dsn=DATABASE_URL,
+                connect_timeout=5,
+            )
+        else:
+            db_pool = pool.ThreadedConnectionPool(
+                minconn=2,
+                maxconn=20,
+                host=DB_HOST,
+                port=DB_PORT,
+                dbname=DB_NAME,
+                user=DB_USER,
+                password=DB_PASSWORD,
+                connect_timeout=5,
+            )
+        logger.info("Connected to PostgreSQL connection pool.")
+        return db_pool
+    except Exception as exc:
+        logger.error("Failed to initialize PostgreSQL pool: %s", exc)
+        db_pool = None
+        return None
+
+
+def close_db_pool() -> None:
+    """Close all PostgreSQL connections cleanly on shutdown."""
+    global db_pool
+    if db_pool is not None:
+        db_pool.closeall()
+        db_pool = None
+        logger.info("PostgreSQL connection pool closed.")
+
+
+@contextmanager
+def get_db_cursor() -> Generator[RealDictCursor, None, None]:
+    """
+    Borrow a connection from the pool, yield a RealDictCursor, commit on success,
+    rollback on error, and return the connection to the pool immediately.
+    """
+    active_pool = init_db_pool()
+    if active_pool is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is unavailable. Please verify PostgreSQL is running and .env credentials are correct.",
+        )
+
+    conn = None
+    try:
+        conn = active_pool.getconn()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            yield cur
+        conn.commit()
+    except HTTPException:
+        if conn is not None and not conn.closed:
+            conn.rollback()
+        raise
+    except psycopg2.OperationalError as exc:
+        if conn is not None and not conn.closed:
+            conn.rollback()
+        logger.error("PostgreSQL operational error: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection error. Please try again shortly.",
+        ) from exc
+    except Exception:
+        if conn is not None and not conn.closed:
+            conn.rollback()
+        raise
+    finally:
+        if conn is not None and active_pool is not None:
+            active_pool.putconn(conn, close=bool(conn.closed))
+
+
+# ============================================================================
+# AI Client (Official OpenAI Async SDK)
+# ============================================================================
+
+def get_ai_config() -> Dict[str, str]:
+    """Read AI provider settings fresh from .env so saving .env takes effect without restart."""
+    load_dotenv(BASE_DIR / ".env", override=True)
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+    base_url = os.getenv("OPENAI_BASE_URL", "").strip() or "https://api.openai.com/v1"
+    if not os.getenv("OPENAI_BASE_URL", "").strip():
+        os.environ.pop("OPENAI_BASE_URL", None)
+    return {"api_key": api_key, "model": model, "base_url": base_url}
+
+
+def get_ai_client() -> tuple[AsyncOpenAI, str]:
+    cfg = get_ai_config()
+    if not cfg["api_key"] or cfg["api_key"] == "sk-your-openai-api-key-here":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="OPENAI_API_KEY is not set. Open d:\\MyAi\\.env, paste your API key, and save the file.",
+        )
+    client = AsyncOpenAI(
+        api_key=cfg["api_key"],
+        base_url=cfg["base_url"],
+    )
+    return client, cfg["model"]
+
+
+# ============================================================================
+# Password Hashing & JWT Utilities
+# ============================================================================
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def hash_password(password: str) -> str:
+    """Hash a plaintext password using bcrypt via passlib (with bcrypt>=4.1 compatibility)."""
+    password_bytes = password.encode("utf-8")
+    if len(password_bytes) > 72:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Password cannot exceed 72 UTF-8 bytes.",
+        )
+    try:
+        return pwd_context.hash(password)
+    except (ValueError, AttributeError):
+        return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_password(plain_password: str, password_hash: str) -> bool:
+    """Verify a plaintext password against a stored bcrypt hash."""
+    try:
+        return pwd_context.verify(plain_password, password_hash)
+    except (ValueError, AttributeError):
+        try:
+            return bcrypt.checkpw(
+                plain_password.encode("utf-8"),
+                password_hash.encode("utf-8"),
+            )
+        except ValueError:
+            return False
+
+
+def create_access_token(user_id: str, username: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "username": username,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=JWT_EXPIRE_MINUTES)).timestamp()),
+    }
+    return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+
+
+def parse_uuid(value: str, field_name: str = "session_id") -> str:
+    try:
+        return str(uuid.UUID(value))
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid {field_name} format.",
+        ) from exc
+
+
+def derive_session_title(message: str, max_len: int = 56) -> str:
+    cleaned = re.sub(r"\s+", " ", message).strip()
+    if not cleaned:
+        return "New Chat"
+    if len(cleaned) <= max_len:
+        return cleaned
+    return cleaned[: max_len - 1].rstrip() + "…"
+
+
+def serialize_session(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "title": row["title"],
+        "created_at": row["created_at"].isoformat(),
+        "updated_at": row["updated_at"].isoformat(),
+    }
+
+
+def serialize_message(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "session_id": str(row["session_id"]),
+        "role": row["role"],
+        "content": row["content"],
+        "created_at": row["created_at"].isoformat(),
+    }
+
+
+def serialize_user(user: Dict[str, Any]) -> Dict[str, Any]:
+    uname = user["username"]
+    dname = (user.get("display_name") or "").strip() or uname
+    bprof = (user.get("builder_profile") or "").strip() or dname
+    return {
+        "id": str(user["id"]),
+        "username": uname,
+        "email": user["email"],
+        "display_name": dname,
+        "builder_profile": bprof,
+        "age_group": user.get("age_group") or "18 or older",
+        "custom_instructions": user.get("custom_instructions") or "",
+        "voice_rate": float(user.get("voice_rate") or 1.0),
+        "theme_accent": user.get("theme_accent") or "purple",
+        "created_at": user["created_at"].isoformat(),
+    }
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+) -> Dict[str, Any]:
+    """FastAPI dependency that validates the Bearer JWT and loads the user from PostgreSQL."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required. Please sign in.",
+        )
+
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        user_id = payload.get("sub")
+        if not user_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid authentication token.",
+            )
+        user_id = parse_uuid(user_id, field_name="user_id")
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired. Please sign in again.",
+        ) from exc
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token.",
+        ) from exc
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, username, email, display_name, builder_profile, age_group,
+                   custom_instructions, voice_rate, theme_accent, created_at
+              FROM users
+             WHERE id = %s
+            """,
+            (user_id,),
+        )
+        user = cur.fetchone()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account no longer exists. Please sign in again.",
+        )
+
+    return serialize_user(user)
+
+
+# ============================================================================
+# Pydantic Request & Response Models
+# ============================================================================
+
+class RegisterRequest(BaseModel):
+    username: str = Field(..., min_length=2, max_length=50)
+    email: str = Field(..., max_length=255)
+    password: str = Field(..., min_length=6, max_length=72)
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        cleaned = re.sub(r"\s+", " ", value).strip()
+        if len(cleaned) < 2 or len(cleaned) > 50:
+            raise ValueError("Username must be between 2 and 50 characters.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not EMAIL_REGEX.match(cleaned):
+            raise ValueError("Please enter a valid email address.")
+        return cleaned
+
+
+class LoginRequest(BaseModel):
+    identifier: str = Field(..., min_length=1, max_length=255)
+    password: str = Field(..., min_length=1, max_length=72)
+
+    @field_validator("identifier")
+    @classmethod
+    def clean_identifier(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Email or username is required.")
+        return cleaned
+
+
+class CreateSessionRequest(BaseModel):
+    title: Optional[str] = Field(default="New Chat", max_length=255)
+
+
+class RenameSessionRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str) -> str:
+        cleaned = re.sub(r"\s+", " ", value).strip()
+        if not cleaned:
+            raise ValueError("Session title cannot be empty.")
+        return cleaned
+
+
+class AttachmentItem(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    content: str = Field(default="", max_length=60000)
+    mime: Optional[str] = Field(default="text/plain", max_length=80)
+
+
+class FetchUrlRequest(BaseModel):
+    url: str = Field(..., min_length=8, max_length=2048)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=32000)
+    session_id: Optional[str] = None
+    mode: Optional[str] = Field(default="chat", max_length=30)
+    language: Optional[str] = Field(default=None, max_length=60)
+    thinking_effort: Optional[str] = Field(default="medium", max_length=16)
+    model_profile: Optional[str] = Field(default="auto", max_length=64)
+    active_tool: Optional[str] = Field(default=None, max_length=32)
+    attachments: Optional[List[AttachmentItem]] = Field(default=None, max_length=8)
+
+    @field_validator("message")
+    @classmethod
+    def clean_message(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message cannot be empty.")
+        return value.strip()
+
+
+class UpdatePlanRequest(BaseModel):
+    plan_id: str = Field(..., min_length=1, max_length=32)
+
+
+class AddCreditsRequest(BaseModel):
+    amount: int = Field(default=50, ge=1, le=500)
+
+
+class UpdateAccountRequest(BaseModel):
+    display_name: Optional[str] = Field(default=None, max_length=100)
+    username: Optional[str] = Field(default=None, min_length=3, max_length=50)
+    email: Optional[str] = Field(default=None, max_length=255)
+    builder_profile: Optional[str] = Field(default=None, max_length=100)
+    age_group: Optional[str] = Field(default=None, max_length=32)
+    custom_instructions: Optional[str] = Field(default=None, max_length=4000)
+    voice_rate: Optional[float] = Field(default=None, ge=0.5, le=2.0)
+    theme_accent: Optional[str] = Field(default=None, max_length=24)
+
+    @field_validator("username")
+    @classmethod
+    def validate_opt_username(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not USERNAME_REGEX.match(cleaned):
+            raise ValueError("Username must be 3-50 chars (letters, numbers, '.', '_' or '-').")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def validate_opt_email(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip().lower()
+        if not EMAIL_REGEX.match(cleaned):
+            raise ValueError("Please enter a valid email address.")
+        return cleaned
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=72)
+    new_password: str = Field(..., min_length=6, max_length=72)
+
+
+class CheckEmailRequest(BaseModel):
+    email: str = Field(..., max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def clean_check_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not EMAIL_REGEX.match(cleaned):
+            raise ValueError("Please enter a valid email address.")
+        return cleaned
+
+
+class PhoneSendRequest(BaseModel):
+    phone: str = Field(..., min_length=6, max_length=32)
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, value: str) -> str:
+        cleaned = re.sub(r"[^\d+]", "", value.strip())
+        digits = re.sub(r"\D", "", cleaned)
+        if len(digits) < 6 or len(digits) > 15:
+            raise ValueError("Please enter a valid phone number.")
+        return cleaned if cleaned.startswith("+") else f"+{digits}"
+
+
+class PhoneVerifyRequest(BaseModel):
+    phone: str = Field(..., min_length=6, max_length=32)
+    code: str = Field(..., min_length=4, max_length=8)
+    display_name: Optional[str] = Field(default=None, max_length=100)
+
+
+class ProviderAuthRequest(BaseModel):
+    provider: str = Field(..., min_length=2, max_length=24)
+    email: str = Field(..., max_length=255)
+    display_name: Optional[str] = Field(default=None, max_length=100)
+
+    @field_validator("provider")
+    @classmethod
+    def validate_provider(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in {"google", "apple"}:
+            raise ValueError("Unsupported sign-in provider.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def validate_provider_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not EMAIL_REGEX.match(cleaned):
+            raise ValueError("Please enter a valid email address.")
+        return cleaned
+
+
+class NotebookCreateRequest(BaseModel):
+    title: str = Field(default="Untitled Notebook", min_length=1, max_length=255)
+    content: str = Field(default="", max_length=100000)
+
+    @field_validator("title")
+    @classmethod
+    def clean_nb_title(cls, value: str) -> str:
+        return value.strip() or "Untitled Notebook"
+
+
+class NotebookUpdateRequest(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    content: Optional[str] = Field(default=None, max_length=100000)
+
+
+class ExportFileItem(BaseModel):
+    path: str = Field(..., min_length=1, max_length=255)
+    content: str = Field(default="", max_length=500000)
+
+
+class ExportZipRequest(BaseModel):
+    project_name: str = Field(default="nebulachat-project", max_length=100)
+    files: List[ExportFileItem] = Field(..., min_length=1, max_length=100)
+
+
+# ============================================================================
+# FastAPI Application, Rate Limiter & Lifespan
+# ============================================================================
+
+limiter = Limiter(key_func=get_remote_address)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db_pool()
+    yield
+    close_db_pool()
+
+
+app = FastAPI(
+    title="NebulaChat API",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+app.state.limiter = limiter
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=CORS_ORIGINS != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content={
+            "detail": f"Rate limit exceeded ({exc.detail}). Please wait a moment before sending more requests."
+        },
+    )
+
+
+# ============================================================================
+# Frontend & Health Endpoints
+# ============================================================================
+
+@app.get("/", include_in_schema=False)
+async def serve_landing() -> FileResponse:
+    landing_path = BASE_DIR / "landing.html"
+    if landing_path.exists():
+        return FileResponse(landing_path, media_type="text/html; charset=utf-8")
+    index_path = BASE_DIR / "index.html"
+    if not index_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Frontend files not found in application directory.",
+        )
+    return FileResponse(index_path, media_type="text/html; charset=utf-8")
+
+
+@app.get("/app", include_in_schema=False)
+@app.get("/chat", include_in_schema=False)
+async def serve_frontend() -> FileResponse:
+    index_path = BASE_DIR / "index.html"
+    if not index_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="index.html not found in application directory.",
+        )
+    return FileResponse(index_path, media_type="text/html; charset=utf-8")
+
+
+@app.get("/auth/login", include_in_schema=False)
+@app.get("/login", include_in_schema=False)
+@app.get("/register", include_in_schema=False)
+@app.get("/signup", include_in_schema=False)
+async def serve_auth_page() -> FileResponse:
+    auth_path = BASE_DIR / "auth.html"
+    if not auth_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="auth.html not found in application directory.",
+        )
+    return FileResponse(auth_path, media_type="text/html; charset=utf-8")
+
+
+@app.get("/download/NebulaDesk_1.0.0_x64-setup.exe", include_in_schema=False)
+async def download_windows_exe() -> FileResponse:
+    """Serve the compiled native Windows GUI Setup executable."""
+    exe_path = BASE_DIR / "dist" / "NebulaDesk_1.0.0_x64-setup.exe"
+    if not exe_path.exists():
+        try:
+            import build_installer
+            exe_path = build_installer.build_windows_exe()
+        except Exception as exc:
+            logger.error("Failed to build Windows .exe installer: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Windows installer executable could not be built.",
+            ) from exc
+    return FileResponse(
+        path=exe_path,
+        media_type="application/octet-stream",
+        filename="NebulaDesk_1.0.0_x64-setup.exe",
+    )
+
+
+@app.get("/api/download-installer")
+async def download_installer(os_name: str = "windows", os: Optional[str] = None) -> Response:
+    """Serve native Windows .exe installer, or macOS/Linux ZIP installer bundle."""
+    target_os = (os or os_name or "windows").strip().lower()
+    if target_os not in {"windows", "mac", "linux"}:
+        target_os = "windows"
+
+    if target_os == "windows":
+        exe_path = BASE_DIR / "dist" / "NebulaDesk_1.0.0_x64-setup.exe"
+        if not exe_path.exists():
+            try:
+                import build_installer
+                exe_path = build_installer.build_windows_exe()
+            except Exception as exc:
+                logger.warning("Falling back to ZIP because .exe build failed: %s", exc)
+                exe_path = None
+        if exe_path and exe_path.exists():
+            return FileResponse(
+                path=exe_path,
+                media_type="application/octet-stream",
+                filename="NebulaDesk_1.0.0_x64-setup.exe",
+            )
+
+    win_install_bat = (
+        "@echo off\r\n"
+        "title Installing NebulaDesk AI Studio...\r\n"
+        "cd /d \"%~dp0\"\r\n"
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install-nebulachat.ps1\"\r\n"
+        "pause\r\n"
+    )
+
+    win_install_ps1 = (
+        "# NebulaDesk Automated Windows Desktop Installer\r\n"
+        "$ErrorActionPreference = 'Stop'\r\n"
+        "$SourceDir = Split-Path -Parent $MyInvocation.MyCommand.Path\r\n"
+        "$InstallDir = Join-Path $env:LOCALAPPDATA 'NebulaDesk'\r\n"
+        "Write-Host '=============================================' -ForegroundColor Cyan\r\n"
+        "Write-Host '   Installing NebulaDesk AI Studio...' -ForegroundColor Cyan\r\n"
+        "Write-Host '=============================================' -ForegroundColor Cyan\r\n"
+        "New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null\r\n"
+        "$filesToCopy = @('main.py','index.html','landing.html','schema.sql','requirements.txt','.env.example','nebuladesk.ico','launch-nebuladesk.ps1','launch-nebuladesk.vbs')\r\n"
+        "foreach ($f in $filesToCopy) {\r\n"
+        "    $src = Join-Path $SourceDir $f\r\n"
+        "    if (Test-Path $src) { Copy-Item -Path $src -Destination (Join-Path $InstallDir $f) -Force }\r\n"
+        "}\r\n"
+        "Set-Location $InstallDir\r\n"
+        "if (-not (Test-Path '.venv')) {\r\n"
+        "    Write-Host '[1/4] Creating Python virtual environment...' -ForegroundColor Yellow\r\n"
+        "    python -m venv .venv\r\n"
+        "}\r\n"
+        "Write-Host '[2/4] Installing dependencies...' -ForegroundColor Yellow\r\n"
+        ".\\.venv\\Scripts\\python.exe -m pip install --upgrade pip -q\r\n"
+        ".\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt -q\r\n"
+        "if (-not (Test-Path '.env')) {\r\n"
+        "    Write-Host '[3/4] Generating .env with secure JWT secret...' -ForegroundColor Yellow\r\n"
+        "    $secret = .\\.venv\\Scripts\\python.exe -c \"import secrets; print(secrets.token_urlsafe(48))\"\r\n"
+        "    $tpl = Get-Content '.env.example' -Raw\r\n"
+        "    $tpl = $tpl -replace 'replace-with-a-long-random-secret-key-at-least-32-chars', $secret\r\n"
+        "    Set-Content -Path '.env' -Value $tpl -Encoding UTF8\r\n"
+        "}\r\n"
+        "Write-Host '[4/4] Creating Desktop & Start Menu shortcuts...' -ForegroundColor Yellow\r\n"
+        "$WshShell = New-Object -ComObject WScript.Shell\r\n"
+        "$DesktopPath = [Environment]::GetFolderPath('Desktop')\r\n"
+        "$StartMenuPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'NebulaDesk.lnk'\r\n"
+        "foreach ($lnkPath in @((Join-Path $DesktopPath 'NebulaDesk.lnk'), $StartMenuPath)) {\r\n"
+        "    $sc = $WshShell.CreateShortcut($lnkPath)\r\n"
+        "    $sc.TargetPath = Join-Path $env:WINDIR 'System32\\wscript.exe'\r\n"
+        "    $sc.Arguments = '\"' + (Join-Path $InstallDir 'launch-nebuladesk.vbs') + '\"'\r\n"
+        "    $sc.WorkingDirectory = $InstallDir\r\n"
+        "    $sc.IconLocation = (Join-Path $InstallDir 'nebuladesk.ico') + ',0'\r\n"
+        "    $sc.Description = 'NebulaDesk — Local AI Coding Studio'\r\n"
+        "    $sc.Save()\r\n"
+        "}\r\n"
+        "Write-Host ''\r\n"
+        "Write-Host '[OK] NebulaDesk installed to:' $InstallDir -ForegroundColor Green\r\n"
+        "Write-Host '[OK] Desktop shortcut created: NebulaDesk' -ForegroundColor Green\r\n"
+        "Write-Host 'Tip: Run schema.sql in pgAdmin and verify DB_PASSWORD / AI settings in .env.' -ForegroundColor Gray\r\n"
+        "Start-Process -FilePath (Join-Path $env:WINDIR 'System32\\wscript.exe') -ArgumentList ('\"' + (Join-Path $InstallDir 'launch-nebuladesk.vbs') + '\"')\r\n"
+    )
+
+    win_start_bat = (
+        "@echo off\r\n"
+        "title NebulaDesk AI Studio\r\n"
+        "cd /d \"%~dp0\"\r\n"
+        "if exist \"%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe\" (\r\n"
+        "    start /B \"\" \"%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe\" serve >nul 2>&1\r\n"
+        ")\r\n"
+        "start \"\" http://localhost:8000/app\r\n"
+        "\".venv\\Scripts\\uvicorn.exe\" main:app --host 0.0.0.0 --port 8000 --reload\r\n"
+    )
+
+    unix_install_sh = (
+        "#!/usr/bin/env bash\n"
+        "set -e\n"
+        "echo '=== Installing NebulaDesk AI Studio ==='\n"
+        "python3 -m venv .venv\n"
+        "./.venv/bin/pip install --upgrade pip\n"
+        "./.venv/bin/pip install -r requirements.txt\n"
+        "if [ ! -f .env ]; then\n"
+        "  SECRET=$(./.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))')\n"
+        "  sed \"s/replace-with-a-long-random-secret-key-at-least-32-chars/${SECRET}/\" .env.example > .env\n"
+        "  echo '[OK] Created .env with fresh JWT_SECRET_KEY.'\n"
+        "fi\n"
+        "echo 'Run schema.sql in PostgreSQL, edit .env, then run ./start-nebulachat.sh'\n"
+    )
+
+    unix_start_sh = (
+        "#!/usr/bin/env bash\n"
+        "cd \"$(dirname \"$0\")\"\n"
+        "exec ./.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000 --reload\n"
+    )
+
+    readme_txt = (
+        "NebulaDesk AI Studio — Local Installer Package\n"
+        "==============================================\n\n"
+        "1. Create a PostgreSQL database named `nebulachat` and run `schema.sql`.\n"
+        "2. Windows: run `.\\install-nebulachat.ps1`, edit `.env`, then double-click `start-nebulachat.bat`.\n"
+        "   macOS/Linux: run `chmod +x install-nebulachat.sh start-nebulachat.sh && ./install-nebulachat.sh`.\n"
+        "3. Open http://localhost:8000 (Landing) or http://localhost:8000/app (AI Workspace).\n"
+    )
+
+    buf = io.BytesIO()
+    package_root = f"NebulaDesk-{target_os}"
+    project_files = [
+        "main.py",
+        "index.html",
+        "landing.html",
+        "auth.html",
+        "schema.sql",
+        "requirements.txt",
+        ".env.example",
+        "nebuladesk.ico",
+        "launch-nebuladesk.ps1",
+        "launch-nebuladesk.vbs",
+    ]
+
+    with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fname in project_files:
+            fpath = BASE_DIR / fname
+            if fpath.exists():
+                zf.write(fpath, arcname=f"{package_root}/{fname}")
+
+        zf.writestr(f"{package_root}/README.txt", readme_txt)
+        if target_os == "windows":
+            zf.writestr(f"{package_root}/Install-NebulaDesk.bat", win_install_bat)
+            zf.writestr(f"{package_root}/install-nebulachat.ps1", win_install_ps1)
+            zf.writestr(f"{package_root}/start-nebulachat.bat", win_start_bat)
+        else:
+            zf.writestr(f"{package_root}/install-nebulachat.sh", unix_install_sh)
+            zf.writestr(f"{package_root}/start-nebulachat.sh", unix_start_sh)
+
+    buf.seek(0)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{package_root}.zip"',
+        },
+    )
+
+
+# ============================================================================
+# AI Tools Helpers (Safe URL Fetch & Live Web Search)
+# ============================================================================
+
+def is_safe_public_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            return False
+        host = parsed.hostname.lower()
+        if host in {"localhost", "127.0.0.1", "0.0.0.0", "::1"} or host.endswith(".local"):
+            return False
+        ip_str = socket.gethostbyname(host)
+        ip_obj = ipaddress.ip_address(ip_str)
+        return not (ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved)
+    except Exception:
+        return False
+
+
+def strip_html_to_text(raw_html: str, max_chars: int = 12000) -> str:
+    cleaned = re.sub(r"<(script|style|noscript)[^>]*>[\s\S]*?</\1>", " ", raw_html, flags=re.I)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    cleaned = html_lib.unescape(cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:max_chars]
+
+
+DOMAIN_TOKEN_REGEX = re.compile(
+    r"\b(?:https?://)?([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|org|net|io|ai|app|dev|blog|shop|store|co|me|xyz|site|online|tech|info|edu|gov|kh|uk|jp|de|fr|gg|tv))\b",
+    re.IGNORECASE,
+)
+
+
+def fetch_single_remote_page(url: str, timeout: float = 4.5) -> Optional[Dict[str, str]]:
+    """Safely fetch a live public webpage and extract its title, description, and readable text."""
+    if not is_safe_public_url(url):
+        return None
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            final_url = resp.geturl() or url
+            if not is_safe_public_url(final_url):
+                return None
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "html" not in ctype and "text" not in ctype and "xml" not in ctype:
+                return None
+            raw = resp.read(180_000).decode("utf-8", errors="ignore")
+
+        title_m = re.search(r"<title[^>]*>([\s\S]*?)</title>", raw, re.I)
+        title = strip_html_to_text(title_m.group(1), 160) if title_m else urllib.parse.urlparse(final_url).hostname or final_url
+
+        meta_m = re.search(
+            r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']|'
+            r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']description["\']',
+            raw,
+            re.I,
+        )
+        meta_desc = html_lib.unescape((meta_m.group(1) or meta_m.group(2) or "").strip()) if meta_m else ""
+        page_text = strip_html_to_text(raw, 2800)
+        snippet = meta_desc or page_text[:280]
+        return {
+            "title": title or final_url,
+            "url": final_url,
+            "snippet": snippet[:320],
+            "page_text": page_text[:2400],
+            "direct_fetch": "true",
+        }
+    except Exception:
+        return None
+
+
+def extract_candidate_urls(text_corpus: str) -> List[str]:
+    """Extract explicit URLs, domains, and smart brand+TLD candidates (handles small typos like tyushp.blog -> tyushop.blog)."""
+    candidates: List[str] = []
+    seen: set[str] = set()
+
+    def _add(url: str) -> None:
+        u = url.rstrip(".,;:!?)")
+        key = u.lower()
+        if key not in seen and u.startswith(("http://", "https://")):
+            seen.add(key)
+            candidates.append(u)
+
+    # 1. Explicit http(s) URLs
+    for m in re.findall(r"https?://[^\s<>\"'\)\]]+", text_corpus, re.I):
+        _add(m)
+
+    # 2. Bare domains (e.g., tyushp.blog, github.com)
+    found_tlds: List[str] = []
+    for dom in DOMAIN_TOKEN_REGEX.findall(text_corpus):
+        dom_low = dom.lower()
+        if dom_low.endswith((".py", ".js", ".ts", ".css", ".html", ".json", ".sql", ".md", ".txt", ".exe", ".zip")):
+            continue
+        _add(f"https://{dom_low}")
+        parts = dom_low.rsplit(".", 1)
+        if len(parts) == 2:
+            found_tlds.append(parts[1])
+
+    # 3. Brand names mentioned near "website/site/blog/link" combined with discovered TLDs (or .com/.blog)
+    brand_words = re.findall(
+        r"\b(?:website|site|blog|domain|shop|store|link(?:\s+for|\s+to)?)\s+(?:called\s+|named\s+)?([A-Za-z][A-Za-z0-9-]{2,28})\b",
+        text_corpus,
+        re.I,
+    )
+    stop_brands = {"this", "that", "here", "there", "now", "please", "with", "from", "about", "like", "what", "which", "name", "page", "url", "link"}
+    tlds_to_try = list(dict.fromkeys(found_tlds + ["com", "blog", "io", "net"]))[:4]
+    for bw in brand_words:
+        b = bw.lower()
+        if b in stop_brands:
+            continue
+        for tld in tlds_to_try:
+            _add(f"https://{b}.{tld}")
+
+    return candidates[:8]
+
+
+def fetch_web_search_results(
+    query: str,
+    context_text: str = "",
+    max_results: int = 5,
+) -> List[Dict[str, str]]:
+    """Live web lookup combining direct SSRF-safe remote website probing + DDGS multi-engine search."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    results: List[Dict[str, str]] = []
+    seen_urls: set[str] = set()
+
+    def _push(item: Dict[str, str]) -> None:
+        u = (item.get("url") or "").strip().rstrip("/")
+        if not u or not u.startswith(("http://", "https://")):
+            return
+        key = u.lower()
+        if key in seen_urls:
+            return
+        seen_urls.add(key)
+        results.append(item)
+
+    # 1. Probe any URLs/domains/website names mentioned in the message or recent chat context in parallel
+    combined_corpus = f"{query}\n{context_text}".strip()
+    candidate_urls = extract_candidate_urls(combined_corpus)
+    if candidate_urls:
+        with ThreadPoolExecutor(max_workers=min(6, len(candidate_urls))) as pool:
+            for fetched in pool.map(fetch_single_remote_page, candidate_urls):
+                if fetched:
+                    _push(fetched)
+
+    # 2. Live Web Search via ddgs (DuckDuckGo / multi-backend)
+    clean_query = re.sub(r"\s+", " ", query).strip()[:220]
+    if clean_query:
+        try:
+            from ddgs import DDGS
+
+            ddgs_items = DDGS(timeout=7).text(clean_query, max_results=max_results) or []
+            for row in ddgs_items:
+                href = (row.get("href") or row.get("url") or "").strip()
+                title = (row.get("title") or "").strip()
+                body = (row.get("body") or row.get("snippet") or "").strip()
+                if href.startswith("http") and title:
+                    _push({"title": title[:180], "url": href, "snippet": body[:320]})
+        except Exception as exc:
+            logger.warning("DDGS web search lookup failed: %s", exc)
+
+    return results[: max_results + 2]
+
+
+@app.post("/api/tools/fetch-url")
+@limiter.limit(CHAT_RATE_LIMIT)
+async def fetch_url_for_context(
+    request: Request,
+    payload: FetchUrlRequest,
+    _current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    url = payload.url.strip()
+    if not is_safe_public_url(url):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a valid public http:// or https:// URL.",
+        )
+
+    def _download() -> tuple[str, str]:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NebulaDesk/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            ctype = resp.headers.get("Content-Type", "text/plain")
+            raw = resp.read(250_000).decode("utf-8", errors="ignore")
+        if "html" in ctype.lower():
+            return strip_html_to_text(raw, 12000), "text/plain"
+        return raw[:12000], ctype
+
+    try:
+        content, mime = await asyncio.to_thread(_download)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not fetch URL: {exc}",
+        ) from exc
+
+    parsed = urllib.parse.urlparse(url)
+    name = Path(parsed.path).name or parsed.hostname or "web-context.txt"
+    return {"name": name[:120], "content": content, "mime": mime, "url": url}
+
+
+@app.get("/api/models")
+async def list_models() -> Dict[str, Any]:
+    """Return available smart model profiles, depth tiers, and locally installed Ollama models."""
+    cfg = get_ai_config()
+    installed_local: List[str] = []
+    if "11434" in cfg["base_url"]:
+        try:
+            import urllib.request
+            with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=1.5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                installed_local = [m["name"] for m in data.get("models", []) if m.get("name")]
+        except Exception:
+            installed_local = []
+
+    return {
+        "active_model": cfg["model"],
+        "profiles": [
+            {
+                "id": "auto",
+                "label": "Auto",
+                "pill_label": "Auto",
+                "subtitle": "Adapts to your needs",
+            },
+            {
+                "id": "everyday",
+                "label": "Everyday help",
+                "pill_label": "Everyday",
+                "subtitle": cfg["model"],
+            },
+            {
+                "id": "deeper",
+                "label": "Deeper analysis",
+                "pill_label": "Deeper",
+                "subtitle": f"{cfg['model']} · Pro",
+            },
+        ],
+        "efforts": [
+            {"id": "low", "label": "Low", "subtitle": "Fast and efficient"},
+            {"id": "medium", "label": "Medium", "subtitle": "Balanced depth"},
+            {"id": "high", "label": "High", "subtitle": "Extra thorough"},
+        ],
+        "installed_local_models": installed_local,
+    }
+
+
+@app.get("/api/health")
+async def health_check() -> Dict[str, Any]:
+    db_ok = False
+    try:
+        with get_db_cursor() as cur:
+            cur.execute("SELECT 1 AS ok")
+            row = cur.fetchone()
+            db_ok = bool(row and row["ok"] == 1)
+    except Exception:
+        db_ok = False
+
+    cfg = get_ai_config()
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "database": "connected" if db_ok else "disconnected",
+        "model": cfg["model"],
+        "ai_configured": bool(cfg["api_key"] and cfg["api_key"] != "sk-your-openai-api-key-here"),
+    }
+
+
+# ============================================================================
+# Authentication Endpoints
+# ============================================================================
+
+# In-memory short-lived Phone OTP store (5-minute TTL)
+PHONE_OTP_STORE: Dict[str, Dict[str, Any]] = {}
+
+
+def ensure_unique_username(cur: RealDictCursor, base_name: str) -> str:
+    cleaned = re.sub(r"\s+", " ", (base_name or "user")).strip()[:42] or "user"
+    candidate = cleaned
+    suffix = 2
+    while True:
+        cur.execute("SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1", (candidate,))
+        if not cur.fetchone():
+            return candidate
+        candidate = f"{cleaned}_{suffix}"
+        suffix += 1
+
+
+@app.post("/api/auth/check-email")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def check_email_exists(request: Request, payload: CheckEmailRequest) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT username, display_name
+              FROM users
+             WHERE LOWER(email) = LOWER(%s)
+             LIMIT 1
+            """,
+            (payload.email,),
+        )
+        row = cur.fetchone()
+    if row:
+        return {
+            "exists": True,
+            "display_name": (row.get("display_name") or "").strip() or row["username"],
+        }
+    return {"exists": False, "display_name": None}
+
+
+@app.post("/api/auth/phone/send")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def send_phone_otp(request: Request, payload: PhoneSendRequest) -> Dict[str, Any]:
+    code = f"{secrets.randbelow(900000) + 100000}"
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+    PHONE_OTP_STORE[payload.phone] = {"code": code, "expires_at": expires_at}
+    logger.info("Generated phone verification code for %s (valid 5 min).", payload.phone)
+    return {
+        "sent": True,
+        "phone": payload.phone,
+        "expires_in": 300,
+        "demo_code": code,
+    }
+
+
+@app.post("/api/auth/phone/verify")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def verify_phone_otp(request: Request, payload: PhoneVerifyRequest) -> Dict[str, Any]:
+    cleaned_phone = re.sub(r"[^\d+]", "", payload.phone.strip())
+    if not cleaned_phone.startswith("+"):
+        cleaned_phone = f"+{re.sub(r'\D', '', cleaned_phone)}"
+
+    record = PHONE_OTP_STORE.get(cleaned_phone)
+    if not record or datetime.now(timezone.utc) > record["expires_at"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code expired. Please request a new code.",
+        )
+    if record["code"] != payload.code.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid 6-digit verification code.",
+        )
+    PHONE_OTP_STORE.pop(cleaned_phone, None)
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, username, email, display_name, builder_profile, age_group,
+                   custom_instructions, voice_rate, theme_accent, created_at
+              FROM users
+             WHERE phone = %s
+             LIMIT 1
+            """,
+            (cleaned_phone,),
+        )
+        user = cur.fetchone()
+        if not user:
+            digits = re.sub(r"\D", "", cleaned_phone)
+            base_name = (payload.display_name or "").strip() or f"User {digits[-4:]}"
+            uname = ensure_unique_username(cur, base_name)
+            synth_email = f"phone_{digits}@nebuladesk.local"
+            random_hash = hash_password(secrets.token_urlsafe(24))
+            cur.execute(
+                """
+                INSERT INTO users (username, email, phone, auth_provider, password_hash, display_name, builder_profile)
+                VALUES (%s, %s, %s, 'phone', %s, %s, %s)
+                RETURNING id, username, email, display_name, builder_profile, age_group,
+                          custom_instructions, voice_rate, theme_accent, created_at
+                """,
+                (uname, synth_email, cleaned_phone, random_hash, base_name, base_name),
+            )
+            user = cur.fetchone()
+
+    token = create_access_token(str(user["id"]), user["username"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": serialize_user(user),
+    }
+
+
+@app.post("/api/auth/provider")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def provider_sign_in(request: Request, payload: ProviderAuthRequest) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, username, email, display_name, builder_profile, age_group,
+                   custom_instructions, voice_rate, theme_accent, created_at
+              FROM users
+             WHERE LOWER(email) = LOWER(%s)
+             LIMIT 1
+            """,
+            (payload.email,),
+        )
+        user = cur.fetchone()
+        if not user:
+            fallback_name = payload.email.split("@")[0].replace(".", " ").replace("_", " ").title()
+            dname = (payload.display_name or "").strip() or fallback_name
+            uname = ensure_unique_username(cur, dname)
+            random_hash = hash_password(secrets.token_urlsafe(24))
+            cur.execute(
+                """
+                INSERT INTO users (username, email, auth_provider, password_hash, display_name, builder_profile)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, username, email, display_name, builder_profile, age_group,
+                          custom_instructions, voice_rate, theme_accent, created_at
+                """,
+                (uname, payload.email, payload.provider, random_hash, dname, dname),
+            )
+            user = cur.fetchone()
+
+    token = create_access_token(str(user["id"]), user["username"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": serialize_user(user),
+    }
+
+
+@app.post("/api/register", status_code=status.HTTP_201_CREATED)
+@limiter.limit(AUTH_RATE_LIMIT)
+async def register_user(request: Request, payload: RegisterRequest) -> Dict[str, Any]:
+    password_hash = hash_password(payload.password)
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, username, email
+              FROM users
+             WHERE LOWER(email) = LOWER(%s) OR LOWER(username) = LOWER(%s)
+             LIMIT 1
+            """,
+            (payload.email, payload.username),
+        )
+        existing = cur.fetchone()
+        if existing:
+            if existing["email"].lower() == payload.email.lower():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="An account with this email already exists.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This username is already taken.",
+            )
+
+        try:
+            cur.execute(
+                """
+                INSERT INTO users (username, email, password_hash, display_name, builder_profile)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id, username, email, display_name, builder_profile, age_group,
+                          custom_instructions, voice_rate, theme_accent, created_at
+                """,
+                (payload.username, payload.email, password_hash, payload.username, payload.username),
+            )
+            user = cur.fetchone()
+        except pg_errors.UniqueViolation as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Username or email is already registered.",
+            ) from exc
+
+    token = create_access_token(str(user["id"]), user["username"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": serialize_user(user),
+    }
+
+
+@app.post("/api/login")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def login_user(request: Request, payload: LoginRequest) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, username, email, password_hash, display_name, builder_profile, age_group,
+                   custom_instructions, voice_rate, theme_accent, created_at
+              FROM users
+             WHERE LOWER(email) = LOWER(%s) OR LOWER(username) = LOWER(%s)
+             LIMIT 1
+            """,
+            (payload.identifier, payload.identifier),
+        )
+        user = cur.fetchone()
+
+    if not user or not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email/username or password.",
+        )
+
+    token = create_access_token(str(user["id"]), user["username"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": serialize_user(user),
+    }
+
+
+@app.get("/api/me")
+async def get_me(current_user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        usage = compute_user_usage(cur, current_user["id"])
+    return {
+        "user": current_user,
+        "model": get_ai_config()["model"],
+        "usage": usage,
+    }
+
+
+# ============================================================================
+# Account Settings, Security, Personalization & Data Privacy Endpoints
+# ============================================================================
+
+@app.patch("/api/account")
+async def update_account(
+    payload: UpdateAccountRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    updates: List[str] = []
+    values: List[Any] = []
+
+    with get_db_cursor() as cur:
+        if payload.username is not None and payload.username.lower() != current_user["username"].lower():
+            cur.execute(
+                "SELECT id FROM users WHERE LOWER(username) = LOWER(%s) AND id <> %s LIMIT 1",
+                (payload.username, current_user["id"]),
+            )
+            if cur.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="That username is already taken.",
+                )
+            updates.append("username = %s")
+            values.append(payload.username)
+
+        if payload.email is not None and payload.email.lower() != current_user["email"].lower():
+            cur.execute(
+                "SELECT id FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s LIMIT 1",
+                (payload.email, current_user["id"]),
+            )
+            if cur.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="That email is already registered.",
+                )
+            updates.append("email = %s")
+            values.append(payload.email)
+
+        if payload.display_name is not None:
+            updates.append("display_name = %s")
+            values.append(payload.display_name.strip())
+
+        if payload.builder_profile is not None:
+            updates.append("builder_profile = %s")
+            values.append(payload.builder_profile.strip())
+
+        if payload.age_group is not None:
+            updates.append("age_group = %s")
+            values.append(payload.age_group.strip()[:32])
+
+        if payload.custom_instructions is not None:
+            updates.append("custom_instructions = %s")
+            values.append(payload.custom_instructions.strip())
+
+        if payload.voice_rate is not None:
+            updates.append("voice_rate = %s")
+            values.append(round(float(payload.voice_rate), 2))
+
+        if payload.theme_accent is not None and payload.theme_accent in {"purple", "blue", "emerald", "rose"}:
+            updates.append("theme_accent = %s")
+            values.append(payload.theme_accent)
+
+        if updates:
+            values.append(current_user["id"])
+            cur.execute(
+                f"""
+                UPDATE users
+                   SET {", ".join(updates)}
+                 WHERE id = %s
+                RETURNING id, username, email, display_name, builder_profile, age_group,
+                          custom_instructions, voice_rate, theme_accent, created_at
+                """,
+                tuple(values),
+            )
+            row = cur.fetchone()
+            return {"user": serialize_user(row)}
+
+    return {"user": current_user}
+
+
+@app.post("/api/account/password")
+async def change_password(
+    payload: ChangePasswordRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute("SELECT password_hash FROM users WHERE id = %s", (current_user["id"],))
+        row = cur.fetchone()
+        if not row or not verify_password(payload.current_password, row["password_hash"]):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Current password is incorrect.",
+            )
+        new_hash = hash_password(payload.new_password)
+        cur.execute(
+            "UPDATE users SET password_hash = %s WHERE id = %s",
+            (new_hash, current_user["id"]),
+        )
+    return {"message": "Password updated successfully."}
+
+
+@app.delete("/api/account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    with get_db_cursor() as cur:
+        cur.execute("DELETE FROM users WHERE id = %s", (current_user["id"],))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/account/export")
+async def export_account_data(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, title, created_at, updated_at
+              FROM chat_sessions
+             WHERE user_id = %s
+             ORDER BY updated_at DESC
+            """,
+            (current_user["id"],),
+        )
+        sessions = cur.fetchall()
+        exported_sessions = []
+        for s in sessions:
+            cur.execute(
+                """
+                SELECT role, content, created_at
+                  FROM chat_messages
+                 WHERE session_id = %s
+                 ORDER BY created_at ASC, id ASC
+                """,
+                (s["id"],),
+            )
+            msgs = cur.fetchall()
+            exported_sessions.append(
+                {
+                    "id": str(s["id"]),
+                    "title": s["title"],
+                    "created_at": s["created_at"].isoformat(),
+                    "updated_at": s["updated_at"].isoformat(),
+                    "messages": [
+                        {
+                            "role": m["role"],
+                            "content": m["content"],
+                            "created_at": m["created_at"].isoformat(),
+                        }
+                        for m in msgs
+                    ],
+                }
+            )
+        usage = compute_user_usage(cur, current_user["id"])
+
+    payload = json.dumps(
+        {"account": current_user, "usage": usage, "sessions": exported_sessions},
+        indent=2,
+        ensure_ascii=False,
+    )
+    return Response(
+        content=payload.encode("utf-8"),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="nebuladesk-data-export.json"'},
+    )
+
+
+@app.delete("/api/sessions", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_all_sessions(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    with get_db_cursor() as cur:
+        cur.execute("DELETE FROM chat_sessions WHERE user_id = %s", (current_user["id"],))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ============================================================================
+# Usage Quotas, Plans & Credits Endpoints
+# ============================================================================
+
+@app.get("/api/usage")
+async def get_usage(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        usage = compute_user_usage(cur, current_user["id"])
+    return {"usage": usage, "plans": PLANS}
+
+
+@app.post("/api/plan")
+async def update_plan(
+    payload: UpdatePlanRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    plan = PLANS.get(payload.plan_id)
+    if not plan:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid plan selected.",
+        )
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            UPDATE users
+               SET plan_id = %s,
+                   plan_scope = %s,
+                   plan_updated_at = NOW()
+             WHERE id = %s
+            """,
+            (plan["id"], plan["scope"], current_user["id"]),
+        )
+        usage = compute_user_usage(cur, current_user["id"])
+
+    return {
+        "message": f"Switched to {plan['name']} (${plan['price']}/month).",
+        "usage": usage,
+    }
+
+
+@app.post("/api/credits/add")
+async def add_credits(
+    payload: AddCreditsRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            UPDATE users
+               SET credits = credits + %s
+             WHERE id = %s
+            """,
+            (payload.amount, current_user["id"]),
+        )
+        usage = compute_user_usage(cur, current_user["id"])
+
+    return {
+        "message": f"Added {payload.amount} credits.",
+        "usage": usage,
+    }
+
+
+# ============================================================================
+# Chat Session Management Endpoints
+# ============================================================================
+
+@app.get("/api/sessions")
+async def list_sessions(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, title, created_at, updated_at
+              FROM chat_sessions
+             WHERE user_id = %s
+             ORDER BY updated_at DESC, created_at DESC
+            """,
+            (current_user["id"],),
+        )
+        rows = cur.fetchall()
+
+    return {"sessions": [serialize_session(row) for row in rows]}
+
+
+@app.post("/api/sessions", status_code=status.HTTP_201_CREATED)
+async def create_session(
+    payload: CreateSessionRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    title = re.sub(r"\s+", " ", (payload.title or "New Chat")).strip() or "New Chat"
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO chat_sessions (user_id, title)
+            VALUES (%s, %s)
+            RETURNING id, title, created_at, updated_at
+            """,
+            (current_user["id"], title[:255]),
+        )
+        row = cur.fetchone()
+
+    return {"session": serialize_session(row)}
+
+
+@app.get("/api/sessions/{session_id}/messages")
+async def get_session_messages(
+    session_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    session_uuid = parse_uuid(session_id)
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, title, created_at, updated_at
+              FROM chat_sessions
+             WHERE id = %s AND user_id = %s
+            """,
+            (session_uuid, current_user["id"]),
+        )
+        session = cur.fetchone()
+        if not session:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Chat session not found.",
+            )
+
+        cur.execute(
+            """
+            SELECT id, session_id, role, content, created_at
+              FROM chat_messages
+             WHERE session_id = %s
+             ORDER BY created_at ASC, id ASC
+            """,
+            (session_uuid,),
+        )
+        messages = cur.fetchall()
+
+    return {
+        "session": serialize_session(session),
+        "messages": [serialize_message(m) for m in messages],
+    }
+
+
+@app.patch("/api/sessions/{session_id}")
+@app.put("/api/sessions/{session_id}")
+async def rename_session(
+    session_id: str,
+    payload: RenameSessionRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    session_uuid = parse_uuid(session_id)
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            UPDATE chat_sessions
+               SET title = %s,
+                   updated_at = NOW()
+             WHERE id = %s AND user_id = %s
+            RETURNING id, title, created_at, updated_at
+            """,
+            (payload.title, session_uuid, current_user["id"]),
+        )
+        row = cur.fetchone()
+
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat session not found.",
+        )
+
+    return {"session": serialize_session(row)}
+
+
+@app.delete("/api/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_session(
+    session_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    session_uuid = parse_uuid(session_id)
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            DELETE FROM chat_sessions
+             WHERE id = %s AND user_id = %s
+            RETURNING id
+            """,
+            (session_uuid, current_user["id"]),
+        )
+        deleted = cur.fetchone()
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat session not found.",
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ============================================================================
+# Notebooks & Media Library Endpoints (Sidebar Processes)
+# ============================================================================
+
+def ensure_notebooks_table(cur: Any) -> None:
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS notebooks (
+            id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id    UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title      VARCHAR(255) NOT NULL DEFAULT 'Untitled Notebook',
+            content    TEXT         NOT NULL DEFAULT '',
+            created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_notebooks_user_updated
+            ON notebooks (user_id, updated_at DESC);
+        """
+    )
+
+
+def serialize_notebook(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "title": row["title"],
+        "content": row.get("content") or "",
+        "created_at": row["created_at"].isoformat(),
+        "updated_at": row["updated_at"].isoformat(),
+    }
+
+
+@app.get("/api/notebooks")
+async def list_notebooks(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_notebooks_table(cur)
+        cur.execute(
+            """
+            SELECT id, title, content, created_at, updated_at
+              FROM notebooks
+             WHERE user_id = %s
+             ORDER BY updated_at DESC
+             LIMIT 60
+            """,
+            (current_user["id"],),
+        )
+        rows = cur.fetchall()
+    return {"notebooks": [serialize_notebook(r) for r in rows]}
+
+
+@app.post("/api/notebooks", status_code=status.HTTP_201_CREATED)
+async def create_notebook(
+    payload: NotebookCreateRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_notebooks_table(cur)
+        cur.execute(
+            """
+            INSERT INTO notebooks (user_id, title, content)
+            VALUES (%s, %s, %s)
+            RETURNING id, title, content, created_at, updated_at
+            """,
+            (current_user["id"], payload.title, payload.content),
+        )
+        row = cur.fetchone()
+    return {"notebook": serialize_notebook(row)}
+
+
+@app.patch("/api/notebooks/{notebook_id}")
+async def update_notebook(
+    notebook_id: str,
+    payload: NotebookUpdateRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    nb_uuid = parse_uuid(notebook_id)
+    updates: List[str] = []
+    values: List[Any] = []
+    if payload.title is not None:
+        updates.append("title = %s")
+        values.append(payload.title.strip() or "Untitled Notebook")
+    if payload.content is not None:
+        updates.append("content = %s")
+        values.append(payload.content)
+    if not updates:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nothing to update.")
+    updates.append("updated_at = NOW()")
+    values.extend([nb_uuid, current_user["id"]])
+
+    with get_db_cursor() as cur:
+        ensure_notebooks_table(cur)
+        cur.execute(
+            f"""
+            UPDATE notebooks
+               SET {', '.join(updates)}
+             WHERE id = %s AND user_id = %s
+            RETURNING id, title, content, created_at, updated_at
+            """,
+            tuple(values),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notebook not found.")
+    return {"notebook": serialize_notebook(row)}
+
+
+@app.delete("/api/notebooks/{notebook_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_notebook(
+    notebook_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    nb_uuid = parse_uuid(notebook_id)
+    with get_db_cursor() as cur:
+        ensure_notebooks_table(cur)
+        cur.execute(
+            "DELETE FROM notebooks WHERE id = %s AND user_id = %s RETURNING id",
+            (nb_uuid, current_user["id"]),
+        )
+        deleted = cur.fetchone()
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notebook not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/library")
+async def get_user_library(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Scan saved assistant replies in PostgreSQL and return Images, Videos, and Code Projects."""
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT m.id AS message_id,
+                   m.session_id,
+                   s.title AS session_title,
+                   m.content,
+                   m.created_at
+              FROM chat_messages m
+              JOIN chat_sessions s ON s.id = m.session_id
+             WHERE s.user_id = %s
+               AND m.role = 'assistant'
+             ORDER BY m.created_at DESC
+             LIMIT 120
+            """,
+            (current_user["id"],),
+        )
+        rows = cur.fetchall()
+
+    images: List[Dict[str, Any]] = []
+    videos: List[Dict[str, Any]] = []
+    projects: List[Dict[str, Any]] = []
+
+    for row in rows:
+        content = row["content"] or ""
+        sid = str(row["session_id"])
+        stitle = row["session_title"] or "Untitled"
+        ts = row["created_at"].isoformat()
+
+        svg_match = re.search(r"<svg[\s\S]*?</svg>", content, re.I)
+        if svg_match and len(images) < 24:
+            images.append({
+                "id": f"img-{row['message_id']}",
+                "type": "image",
+                "session_id": sid,
+                "title": stitle,
+                "svg": svg_match.group(0),
+                "created_at": ts,
+            })
+
+        html_blocks = re.findall(r"```html\s*([\s\S]*?)```", content, re.I)
+        if html_blocks and ("<canvas" in html_blocks[0].lower() or "requestanimationframe" in html_blocks[0].lower()):
+            if len(videos) < 24:
+                videos.append({
+                    "id": f"vid-{row['message_id']}",
+                    "type": "video",
+                    "session_id": sid,
+                    "title": stitle,
+                    "html": html_blocks[0].strip(),
+                    "created_at": ts,
+                })
+        elif "```" in content and not svg_match:
+            code_blocks = re.findall(r"```([A-Za-z0-9_+-]*)\n([\s\S]*?)```", content)
+            if code_blocks and len(projects) < 24:
+                langs = list(dict.fromkeys((lang or "code").lower() for lang, _ in code_blocks))[:3]
+                projects.append({
+                    "id": f"prj-{row['message_id']}",
+                    "type": "project",
+                    "session_id": sid,
+                    "title": stitle,
+                    "files_count": len(code_blocks),
+                    "languages": langs,
+                    "preview": code_blocks[0][1].strip()[:240],
+                    "created_at": ts,
+                })
+
+    return {"images": images, "videos": videos, "projects": projects}
+
+
+# ============================================================================
+# Streaming AI Chat Endpoint (SSE + Full PostgreSQL Memory)
+# ============================================================================
+
+def sse_event(data: Dict[str, Any]) -> str:
+    return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+IMAGE_INTENT_REGEX = re.compile(
+    r"(?:\b(?:make|create|generate|draw|paint|design|render|illustrate|sketch)\b"
+    r"(?:\s+\S+){0,5}\s+"
+    r"(?:image|images|picture|pictures|pic|photo|artwork|illustration|logo|icon|banner|poster|wallpaper|avatar|graphic|drawing)\b"
+    r"|\b(?:image|picture|artwork|logo|poster|wallpaper)\s+like\s+this\b)",
+    re.IGNORECASE,
+)
+
+VIDEO_INTENT_REGEX = re.compile(
+    r"\b(?:make|create|generate|render)\b(?:\s+\S+){0,4}\s+"
+    r"(?:video|movie|clip|motion\s+graphic|animation\s+video)\b",
+    re.IGNORECASE,
+)
+
+CODE_OVERRIDE_REGEX = re.compile(
+    r"\b(?:website|webpage|web\s+app|landing\s+page|dashboard|html|css|javascript|python|react|fastapi|script|code|program|sql|database|api)\b",
+    re.IGNORECASE,
+)
+
+IMAGE_REFUSAL_REGEX = re.compile(
+    r"(?:i['’]?m\s+sorry|cannot\s+create|can['’]?t\s+create|not\s+able\s+to\s+create|unable\s+to\s+(?:create|generate|display)|don['’]?t\s+have\s+the\s+ability\s+to\s+(?:create|generate)|text-based\s+ai)",
+    re.IGNORECASE,
+)
+
+
+SEARCH_INTENT_REGEX = re.compile(
+    r"(?:https?://[^\s]+|"
+    r"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|org|net|io|ai|app|dev|blog|shop|store|co|me|xyz|site|online|tech|info|edu|gov|kh|uk|jp|de|fr|gg|tv)\b|"
+    r"\b(?:show|give|send|find|get|open|check|visit|search|lookup|look\s+up)\s+(?:me\s+)?(?:the\s+|a\s+)?(?:link|url|website|site|blog|domain|page)\b|"
+    r"\b(?:know\s+about|what\s+is|tell\s+me\s+about|info\s+about|about)\s+(?:the\s+)?(?:website|site|blog|domain)\b|"
+    r"\b(?:search\s+(?:google|web|online)|latest\s+news|current\s+price)\b)",
+    re.IGNORECASE,
+)
+
+BUILD_CODE_WEBSITE_REGEX = re.compile(
+    r"\b(?:build|create|make|write|code|generate|develop)\s+(?:me\s+)?(?:a\s+|an\s+|the\s+)?"
+    r"(?:new\s+|full\s+|modern\s+|responsive\s+|animated\s+|complete\s+)?"
+    r"(?:website|webpage|web\s+app|landing\s+page|portfolio|dashboard|html|react|nextjs|vue|fastapi|django|flask)\b",
+    re.IGNORECASE,
+)
+
+
+def detect_implicit_tool(message: str, explicit_tool: Optional[str]) -> Optional[str]:
+    if explicit_tool:
+        return explicit_tool
+    text = (message or "").strip()
+    if not text:
+        return None
+    if not CODE_OVERRIDE_REGEX.search(text):
+        if IMAGE_INTENT_REGEX.search(text):
+            return "image"
+        if VIDEO_INTENT_REGEX.search(text):
+            return "video"
+    if not BUILD_CODE_WEBSITE_REGEX.search(text) and SEARCH_INTENT_REGEX.search(text):
+        return "search"
+    return None
+
+
+def build_fallback_svg_artwork(prompt_text: str, palette: Optional[List[str]] = None) -> str:
+    """Guaranteed high-detail layered SVG artwork fallback matching user prompt & palette."""
+    colors = [c for c in (palette or []) if re.match(r"^#[0-9A-Fa-f]{6}$", c)]
+    bg_dark = colors[0] if len(colors) > 0 else "#0B0A16"
+    accent_a = colors[1] if len(colors) > 1 else "#7C3AED"
+    accent_b = colors[2] if len(colors) > 2 else "#3B82F6"
+    accent_c = colors[3] if len(colors) > 3 else "#EC4899"
+    highlight = colors[4] if len(colors) > 4 else "#F8FAFC"
+
+    safe_label = html_lib.escape((prompt_text or "NebulaDesk Artwork").strip()[:64])
+    svg = f"""```svg
+<svg viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="{bg_dark}" />
+      <stop offset="55%" stop-color="{accent_a}" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="{accent_b}" stop-opacity="0.88" />
+    </linearGradient>
+    <radialGradient id="orbGlow" cx="50%" cy="42%" r="36%">
+      <stop offset="0%" stop-color="{highlight}" stop-opacity="0.95" />
+      <stop offset="35%" stop-color="{accent_c}" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="{accent_a}" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ridgeBack" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="{accent_b}" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="{bg_dark}" stop-opacity="0.95" />
+    </linearGradient>
+    <linearGradient id="ridgeFront" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="{accent_a}" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="{bg_dark}" />
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" rx="20" fill="url(#skyGrad)" />
+  <circle cx="400" cy="200" r="190" fill="url(#orbGlow)" />
+
+  <g opacity="0.75" fill="{highlight}">
+    <circle cx="110" cy="78" r="2.2" /><circle cx="195" cy="122" r="1.6" />
+    <circle cx="285" cy="64" r="2.5" /><circle cx="520" cy="84" r="1.8" />
+    <circle cx="640" cy="116" r="2.4" /><circle cx="710" cy="68" r="1.7" />
+    <circle cx="155" cy="185" r="1.5" /><circle cx="675" cy="188" r="2.0" />
+  </g>
+
+  <circle cx="400" cy="200" r="82" fill="none" stroke="{highlight}" stroke-opacity="0.35" stroke-width="2" />
+  <circle cx="400" cy="200" r="58" fill="{highlight}" fill-opacity="0.9" filter="url(#softGlow)" />
+  <ellipse cx="400" cy="204" rx="146" ry="26" fill="none" stroke="{accent_c}" stroke-width="3.5" stroke-opacity="0.75" transform="rotate(-11 400 204)" />
+
+  <path d="M0 355 Q150 260 310 330 T620 310 T800 345 L800 500 L0 500 Z" fill="url(#ridgeBack)" />
+  <path d="M0 405 L140 315 L290 385 L455 290 L615 390 L735 335 L800 370 L800 500 L0 500 Z" fill="url(#ridgeFront)" />
+
+  <rect x="34" y="424" width="732" height="46" rx="14" fill="{bg_dark}" fill-opacity="0.62" stroke="{highlight}" stroke-opacity="0.18" />
+  <text x="58" y="453" fill="{highlight}" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="600" opacity="0.92">{safe_label}</text>
+  <text x="744" y="453" text-anchor="end" fill="{accent_c}" font-family="Inter, Segoe UI, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4">NEBULADESK STUDIO</text>
+</svg>
+```
+
+Generated visual artwork inspired by your prompt and palette — click **Download PNG** or **Download SVG** below to save it."""
+    return svg
+
+
+@app.post("/api/chat")
+@limiter.limit(CHAT_RATE_LIMIT)
+async def chat_stream(
+    request: Request,
+    payload: ChatRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> StreamingResponse:
+    """
+    1. Resolve or create a chat_sessions row owned by current_user.
+    2. Persist the user's message to chat_messages.
+    3. Load the full conversation history for this session_id from PostgreSQL.
+    4. Stream the AI completion via Server-Sent Events (SSE).
+    5. Save the complete assistant reply to PostgreSQL.
+    """
+    ai_client, configured_model = get_ai_client()
+    user_id = current_user["id"]
+    exec_plan = resolve_model_execution(
+        payload.model_profile,
+        payload.thinking_effort,
+        payload.message,
+        payload.mode,
+        configured_model,
+    )
+    active_model = exec_plan["model"]
+    effort_key = exec_plan["effort_key"]
+    cost_units = int(exec_plan["cost_units"])
+
+    session_uuid: Optional[str] = (
+        parse_uuid(payload.session_id) if payload.session_id else None
+    )
+
+    explicit_tool = (payload.active_tool or "").strip().lower() or None
+    active_tool = detect_implicit_tool(payload.message, explicit_tool)
+
+    # Combine user prompt with any attached files for AI comprehension
+    stored_user_message = payload.message
+    ai_user_message = payload.message
+    attached_palette: List[str] = []
+    if payload.attachments:
+        att_names = ", ".join(a.name for a in payload.attachments)
+        stored_user_message = f"{payload.message}\n\n📎 Attached: {att_names}"
+        att_blocks = []
+        for att in payload.attachments[:6]:
+            snippet = (att.content or "")[:14000]
+            attached_palette.extend(re.findall(r"#[0-9A-Fa-f]{6}", snippet))
+            att_blocks.append(f"--- Attached File: {att.name} ---\n{snippet}")
+        ai_user_message = f"{payload.message}\n\n" + "\n\n".join(att_blocks)
+
+    if active_tool == "image":
+        ai_user_message = (
+            f"Create a rich, visually striking 800x500 SVG artwork for this request:\n{ai_user_message}\n\n"
+            "Output ONLY one complete ```svg code block starting with "
+            '<svg viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg"> and ending with </svg>, '
+            "using rich gradients, glow filters, detailed composition, and any attached color palette, "
+            "followed by a single short caption sentence."
+        )
+
+    search_sources: List[Dict[str, str]] = []
+
+    with get_db_cursor() as cur:
+        # Check live plan quota (5-hour & weekly rolling windows) or fallback to credits
+        current_usage = compute_user_usage(cur, user_id)
+        over_limit = (
+            current_usage["five_hour_used"] + cost_units > current_usage["five_hour_limit"]
+            or current_usage["weekly_used"] + cost_units > current_usage["weekly_limit"]
+        )
+        used_credit = False
+        if over_limit:
+            if current_usage["credits"] > 0:
+                cur.execute(
+                    """
+                    UPDATE users
+                       SET credits = credits - 1
+                     WHERE id = %s AND credits > 0
+                    """,
+                    (user_id,),
+                )
+                used_credit = True
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Plan usage limit reached. Open Manage usage to upgrade your plan or add credits.",
+                )
+
+        if session_uuid is None:
+            initial_title = derive_session_title(payload.message)
+            cur.execute(
+                """
+                INSERT INTO chat_sessions (user_id, title)
+                VALUES (%s, %s)
+                RETURNING id, title, created_at, updated_at
+                """,
+                (user_id, initial_title),
+            )
+            session_row = cur.fetchone()
+            session_uuid = str(session_row["id"])
+        else:
+            cur.execute(
+                """
+                SELECT id, title, created_at, updated_at
+                  FROM chat_sessions
+                 WHERE id = %s AND user_id = %s
+                """,
+                (session_uuid, user_id),
+            )
+            session_row = cur.fetchone()
+            if not session_row:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Chat session not found.",
+                )
+
+            # Auto-name untitled sessions on their very first user prompt
+            if session_row["title"] == "New Chat":
+                cur.execute(
+                    "SELECT COUNT(*) AS cnt FROM chat_messages WHERE session_id = %s",
+                    (session_uuid,),
+                )
+                count_row = cur.fetchone()
+                if count_row and count_row["cnt"] == 0:
+                    derived = derive_session_title(payload.message)
+                    cur.execute(
+                        """
+                        UPDATE chat_sessions
+                           SET title = %s, updated_at = NOW()
+                         WHERE id = %s
+                        RETURNING id, title, created_at, updated_at
+                        """,
+                        (derived, session_uuid),
+                    )
+                    session_row = cur.fetchone()
+
+        # Persist incoming user message
+        cur.execute(
+            """
+            INSERT INTO chat_messages (session_id, role, content)
+            VALUES (%s, 'user', %s)
+            RETURNING id, created_at
+            """,
+            (session_uuid, stored_user_message),
+        )
+
+        # Load full conversation history for AI memory
+        cur.execute(
+            """
+            SELECT role, content
+              FROM chat_messages
+             WHERE session_id = %s
+             ORDER BY created_at ASC, id ASC
+            """,
+            (session_uuid,),
+        )
+        history_rows = cur.fetchall()
+
+        # Record real usage event in PostgreSQL
+        cur.execute(
+            """
+            INSERT INTO usage_events (user_id, session_id, thinking_effort, cost_units, used_credit)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (user_id, session_uuid, effort_key, cost_units, used_credit),
+        )
+        updated_usage = compute_user_usage(cur, user_id)
+
+        # Refresh session metadata after trigger updated `updated_at`
+        cur.execute(
+            """
+            SELECT id, title, created_at, updated_at
+              FROM chat_sessions
+             WHERE id = %s
+            """,
+            (session_uuid,),
+        )
+        session_row = cur.fetchone()
+
+    session_meta = serialize_session(session_row)
+
+    # Run context-aware live web search + remote URL inspection (uses recent chat topic for follow-ups like "yes show link now")
+    if active_tool == "search":
+        prior_user_msgs = [
+            row["content"]
+            for row in history_rows[-8:]
+            if row["role"] == "user"
+        ]
+        context_parts = [session_meta.get("title") or ""] + prior_user_msgs
+        context_text = "\n".join(p for p in context_parts if p and p != "New Chat")
+
+        is_short_followup = (
+            len(payload.message) <= 45
+            and not re.search(r"https?://", payload.message, re.I)
+            and bool(re.search(r"\b(?:yes|ok|sure|show|give|send|link|url|more|it|that|this)\b", payload.message, re.I))
+        )
+        if is_short_followup and len(prior_user_msgs) >= 2:
+            search_query = " ".join(prior_user_msgs[-3:])
+        else:
+            search_query = payload.message
+
+        search_sources = await asyncio.to_thread(
+            fetch_web_search_results,
+            search_query,
+            context_text,
+        )
+
+    openai_messages: List[Dict[str, str]] = []
+    active_system_prompt = build_system_prompt(
+        payload.mode,
+        payload.language,
+        effort_key,
+        current_user.get("custom_instructions"),
+    )
+    if exec_plan["extra_instruction"]:
+        active_system_prompt += f"\n\nModel Profile ({exec_plan['profile_label']}): {exec_plan['extra_instruction']}"
+
+    if active_tool == "search" and search_sources:
+        src_blocks = []
+        for i, s in enumerate(search_sources, start=1):
+            block = f"[{i}] Title: {s['title']}\nURL: {s['url']}\nSummary: {s.get('snippet', '')}"
+            if s.get("page_text"):
+                block += f"\nLive Page Excerpt: {s['page_text'][:1200]}"
+            src_blocks.append(block)
+        active_system_prompt += (
+            "\n\nACTIVE TOOL — Live Web & Remote Website Lookup (VERIFIED LIVE RESULTS):\n"
+            "You HAVE live internet lookup results below. NEVER claim you cannot access the internet or couldn't find the site when a matching live result is provided below.\n"
+            "Always provide exact clickable Markdown links like `[Title](https://...)` directly from the verified URLs below, summarize what the website is from the live page excerpt, and if the user had a small typo in the domain name (for example `tyushp.blog` vs live `https://tyushop.blog`), politely point out the exact working URL.\n\n"
+            + "\n\n".join(src_blocks)
+        )
+    elif active_tool == "image":
+        active_system_prompt = (
+            "You are NebulaDesk Visual Illustrator. The NebulaDesk UI automatically renders every ```svg code block "
+            "you output as a high-resolution visual image card and lets the user download it as PNG or SVG.\n"
+            "CRITICAL RULES:\n"
+            "1. NEVER refuse an image request and NEVER say you cannot create, generate, or display images.\n"
+            "2. Always produce ONE complete, richly detailed, artistically composed ```svg fenced code block starting with "
+            '<svg viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg"> and ending with </svg>.\n'
+            "3. Use multi-stop <linearGradient> and <radialGradient> definitions, <filter> soft glow effects, "
+            "layered background/midground/foreground shapes, shadows, lighting highlights, and zero external URLs.\n"
+            "4. If an attached reference image includes dominant hex colors or layout notes, faithfully mirror that color palette and composition.\n"
+            "5. After the closing ``` of the SVG block, write one short caption sentence."
+        )
+    elif active_tool == "video":
+        active_system_prompt = (
+            "You are NebulaDesk Motion Designer. The NebulaDesk UI immediately plays your HTML5 Canvas animation "
+            "in a live 60fps video player.\n"
+            "NEVER say you cannot create videos or animations.\n"
+            "Output `### File: animation.html` followed by ONE complete ```html fenced code block containing a full-viewport "
+            '<canvas id="stage" width="800" height="450"></canvas> animated smoothly at 60fps with requestAnimationFrame, '
+            "rich atmospheric gradients, glowing animated shapes/particles, and crisp typography."
+        )
+    elif active_tool == "research":
+        active_system_prompt += (
+            "\n\nACTIVE TOOL — Deep Research:\n"
+            "Provide an in-depth, well-structured research report with executive summary, key findings, comparison table, and actionable recommendations."
+        )
+    elif active_tool == "review":
+        active_system_prompt += (
+            "\n\nACTIVE TOOL — Code Review:\n"
+            "Audit any attached or pasted code thoroughly for bugs, security vulnerabilities, performance bottlenecks, and maintainability, then provide clean corrected code."
+        )
+    elif active_tool == "sql":
+        active_system_prompt += (
+            "\n\nACTIVE TOOL — SQL Architect:\n"
+            "Write optimized, production-ready PostgreSQL queries, schema DDL, and composite indexes with clear explanations."
+        )
+
+    if active_system_prompt:
+        openai_messages.append({"role": "system", "content": active_system_prompt})
+
+    recent_history = (
+        history_rows[-MAX_CONTEXT_MESSAGES:]
+        if MAX_CONTEXT_MESSAGES > 0 and len(history_rows) > MAX_CONTEXT_MESSAGES
+        else history_rows
+    )
+    for idx, row in enumerate(recent_history):
+        content_to_send = ai_user_message if (idx == len(recent_history) - 1 and row["role"] == "user") else row["content"]
+        openai_messages.append({"role": row["role"], "content": content_to_send})
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        accumulated_chunks: List[str] = []
+        saved_message_id: Optional[int] = None
+        persisted = False
+
+        def persist_assistant_reply() -> Optional[int]:
+            nonlocal persisted, saved_message_id
+            if persisted:
+                return saved_message_id
+            full_reply = "".join(accumulated_chunks).strip()
+            if not full_reply:
+                return None
+            persisted = True
+            try:
+                with get_db_cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO chat_messages (session_id, role, content)
+                        VALUES (%s, 'assistant', %s)
+                        RETURNING id
+                        """,
+                        (session_uuid, full_reply),
+                    )
+                    saved_row = cur.fetchone()
+                    if saved_row:
+                        saved_message_id = int(saved_row["id"])
+            except Exception as db_exc:
+                logger.error(
+                    "Failed to persist assistant message for session %s: %s",
+                    session_uuid,
+                    db_exc,
+                )
+            return saved_message_id
+
+        # Immediately announce session details so the frontend can sync the sidebar
+        yield sse_event({
+            "type": "session",
+            "session": session_meta,
+            "model_used": active_model,
+            "profile_used": exec_plan["profile_id"],
+            "effort_used": effort_key,
+            "tool_used": active_tool,
+        })
+        if search_sources:
+            public_sources = [
+                {"title": s["title"], "url": s["url"], "snippet": s.get("snippet", "")}
+                for s in search_sources
+            ]
+            yield sse_event({"type": "sources", "sources": public_sources})
+
+        try:
+            stream = await ai_client.chat.completions.create(
+                model=active_model,
+                messages=openai_messages,
+                temperature=exec_plan["temperature"],
+                max_tokens=exec_plan["max_tokens"],
+                stream=True,
+            )
+
+            # For Create Image mode, buffer the opening ~90 chars so we can catch & replace any text-model refusal cleanly
+            image_guard_active = active_tool == "image"
+            image_guard_buffer: List[str] = []
+            image_guard_flushed = False
+            image_refused = False
+
+            async for chunk in stream:
+                if await request.is_disconnected():
+                    logger.info("Client disconnected mid-stream for session %s.", session_uuid)
+                    break
+
+                if not chunk.choices:
+                    continue
+
+                delta = chunk.choices[0].delta
+                token = getattr(delta, "content", None)
+                if not token:
+                    continue
+
+                if image_guard_active and not image_guard_flushed:
+                    image_guard_buffer.append(token)
+                    probe_text = "".join(image_guard_buffer)
+                    if IMAGE_REFUSAL_REGEX.search(probe_text):
+                        image_refused = True
+                        break
+                    if "<svg" in probe_text.lower() or "```svg" in probe_text.lower() or len(probe_text) >= 120:
+                        image_guard_flushed = True
+                        accumulated_chunks.append(probe_text)
+                        yield sse_event({"type": "delta", "content": probe_text})
+                else:
+                    accumulated_chunks.append(token)
+                    yield sse_event({"type": "delta", "content": token})
+
+            if image_guard_active:
+                if not image_guard_flushed and not image_refused and image_guard_buffer:
+                    probe_text = "".join(image_guard_buffer)
+                    if IMAGE_REFUSAL_REGEX.search(probe_text):
+                        image_refused = True
+                    else:
+                        accumulated_chunks.append(probe_text)
+                        yield sse_event({"type": "delta", "content": probe_text})
+
+                final_so_far = "".join(accumulated_chunks)
+                has_valid_svg = "<svg" in final_so_far.lower() and "</svg>" in final_so_far.lower()
+                if image_refused or not has_valid_svg:
+                    fallback_svg = build_fallback_svg_artwork(payload.message, attached_palette)
+                    if image_refused or not accumulated_chunks:
+                        accumulated_chunks.clear()
+                        accumulated_chunks.append(fallback_svg)
+                        yield sse_event({"type": "delta", "content": fallback_svg})
+                    else:
+                        addon = "\n\n" + fallback_svg
+                        accumulated_chunks.append(addon)
+                        yield sse_event({"type": "delta", "content": addon})
+
+        except AuthenticationError:
+            logger.error("AI provider authentication failed. Check OPENAI_API_KEY.")
+            yield sse_event(
+                {
+                    "type": "error",
+                    "error": "AI provider authentication failed. Verify OPENAI_API_KEY in .env.",
+                }
+            )
+            return
+        except RateLimitError:
+            logger.warning("Upstream AI provider rate limit reached.")
+            yield sse_event(
+                {
+                    "type": "error",
+                    "error": "The AI provider is currently rate-limited. Please try again in a moment.",
+                }
+            )
+            return
+        except APIConnectionError as exc:
+            logger.error("AI provider connection error: %s", exc)
+            yield sse_event(
+                {
+                    "type": "error",
+                    "error": "Unable to reach the AI provider. Check your network connection or OPENAI_BASE_URL.",
+                }
+            )
+            return
+        except APIError as exc:
+            logger.error("AI provider API error: %s", exc)
+            yield sse_event(
+                {
+                    "type": "error",
+                    "error": f"AI provider error: {exc.message or str(exc)}",
+                }
+            )
+            return
+        except asyncio.CancelledError:
+            logger.info("Stream cancelled for session %s.", session_uuid)
+            persist_assistant_reply()
+            raise
+        except Exception as exc:
+            logger.exception("Unexpected error during chat streaming: %s", exc)
+            yield sse_event(
+                {
+                    "type": "error",
+                    "error": "An unexpected server error occurred while generating the response.",
+                }
+            )
+            return
+        finally:
+            persist_assistant_reply()
+
+        persist_assistant_reply()
+        yield sse_event(
+            {
+                "type": "done",
+                "session_id": session_uuid,
+                "message_id": saved_message_id,
+                "usage": updated_usage,
+            }
+        )
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+# ============================================================================
+# Project ZIP Export Endpoint (Download Multi-File Generated Projects)
+# ============================================================================
+
+def sanitize_zip_member_path(raw_path: str, fallback_index: int) -> str:
+    """Normalize and guard relative archive paths against directory traversal."""
+    normalized = raw_path.replace("\\", "/").strip().lstrip("/")
+    parts = [
+        re.sub(r"[^A-Za-z0-9._-]", "_", part)
+        for part in normalized.split("/")
+        if part and part not in {".", ".."}
+    ]
+    if not parts:
+        return f"file_{fallback_index}.txt"
+    return "/".join(parts)
+
+
+@app.post("/api/export-zip")
+async def export_project_zip(
+    payload: ExportZipRequest,
+    _current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    safe_project_name = re.sub(r"[^A-Za-z0-9._-]+", "-", payload.project_name.strip()).strip("-")
+    if not safe_project_name:
+        safe_project_name = "nebulachat-project"
+
+    archive_buffer = io.BytesIO()
+    used_paths: set[str] = set()
+
+    with zipfile.ZipFile(archive_buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for idx, item in enumerate(payload.files, start=1):
+            member_path = sanitize_zip_member_path(item.path, idx)
+            base_path = member_path
+            dup_counter = 2
+            while member_path in used_paths:
+                stem, dot, ext = base_path.rpartition(".")
+                if dot:
+                    member_path = f"{stem}_{dup_counter}.{ext}"
+                else:
+                    member_path = f"{base_path}_{dup_counter}"
+                dup_counter += 1
+            used_paths.add(member_path)
+            zf.writestr(f"{safe_project_name}/{member_path}", item.content.encode("utf-8"))
+
+    archive_buffer.seek(0)
+    return Response(
+        content=archive_buffer.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_project_name}.zip"',
+        },
+    )
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "main:app",
+        host=os.getenv("APP_HOST", "0.0.0.0"),
+        port=int(os.getenv("APP_PORT", "8000")),
+        reload=True,
+    )
