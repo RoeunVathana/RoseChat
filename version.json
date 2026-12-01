@@ -1,19 +1,20 @@
 {
-  "version": "1.2.1",
-  "released_at": "2026-12-01",
-  "title": "NebulaDesk v1.2.1 — Autonomous AI Agents, Hub Artwork & Auto-New Chat",
+  "version": "1.2.2",
+  "released_at": "2026-12-02",
+  "title": "NebulaDesk v1.2.2 — Automatic PostgreSQL Schema Initialization",
   "notes": [
     "Autonomous multi-step AI Agent Engine (Plan -> Tool Call -> Observe -> Verified Report) with 6 sandboxed tools",
     "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents in PostgreSQL",
     "Auto-New Chat when switching sidebar functions (AI Agents, Students, Images, Videos, Library, Customise)",
     "Custom studio artwork images added to all 19 Students, Images & Videos Hub cards",
     "Windows taskbar app icon fixed (/favicon.ico, 256px PNG, Web App Manifest) & always-visible topbar profile avatar",
-    "Removed Admin shortcut from user top bar & resolved all Pyright/HTML/JS IDE diagnostics"
+    "Removed Admin shortcut from user top bar & resolved all Pyright/HTML/JS IDE diagnostics",
+    "Railway now applies the idempotent PostgreSQL schema before serving traffic and reports schema readiness in health checks"
   ],
   "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.0.0_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "8db5a1c02c45aec1a417dd394732b774cd0fcb6561860e302632f4830dc11ad8",
+    "main.py": "2081ecd15bee27ac328f9e836183c8a38182916c170ca15e966e42ba3ac46a8c",
     "index.html": "36999da9f6ca154a38f37e21c8ad6425b28265f649bfc3cb5815d9ad57d80116",
     "landing.html": "2da08c1dcc99451ad3ac87b246fed5a6f16ccc67f1423ea31b8fdd8f52b29157",
     "auth.html": "0d2ddbd9e5c94181e33b53f8ad7ed6d35562e4152e4e0bac7007ea8bffc92a54",

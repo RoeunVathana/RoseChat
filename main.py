@@ -454,6 +454,7 @@ USERNAME_REGEX = re.compile(r"^[\w .\-]{2,50}$", re.UNICODE)
 DB_POOL_MIN_CONN = max(1, int(os.getenv("DB_POOL_MIN_CONN", "1")))
 DB_POOL_MAX_CONN = max(DB_POOL_MIN_CONN, int(os.getenv("DB_POOL_MAX_CONN", "10")))
 db_pool: Optional[pool.ThreadedConnectionPool] = None
+_database_schema_ready = False
 
 
 def init_db_pool() -> Optional[pool.ThreadedConnectionPool]:
@@ -490,10 +491,11 @@ def init_db_pool() -> Optional[pool.ThreadedConnectionPool]:
 
 def close_db_pool() -> None:
     """Close all PostgreSQL connections cleanly on shutdown."""
-    global db_pool
+    global db_pool, _database_schema_ready
     if db_pool is not None:
         db_pool.closeall()
         db_pool = None
+        _database_schema_ready = False
         logger.info("PostgreSQL connection pool closed.")
 
 
@@ -535,6 +537,44 @@ def get_db_cursor() -> Generator[RealDictCursor, None, None]:
     finally:
         if conn is not None and active_pool is not None:
             active_pool.putconn(conn, close=bool(conn.closed))
+
+
+def ensure_database_schema() -> bool:
+    """Apply the idempotent PostgreSQL schema before serving application traffic."""
+    global _database_schema_ready
+    if _database_schema_ready:
+        return True
+
+    schema_path = BASE_DIR / "schema.sql"
+    if not schema_path.exists():
+        message = f"Database schema file is missing: {schema_path}"
+        if APP_ENV == "production":
+            raise RuntimeError(message)
+        logger.warning(message)
+        return False
+
+    try:
+        schema_sql = schema_path.read_text(encoding="utf-8")
+        if not schema_sql.strip():
+            raise RuntimeError("Database schema file is empty.")
+
+        with get_db_cursor() as cur:
+            # schema.sql is intentionally idempotent so this also upgrades an
+            # existing Railway database without deleting user data.
+            cur.execute(schema_sql)
+            # avatar_url is an application migration that is not required by
+            # the original standalone schema file.
+            ensure_admin_schema(cur)
+
+        _database_schema_ready = True
+        logger.info("PostgreSQL schema verified and ready.")
+        return True
+    except Exception as exc:
+        _database_schema_ready = False
+        logger.exception("Failed to initialize PostgreSQL schema: %s", exc)
+        if APP_ENV == "production":
+            raise RuntimeError("PostgreSQL schema initialization failed.") from exc
+        return False
 
 
 # ============================================================================
@@ -1133,6 +1173,7 @@ limiter = Limiter(key_func=get_remote_address, storage_uri=RATE_LIMIT_STORAGE_UR
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db_pool()
+    ensure_database_schema()
     try:
         await init_redis_pool()
         yield
@@ -1833,9 +1874,11 @@ async def health_check() -> Dict[str, Any]:
 
     redis_status = await redis_health()
     cfg = get_ai_config()
+    schema_status = "ready" if _database_schema_ready else "not_initialized"
     return {
-        "status": "ok" if db_ok and redis_status != "disconnected" else "degraded",
+        "status": "ok" if db_ok and schema_status == "ready" and redis_status != "disconnected" else "degraded",
         "database": "connected" if db_ok else "disconnected",
+        "schema": schema_status,
         "redis": redis_status,
         "serverless": SERVERLESS_MODE,
         "model": cfg["model"],
