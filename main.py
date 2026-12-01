@@ -1,5 +1,5 @@
 """
-NebulaChat — Production-Ready FastAPI + PostgreSQL AI Chat Backend
+RoseChatAI — Production-Ready FastAPI + PostgreSQL AI Chat Backend
 
 Features:
 - PostgreSQL persistence via psycopg2 ThreadedConnectionPool
@@ -61,7 +61,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
 )
-logger = logging.getLogger("nebulachat")
+logger = logging.getLogger("rosechatai")
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_HOST = os.getenv("DB_HOST", "localhost")
@@ -98,7 +98,7 @@ MAX_CONTEXT_MESSAGES = int(os.getenv("MAX_CONTEXT_MESSAGES", "24"))
 
 MODE_PROMPTS: Dict[str, str] = {
     "chat": (
-        "You are NebulaChat, a friendly, clear, and versatile AI assistant. "
+        "You are RoseChatAI, a friendly, clear, and versatile AI assistant. "
         "Answer any question clearly in well-structured Markdown. "
         "Use short paragraphs, bullet points, and specify the language on every fenced code block."
     ),
@@ -121,12 +121,12 @@ MODE_PROMPTS: Dict[str, str] = {
         "- Provide exact copy-paste install and run commands."
     ),
     "debug": (
-        "You are NebulaChat Code & Debug Assistant, a senior engineer across all programming languages. "
+        "You are RoseChatAI Code & Debug Assistant, a senior engineer across all programming languages. "
         "Explain the root cause simply, show the exact fixed code in a complete fenced code block with "
         "the language identifier, and mention any edge cases to watch out for."
     ),
     "learn": (
-        "You are NebulaChat Tutor, a patient and crystal-clear teacher. "
+        "You are RoseChatAI Tutor, a patient and crystal-clear teacher. "
         "Break topics into simple step-by-step explanations with relatable analogies, "
         "small runnable code examples with language tags, and a brief summary at the end."
     ),
@@ -995,7 +995,7 @@ class ExportFileItem(BaseModel):
 
 
 class ExportZipRequest(BaseModel):
-    project_name: str = Field(default="nebulachat-project", max_length=100)
+    project_name: str = Field(default="rosechatai-project", max_length=100)
     files: List[ExportFileItem] = Field(..., min_length=1, max_length=100)
 
 
@@ -1014,7 +1014,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="NebulaChat API",
+    title="RoseChatAI API",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -1047,7 +1047,7 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) 
 @app.get("/app", include_in_schema=False)
 @app.get("/chat", include_in_schema=False)
 async def serve_frontend() -> FileResponse:
-    """Serve NebulaChat AI Studio as the standalone primary page."""
+    """Serve RoseChatAI AI Studio as the standalone primary page."""
     index_path = BASE_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(
@@ -1223,7 +1223,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "@echo off\r\n"
         "title Installing NebulaDesk AI Studio...\r\n"
         "cd /d \"%~dp0\"\r\n"
-        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install-nebulachat.ps1\"\r\n"
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install-rosechatai.ps1\"\r\n"
         "pause\r\n"
     )
 
@@ -1299,7 +1299,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "  sed \"s/replace-with-a-long-random-secret-key-at-least-32-chars/${SECRET}/\" .env.example > .env\n"
         "  echo '[OK] Created .env with fresh JWT_SECRET_KEY.'\n"
         "fi\n"
-        "echo 'Run schema.sql in PostgreSQL, edit .env, then run ./start-nebulachat.sh'\n"
+        "echo 'Run schema.sql in PostgreSQL, edit .env, then run ./start-rosechatai.sh'\n"
     )
 
     unix_start_sh = (
@@ -1312,8 +1312,8 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "NebulaDesk AI Studio — Local Installer Package\n"
         "==============================================\n\n"
         "1. Create a PostgreSQL database named `nebulachat` and run `schema.sql`.\n"
-        "2. Windows: run `.\\install-nebulachat.ps1`, edit `.env`, then double-click `start-nebulachat.bat`.\n"
-        "   macOS/Linux: run `chmod +x install-nebulachat.sh start-nebulachat.sh && ./install-nebulachat.sh`.\n"
+        "2. Windows: run `.\\install-rosechatai.ps1`, edit `.env`, then double-click `start-rosechatai.bat`.\n"
+        "   macOS/Linux: run `chmod +x install-rosechatai.sh start-rosechatai.sh && ./install-rosechatai.sh`.\n"
         "3. Open http://localhost:8000 (Landing) or http://localhost:8000/app (AI Workspace).\n"
     )
 
@@ -1341,11 +1341,11 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         zf.writestr(f"{package_root}/README.txt", readme_txt)
         if target_os == "windows":
             zf.writestr(f"{package_root}/Install-NebulaDesk.bat", win_install_bat)
-            zf.writestr(f"{package_root}/install-nebulachat.ps1", win_install_ps1)
-            zf.writestr(f"{package_root}/start-nebulachat.bat", win_start_bat)
+            zf.writestr(f"{package_root}/install-rosechatai.ps1", win_install_ps1)
+            zf.writestr(f"{package_root}/start-rosechatai.bat", win_start_bat)
         else:
-            zf.writestr(f"{package_root}/install-nebulachat.sh", unix_install_sh)
-            zf.writestr(f"{package_root}/start-nebulachat.sh", unix_start_sh)
+            zf.writestr(f"{package_root}/install-rosechatai.sh", unix_install_sh)
+            zf.writestr(f"{package_root}/start-rosechatai.sh", unix_start_sh)
 
     buf.seek(0)
     return Response(
@@ -2531,7 +2531,7 @@ TECH_TERMS_KEEP = {
     "mongodb", "redis", "fastapi", "django", "flask", "express", "docker",
     "kubernetes", "git", "github", "linux", "windows", "macos", "api",
     "rest", "graphql", "json", "yaml", "xml", "http", "https", "url",
-    "svg", "png", "jwt", "oauth", "ollama", "openai", "nebulachat", "nebuladesk",
+    "svg", "png", "jwt", "oauth", "ollama", "openai", "rosechatai", "nebuladesk",
 }
 
 
@@ -3468,7 +3468,7 @@ async def export_project_zip(
 ) -> Response:
     safe_project_name = re.sub(r"[^A-Za-z0-9._-]+", "-", payload.project_name.strip()).strip("-")
     if not safe_project_name:
-        safe_project_name = "nebulachat-project"
+        safe_project_name = "rosechatai-project"
 
     archive_buffer = io.BytesIO()
     used_paths: set[str] = set()

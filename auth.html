@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Log in or sign up — NebulaChat</title>
+  <title>Log in or sign up — RoseChatAI</title>
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <link rel="icon" type="image/png" sizes="256x256" href="/nebuladesk-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -539,7 +539,7 @@
   <div class="page-shell">
     <!-- Top Bar: Brand + Dark/Light Mode Toggle -->
     <div class="auth-topbar">
-      <a href="/" class="top-brand">NebulaChat</a>
+      <a href="/" class="top-brand">RoseChatAI</a>
       <button id="authThemeToggle" type="button" class="theme-toggle-btn" title="Switch theme" aria-label="Toggle dark and light mode">
         <svg id="authSunIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="5" />
@@ -614,7 +614,7 @@
              ================================================================ -->
         <section id="paneLoginPassword" class="step-pane">
           <h1 class="auth-heading">Enter your password</h1>
-          <p id="welcomeBackSub" class="auth-subheading">Welcome back to NebulaChat</p>
+          <p id="welcomeBackSub" class="auth-subheading">Welcome back to RoseChatAI</p>
 
           <div class="locked-pill">
             <span id="loginEmailDisplay"></span>
@@ -897,7 +897,7 @@
             document.getElementById('loginEmailDisplay').textContent = email;
             document.getElementById('welcomeBackSub').textContent = data.display_name
               ? `Welcome back, ${data.display_name}`
-              : 'Welcome back to NebulaChat';
+              : 'Welcome back to RoseChatAI';
             showPane('login');
             setTimeout(() => document.getElementById('loginPasswordInput').focus(), 40);
           } else {
@@ -1092,7 +1092,7 @@
       document.getElementById('termsBtn').addEventListener('click', () => {
         document.getElementById('legalTitle').textContent = 'Terms of use';
         document.getElementById('legalBody').textContent =
-          'NebulaChat runs locally on your computer with your own PostgreSQL database and chosen AI model (local Ollama or external API). You retain full ownership of all code, prompts, and generated projects.';
+          'RoseChatAI runs locally on your computer with your own PostgreSQL database and chosen AI model (local Ollama or external API). You retain full ownership of all code, prompts, and generated projects.';
         legalModal.classList.add('open');
       });
       document.getElementById('privacyBtn').addEventListener('click', () => {

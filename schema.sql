@@ -1,5 +1,5 @@
 -- ============================================================================
--- NebulaChat — PostgreSQL Database Schema (pgAdmin Ready)
+-- RoseChatAI — PostgreSQL Database Schema (pgAdmin Ready)
 -- ============================================================================
 -- How to run in pgAdmin 4:
 --   1. Create a database (e.g., `nebulachat`).

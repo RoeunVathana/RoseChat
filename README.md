@@ -25,5 +25,5 @@ A full-stack, local-first AI chat, multi-language project builder, live web look
    pip install -r requirements.txt
    uvicorn main:app --host 0.0.0.0 --port 8000 --reload
    ```
-4. Open `http://localhost:8000` (NebulaChat AI Studio) or `http://localhost:8000/landing` (Standalone Product & Download Page).
+4. Open `http://localhost:8000` (RoseChatAI AI Studio) or `http://localhost:8000/landing` (Standalone Product & Download Page).
 

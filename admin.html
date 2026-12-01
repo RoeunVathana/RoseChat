@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NebulaChat — AI Admin Control Center</title>
+  <title>RoseChatAI — AI Admin Control Center</title>
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <link rel="icon" type="image/png" sizes="256x256" href="/nebuladesk-icon.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -647,7 +647,7 @@
         <button type="submit" class="btn btn-primary" style="height:42px;width:100%;margin-top:4px;">Sign In to Admin Dashboard</button>
       </form>
       <div style="text-align:center;margin-top:16px;">
-        <a href="/" style="font-size:13px;color:var(--text-sec);text-decoration:underline;">&larr; Return to NebulaChat</a>
+        <a href="/" style="font-size:13px;color:var(--text-sec);text-decoration:underline;">&larr; Return to RoseChatAI</a>
       </div>
     </div>
   </div>
@@ -662,7 +662,7 @@
           <div class="brand-shield">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
-          <span>NebulaChat</span>
+          <span>RoseChatAI</span>
         </div>
         <span class="admin-tag">Admin</span>
       </div>
@@ -1228,7 +1228,7 @@
               <div class="card-head">
                 <div>
                   <div class="card-title">Publish New Version Alert to All Users</div>
-                  <div class="card-sub">When you publish a higher version (e.g. 1.2.0), every user's NebulaChat app immediately alerts them to update safely without losing saved data.</div>
+                  <div class="card-sub">When you publish a higher version (e.g. 1.2.0), every user's RoseChatAI app immediately alerts them to update safely without losing saved data.</div>
                 </div>
               </div>
               <div style="display:grid;grid-template-columns:180px 1fr;gap:12px;margin-bottom:12px;">
@@ -1502,7 +1502,7 @@
           const blob = new Blob([JSON.stringify(d.events, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = 'nebulachat-admin-audit.json';
+          a.download = 'rosechatai-admin-audit.json';
           a.click();
           toast('Exported audit logs.');
         });
