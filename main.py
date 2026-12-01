@@ -48,6 +48,7 @@ from psycopg2 import errors as pg_errors
 from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field, field_validator
+from redis.asyncio import Redis
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -71,6 +72,13 @@ DB_PORT = int(os.getenv("DB_PORT", "5432"))
 DB_NAME = os.getenv("DB_NAME", "nebulachat")
 DB_USER = os.getenv("DB_USER", "postgres")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+
+REDIS_URL = (os.getenv("REDIS_URL", "").strip() or os.getenv("REDIS_PRIVATE_URL", "").strip())
+REDIS_MAX_CONNECTIONS = max(2, int(os.getenv("REDIS_MAX_CONNECTIONS", "20")))
+REDIS_CONNECT_TIMEOUT = max(1.0, float(os.getenv("REDIS_CONNECT_TIMEOUT", "5")))
+REDIS_SOCKET_TIMEOUT = max(0.5, float(os.getenv("REDIS_SOCKET_TIMEOUT", "2")))
+REDIS_REQUIRED = os.getenv("REDIS_REQUIRED", "false").strip().lower() in {"1", "true", "yes", "on"}
+SERVERLESS_MODE = os.getenv("SERVERLESS_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 APP_ENV = os.getenv("APP_ENV", "").strip().lower()
 if not APP_ENV:
@@ -432,6 +440,10 @@ if CORS_ORIGINS_RAW == "*" and APP_ENV == "production":
     CORS_ORIGINS_RAW = os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app")
 CORS_ORIGINS = [o.strip().rstrip("/") for o in CORS_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
 
+# Redis-backed rate limiting is shared across Railway replicas. Keep an in-memory
+# limiter for local development when Redis is intentionally not configured.
+RATE_LIMIT_STORAGE_URI = os.getenv("RATE_LIMIT_STORAGE_URI", "").strip() or (REDIS_URL or "memory://")
+
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 USERNAME_REGEX = re.compile(r"^[\w .\-]{2,50}$", re.UNICODE)
 
@@ -439,6 +451,8 @@ USERNAME_REGEX = re.compile(r"^[\w .\-]{2,50}$", re.UNICODE)
 # PostgreSQL Connection Pool
 # ============================================================================
 
+DB_POOL_MIN_CONN = max(1, int(os.getenv("DB_POOL_MIN_CONN", "1")))
+DB_POOL_MAX_CONN = max(DB_POOL_MIN_CONN, int(os.getenv("DB_POOL_MAX_CONN", "10")))
 db_pool: Optional[pool.ThreadedConnectionPool] = None
 
 
@@ -450,15 +464,15 @@ def init_db_pool() -> Optional[pool.ThreadedConnectionPool]:
     try:
         if DATABASE_URL:
             db_pool = pool.ThreadedConnectionPool(
-                minconn=2,
-                maxconn=20,
+                minconn=DB_POOL_MIN_CONN,
+                maxconn=DB_POOL_MAX_CONN,
                 dsn=DATABASE_URL,
                 connect_timeout=5,
             )
         else:
             db_pool = pool.ThreadedConnectionPool(
-                minconn=2,
-                maxconn=20,
+                minconn=DB_POOL_MIN_CONN,
+                maxconn=DB_POOL_MAX_CONN,
                 host=DB_HOST,
                 port=DB_PORT,
                 dbname=DB_NAME,
@@ -521,6 +535,77 @@ def get_db_cursor() -> Generator[RealDictCursor, None, None]:
     finally:
         if conn is not None and active_pool is not None:
             active_pool.putconn(conn, close=bool(conn.closed))
+
+
+# ============================================================================
+# Redis Connection Pool
+# ============================================================================
+
+redis_client: Optional[Redis] = None
+redis_available = False
+
+
+async def init_redis_pool() -> Optional[Redis]:
+    """Create and verify one async Redis pool per application process.
+
+    The client is lazy at the network level, but the startup ping catches bad
+    Railway variables early. Optional Redis keeps local development working;
+    REDIS_REQUIRED=true makes a production deployment fail closed if Redis is down.
+    """
+    global redis_client, redis_available
+    if redis_client is not None and redis_available:
+        return redis_client
+    if not REDIS_URL:
+        redis_available = False
+        return None
+
+    try:
+        redis_client = Redis.from_url(
+            REDIS_URL,
+            encoding="utf-8",
+            decode_responses=True,
+            max_connections=REDIS_MAX_CONNECTIONS,
+            socket_connect_timeout=REDIS_CONNECT_TIMEOUT,
+            socket_timeout=REDIS_SOCKET_TIMEOUT,
+            health_check_interval=30,
+            retry_on_timeout=True,
+        )
+        await redis_client.ping()
+        redis_available = True
+        logger.info("Connected to Redis connection pool (max=%s).", REDIS_MAX_CONNECTIONS)
+        return redis_client
+    except Exception as exc:
+        redis_available = False
+        logger.error("Failed to initialize Redis connection pool: %s", exc)
+        await close_redis_pool()
+        if REDIS_REQUIRED:
+            raise RuntimeError("REDIS_REQUIRED=true but Redis is unavailable.") from exc
+        return None
+
+
+async def close_redis_pool() -> None:
+    """Close the async Redis client and its pool on process shutdown."""
+    global redis_client, redis_available
+    if redis_client is not None:
+        await redis_client.aclose()
+        redis_client = None
+    redis_available = False
+    logger.info("Redis connection pool closed.")
+
+
+async def redis_health() -> str:
+    """Return disabled, connected, or disconnected without failing health checks."""
+    if not REDIS_URL:
+        return "disabled"
+    client = await init_redis_pool()
+    if client is None:
+        return "disconnected"
+    try:
+        await client.ping()
+        return "connected"
+    except Exception as exc:
+        logger.warning("Redis health check failed: %s", exc)
+        return "disconnected"
 
 
 # ============================================================================
@@ -1042,14 +1127,18 @@ class ExportZipRequest(BaseModel):
 # FastAPI Application, Rate Limiter & Lifespan
 # ============================================================================
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=get_remote_address, storage_uri=RATE_LIMIT_STORAGE_URI)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db_pool()
-    yield
-    close_db_pool()
+    try:
+        await init_redis_pool()
+        yield
+    finally:
+        await close_redis_pool()
+        close_db_pool()
 
 
 app = FastAPI(
@@ -1742,10 +1831,13 @@ async def health_check() -> Dict[str, Any]:
     except Exception:
         db_ok = False
 
+    redis_status = await redis_health()
     cfg = get_ai_config()
     return {
-        "status": "ok" if db_ok else "degraded",
+        "status": "ok" if db_ok and redis_status != "disconnected" else "degraded",
         "database": "connected" if db_ok else "disconnected",
+        "redis": redis_status,
+        "serverless": SERVERLESS_MODE,
         "model": cfg["model"],
         "ai_configured": bool(cfg["api_key"] and cfg["api_key"] != "sk-your-openai-api-key-here"),
     }

@@ -5,6 +5,7 @@ python-dotenv>=1.0.1
 passlib[bcrypt]>=1.7.4
 pyjwt>=2.9.0
 slowapi>=0.1.9
+redis>=5.2.0
 openai>=1.55.0
 ddgs>=9.0.0
 

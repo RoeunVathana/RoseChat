@@ -1,0 +1,86 @@
+name: CI / CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rosechat-production
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate application
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+
+      - name: Compile Python
+        run: python -m compileall -q .
+
+      - name: Validate HTML inline scripts
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          for (const file of ['index.html', 'admin.html', 'auth.html', 'landing.html']) {
+            const source = fs.readFileSync(file, 'utf8');
+            const scripts = [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+            for (const script of scripts) new vm.Script(script[1], { filename: file });
+          }
+          console.log('html-script-syntax-ok');
+          NODE
+
+      - name: Verify update manifest hashes
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("version.json").read_text(encoding="utf-8"))["sha256"]
+          mismatches = []
+          for filename, expected in manifest.items():
+              actual = hashlib.sha256(Path(filename).read_bytes()).hexdigest()
+              if actual != expected:
+                  mismatches.append(f"{filename}: {actual} != {expected}")
+          if mismatches:
+              raise SystemExit("\n".join(mismatches))
+          print("sha256-manifest-ok")
+          PY
+
+      - name: Check whitespace
+        run: git diff --check
+
+  deploy:
+    name: Deploy to Railway
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.RAILWAY_TOKEN != ''
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Deploy with Railway CLI
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ secrets.RAILWAY_PROJECT_ID }}
+          RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
+        run: npx --yes @railway/cli@latest up --ci --service "$RAILWAY_SERVICE_ID"
