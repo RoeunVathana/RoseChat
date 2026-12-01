@@ -1135,37 +1135,63 @@ async def serve_favicon() -> FileResponse:
 
 @app.get("/nebuladesk-icon.png", include_in_schema=False)
 async def serve_app_icon_png() -> FileResponse:
-    """Serve the 256x256 PNG NebulaDesk icon for PWA/Desktop window & taskbar."""
+    """Serve the 256x256 PNG RoseChatAI icon for PWA/Desktop window & taskbar."""
     png_path = BASE_DIR / "assets" / "nebuladesk-icon.png"
     if not png_path.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PNG icon not found.")
     return FileResponse(
         png_path,
         media_type="image/png",
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/assets/rosechatai-mark.png", include_in_schema=False)
+async def serve_rose_mark_png() -> FileResponse:
+    """Serve the transparent RoseChatAI circuit-rose emblem."""
+    png_path = BASE_DIR / "assets" / "rosechatai-mark.png"
+    if not png_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logo mark not found.")
+    return FileResponse(
+        png_path,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/assets/rosechatai-logo.png", include_in_schema=False)
+async def serve_rose_logo_png() -> FileResponse:
+    """Serve the full horizontal RoseChatAI logo."""
+    png_path = BASE_DIR / "assets" / "rosechatai-logo.png"
+    if not png_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Full logo not found.")
+    return FileResponse(
+        png_path,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=3600"},
     )
 
 
 @app.get("/manifest.json", include_in_schema=False)
 async def serve_web_manifest() -> JSONResponse:
-    """Serve Web App Manifest so Chrome/Edge --app mode displays NebulaDesk's icon & title."""
+    """Serve Web App Manifest so Chrome/Edge --app mode displays RoseChatAI's icon & title."""
     return JSONResponse(
         content={
-            "name": "NebulaDesk AI Studio",
-            "short_name": "NebulaDesk",
+            "name": "RoseChatAI Studio",
+            "short_name": "RoseChatAI",
             "start_url": "/",
             "display": "standalone",
             "background_color": "#09080C",
-            "theme_color": "#7C3AED",
+            "theme_color": "#E11D48",
             "icons": [
                 {
-                    "src": "/nebuladesk-icon.png",
+                    "src": "/nebuladesk-icon.png?v=2",
                     "sizes": "256x256",
                     "type": "image/png",
                     "purpose": "any maskable",
                 },
                 {
-                    "src": "/favicon.ico",
+                    "src": "/favicon.ico?v=2",
                     "sizes": "16x16 32x32 48x48 64x64 128x128 256x256",
                     "type": "image/x-icon",
                 },
@@ -4673,6 +4699,8 @@ UPDATABLE_APP_FILES = [
     "requirements.txt",
     "version.json",
     "assets/nebuladesk-icon.png",
+    "assets/rosechatai-mark.png",
+    "assets/rosechatai-logo.png",
     "assets/cards/student_syllabus.jpg",
     "assets/cards/student_explore.jpg",
     "assets/cards/student_quiz.jpg",

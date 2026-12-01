@@ -34,6 +34,8 @@ PAYLOAD_FILES = [
     ".env.example",
     "nebuladesk.ico",
     "assets/nebuladesk-icon.png",
+    "assets/rosechatai-mark.png",
+    "assets/rosechatai-logo.png",
     "launch-nebuladesk.ps1",
     "launch-nebuladesk.vbs",
 ]
