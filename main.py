@@ -134,19 +134,30 @@ MODE_PROMPTS: Dict[str, str] = {
 
 
 PLANS: Dict[str, Dict[str, Any]] = {
-    "go": {
-        "id": "go",
-        "name": "Go",
+    "gold": {
+        "id": "gold",
+        "name": "Gold",
         "scope": "personal",
-        "price": 5,
-        "five_hour_limit": 40,
-        "weekly_limit": 250,
+        "price": 0,
+        "is_free": True,
+        "five_hour_limit": 60,
+        "weekly_limit": 400,
+    },
+    "go": {
+        "id": "gold",
+        "name": "Gold",
+        "scope": "personal",
+        "price": 0,
+        "is_free": True,
+        "five_hour_limit": 60,
+        "weekly_limit": 400,
     },
     "plus": {
         "id": "plus",
         "name": "Plus",
         "scope": "personal",
         "price": 20,
+        "is_free": False,
         "five_hour_limit": 120,
         "weekly_limit": 800,
     },
@@ -155,6 +166,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "name": "Pro",
         "scope": "personal",
         "price": 100,
+        "is_free": False,
         "pro_tier": 100,
         "five_hour_limit": 500,
         "weekly_limit": 4000,
@@ -164,6 +176,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "name": "Pro",
         "scope": "personal",
         "price": 200,
+        "is_free": False,
         "pro_tier": 200,
         "five_hour_limit": 1200,
         "weekly_limit": 10000,
@@ -173,6 +186,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "name": "Pro",
         "scope": "personal",
         "price": 500,
+        "is_free": False,
         "pro_tier": 500,
         "five_hour_limit": 3500,
         "weekly_limit": 30000,
@@ -182,6 +196,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "name": "Team",
         "scope": "business",
         "price": 25,
+        "is_free": False,
         "five_hour_limit": 250,
         "weekly_limit": 1800,
     },
@@ -190,6 +205,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "name": "Business",
         "scope": "business",
         "price": 60,
+        "is_free": False,
         "five_hour_limit": 800,
         "weekly_limit": 6000,
     },
@@ -198,6 +214,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "name": "Enterprise",
         "scope": "business",
         "price": 150,
+        "is_free": False,
         "five_hour_limit": 3000,
         "weekly_limit": 25000,
     },
@@ -333,7 +350,7 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
         (user_id,),
     )
     user_row = cur.fetchone()
-    plan_id = (user_row["plan_id"] if user_row and user_row["plan_id"] in PLANS else "plus")
+    plan_id = (user_row["plan_id"] if user_row and user_row["plan_id"] in PLANS else "gold")
     plan = PLANS[plan_id]
     credits = int(user_row["credits"]) if user_row and user_row["credits"] is not None else 0
 
@@ -2136,6 +2153,13 @@ async def update_plan(
             detail="Invalid plan selected.",
         )
 
+    # STRICT PAYMENT PROTECTION: Only Gold (free plan) can be activated without payment!
+    if not plan.get("is_free", False) and float(plan.get("price", 0)) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"{plan['name']} (${plan['price']}/mo) requires verified payment via Visa Card or KHQR Bakong.",
+        )
+
     with get_db_cursor() as cur:
         cur.execute(
             """
@@ -2143,14 +2167,14 @@ async def update_plan(
                SET plan_id = %s,
                    plan_scope = %s,
                    plan_updated_at = NOW()
-             WHERE id = %s
+              WHERE id = %s
             """,
             (plan["id"], plan["scope"], current_user["id"]),
         )
         usage = compute_user_usage(cur, current_user["id"])
 
     return {
-        "message": f"Switched to {plan['name']} (${plan['price']}/month).",
+        "message": f"Activated {plan['name']} Plan (FREE — $0/month)!",
         "usage": usage,
     }
 
@@ -2160,6 +2184,13 @@ async def add_credits(
     payload: AddCreditsRequest,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    # STRICT PAYMENT PROTECTION: Credits require Visa Card / KHQR Bakong checkout (admins may bypass)
+    if not current_user.get("is_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="Credit top-ups require verified payment via Visa Card or KHQR Bakong.",
+        )
+
     with get_db_cursor() as cur:
         cur.execute(
             """
@@ -5777,6 +5808,623 @@ async def run_autonomous_ai_agent(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+# ============================================================================
+# Protected Payment Gateway: KHQR Bakong (EMVCo) & Visa / Mastercard Checkout
+# ============================================================================
+
+CREDIT_PACKS: Dict[str, Dict[str, Any]] = {
+    "credits_50": {"id": "credits_50", "label": "50 Extra Credits Pack", "credits": 50, "price": 5.0},
+    "credits_200": {"id": "credits_200", "label": "200 Extra Credits Pack", "credits": 200, "price": 15.0},
+}
+
+
+class CreatePaymentOrderRequest(BaseModel):
+    target_type: str = Field(default="plan")  # "plan" or "credits"
+    target_key: str = Field(..., min_length=2, max_length=60)
+    payment_method: str = Field(default="khqr_bakong")  # "khqr_bakong" or "visa_card"
+
+
+class SubmitCardPaymentRequest(BaseModel):
+    order_id: str = Field(..., min_length=10, max_length=64)
+    cardholder_name: str = Field(..., min_length=2, max_length=120)
+    card_number: str = Field(..., min_length=13, max_length=24)
+    expiry: str = Field(..., min_length=4, max_length=7)
+    cvc: str = Field(..., min_length=3, max_length=4)
+
+
+class SubmitBakongReceiptRequest(BaseModel):
+    order_id: str = Field(..., min_length=10, max_length=64)
+    payer_reference: str = Field(default="", max_length=160)
+
+
+class AdminPaymentDecisionRequest(BaseModel):
+    action: str = Field(...)  # "approve" or "reject"
+    admin_note: str = Field(default="", max_length=300)
+
+
+class AdminPaymentConfigRequest(BaseModel):
+    bakong_account_id: str = Field(..., min_length=3, max_length=120)
+    bakong_merchant_name: str = Field(default="RoseChatAI", min_length=2, max_length=60)
+    bakong_city: str = Field(default="Phnom Penh", min_length=2, max_length=40)
+    usd_to_khr: int = Field(default=4100, ge=3500, le=5000)
+
+
+def ensure_payments_schema(cur: Any) -> None:
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS payment_orders (
+            id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            order_ref       VARCHAR(40)   NOT NULL UNIQUE,
+            user_id         UUID          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            target_type     VARCHAR(24)   NOT NULL DEFAULT 'plan',
+            target_key      VARCHAR(60)   NOT NULL,
+            target_label    VARCHAR(140)  NOT NULL,
+            amount_usd      NUMERIC(10,2) NOT NULL DEFAULT 0,
+            amount_khr      INTEGER       NOT NULL DEFAULT 0,
+            payment_method  VARCHAR(32)   NOT NULL DEFAULT 'khqr_bakong',
+            khqr_payload    TEXT          NOT NULL DEFAULT '',
+            khqr_md5        VARCHAR(64)   NOT NULL DEFAULT '',
+            card_brand      VARCHAR(32)   NOT NULL DEFAULT '',
+            card_last4      VARCHAR(8)    NOT NULL DEFAULT '',
+            payer_reference VARCHAR(160)  NOT NULL DEFAULT '',
+            status          VARCHAR(24)   NOT NULL DEFAULT 'pending',
+            admin_note      TEXT          NOT NULL DEFAULT '',
+            created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+            verified_at     TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS idx_payment_orders_user_created
+            ON payment_orders (user_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_payment_orders_status_created
+            ON payment_orders (status, created_at DESC);
+        """
+    )
+
+
+def _emv_tlv(tag: str, value: str) -> str:
+    return f"{tag}{len(value):02d}{value}"
+
+
+def _crc16_ccitt_false(payload: str) -> str:
+    crc = 0xFFFF
+    for b in payload.encode("utf-8"):
+        crc ^= b << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return f"{crc:04X}"
+
+
+def get_payment_gateway_config() -> Dict[str, Any]:
+    cfg: Dict[str, Any] = {
+        "bakong_account_id": os.getenv("BAKONG_ACCOUNT_ID", "rosechatai@aba").strip() or "rosechatai@aba",
+        "bakong_merchant_name": os.getenv("BAKONG_MERCHANT_NAME", "RoseChatAI").strip() or "RoseChatAI",
+        "bakong_city": os.getenv("BAKONG_CITY", "Phnom Penh").strip() or "Phnom Penh",
+        "usd_to_khr": int(os.getenv("USD_TO_KHR", "4100") or "4100"),
+        "bakong_api_configured": bool(os.getenv("BAKONG_API_TOKEN", "").strip()),
+        "stripe_configured": bool(os.getenv("STRIPE_SECRET_KEY", "").strip()),
+    }
+    try:
+        with get_db_cursor() as cur:
+            ensure_admin_schema(cur)
+            cur.execute(
+                "SELECT key, value FROM admin_settings WHERE key IN ('bakong_account_id','bakong_merchant_name','bakong_city','usd_to_khr')"
+            )
+            for row in cur.fetchall():
+                k = row["key"]
+                v = (row["value"] or "").strip()
+                if not v:
+                    continue
+                if k == "usd_to_khr":
+                    try:
+                        cfg[k] = int(v)
+                    except ValueError:
+                        pass
+                else:
+                    cfg[k] = v
+    except Exception:
+        pass
+    return cfg
+
+
+def build_bakong_khqr_payload(
+    bakong_account_id: str,
+    merchant_name: str,
+    merchant_city: str,
+    amount_usd: float,
+    order_ref: str,
+) -> tuple[str, str]:
+    """Build a valid EMVCo / National Bank of Cambodia Bakong KHQR payload string + MD5 hash."""
+    import hashlib as _hl
+
+    acct = (bakong_account_id or "rosechatai@aba").strip()[:32]
+    mname = re.sub(r"[^A-Za-z0-9 ._-]", "", (merchant_name or "RoseChatAI").strip())[:25] or "RoseChatAI"
+    mcity = re.sub(r"[^A-Za-z0-9 ._-]", "", (merchant_city or "Phnom Penh").strip())[:15] or "Phnom Penh"
+    amt_str = f"{amount_usd:.2f}"
+    bill_ref = re.sub(r"[^A-Za-z0-9-]", "", order_ref)[:25]
+
+    # Tag 29: Bakong Individual / Merchant Account Information
+    tag29 = _emv_tlv("29", _emv_tlv("00", acct))
+    # Tag 62: Additional Data Field Template (Bill Number + Store Label)
+    tag62 = _emv_tlv("62", _emv_tlv("01", bill_ref) + _emv_tlv("07", "RoseChatAI"))
+    # Tag 99: Timestamp (optional in dynamic KHQR)
+    ts_ms = str(int(datetime.now(timezone.utc).timestamp() * 1000))
+    exp_ms = str(int((datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp() * 1000))
+    tag99 = _emv_tlv("99", _emv_tlv("00", ts_ms) + _emv_tlv("01", exp_ms))
+
+    body = (
+        _emv_tlv("00", "01")         # Payload Format Indicator
+        + _emv_tlv("01", "12")       # Dynamic QR
+        + tag29                      # Bakong Account ID
+        + _emv_tlv("52", "5999")     # Merchant Category Code
+        + _emv_tlv("53", "840")      # Currency: USD (840)
+        + _emv_tlv("54", amt_str)    # Transaction Amount
+        + _emv_tlv("58", "KH")       # Country Code: Cambodia
+        + _emv_tlv("59", mname)      # Merchant Name
+        + _emv_tlv("60", mcity)      # Merchant City
+        + tag62
+        + tag99
+        + "6304"                     # CRC Tag + Length
+    )
+    full_qr = body + _crc16_ccitt_false(body)
+    md5_hex = _hl.md5(full_qr.encode("utf-8")).hexdigest()
+    return full_qr, md5_hex
+
+
+def _luhn_check(digits: str) -> bool:
+    if not digits.isdigit() or not (13 <= len(digits) <= 19):
+        return False
+    total = 0
+    rev = digits[::-1]
+    for idx, ch in enumerate(rev):
+        n = int(ch)
+        if idx % 2 == 1:
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
+
+
+def _detect_card_brand(digits: str) -> str:
+    if digits.startswith("4"):
+        return "Visa"
+    if re.match(r"^(?:5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)", digits):
+        return "Mastercard"
+    if re.match(r"^3[47]", digits):
+        return "Amex"
+    return "Card"
+
+
+def _apply_paid_order_benefits(cur: Any, order_row: Mapping[str, Any]) -> Dict[str, Any]:
+    """Unlock the purchased plan or credits for the user inside PostgreSQL."""
+    uid = str(order_row["user_id"])
+    ttype = str(order_row["target_type"])
+    tkey = str(order_row["target_key"])
+    if ttype == "credits":
+        pack = CREDIT_PACKS.get(tkey)
+        amt = int(pack["credits"]) if pack else 50
+        cur.execute("UPDATE users SET credits = credits + %s WHERE id = %s", (amt, uid))
+    else:
+        plan = PLANS.get(tkey)
+        if plan:
+            cur.execute(
+                """
+                UPDATE users
+                   SET plan_id = %s,
+                       plan_scope = %s,
+                       plan_updated_at = NOW()
+                 WHERE id = %s
+                """,
+                (plan["id"], plan["scope"], uid),
+            )
+    return compute_user_usage(cur, uid)
+
+
+def _serialize_payment_order(row: Mapping[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "order_ref": row["order_ref"],
+        "user_id": str(row["user_id"]),
+        "username": row.get("username"),
+        "email": row.get("email"),
+        "target_type": row["target_type"],
+        "target_key": row["target_key"],
+        "target_label": row["target_label"],
+        "amount_usd": float(row["amount_usd"] or 0),
+        "amount_khr": int(row["amount_khr"] or 0),
+        "payment_method": row["payment_method"],
+        "khqr_payload": row["khqr_payload"],
+        "khqr_md5": row["khqr_md5"],
+        "card_brand": row["card_brand"],
+        "card_last4": row["card_last4"],
+        "payer_reference": row["payer_reference"],
+        "status": row["status"],
+        "admin_note": row["admin_note"],
+        "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
+        "verified_at": row["verified_at"].isoformat() if row.get("verified_at") else None,
+    }
+
+
+@app.get("/api/payments/orders")
+async def list_my_payment_orders(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            """
+            SELECT *
+              FROM payment_orders
+             WHERE user_id = %s
+             ORDER BY created_at DESC
+             LIMIT 20
+            """,
+            (current_user["id"],),
+        )
+        rows = cur.fetchall()
+    return {
+        "orders": [_serialize_payment_order(r) for r in rows],
+        "gateway": get_payment_gateway_config(),
+    }
+
+
+@app.post("/api/payments/create-order", status_code=status.HTTP_201_CREATED)
+async def create_payment_order(
+    payload: CreatePaymentOrderRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    method = payload.payment_method.strip().lower()
+    if method not in {"khqr_bakong", "visa_card"}:
+        raise HTTPException(status_code=400, detail="Payment method must be 'khqr_bakong' or 'visa_card'.")
+
+    target_type = payload.target_type.strip().lower()
+    if target_type == "credits":
+        pack = CREDIT_PACKS.get(payload.target_key)
+        if not pack:
+            raise HTTPException(status_code=400, detail="Invalid credits pack.")
+        amount_usd = float(pack["price"])
+        target_label = str(pack["label"])
+    else:
+        target_type = "plan"
+        plan = PLANS.get(payload.target_key)
+        if not plan:
+            raise HTTPException(status_code=400, detail="Invalid subscription plan.")
+        if plan.get("is_free", False) or float(plan["price"]) <= 0:
+            raise HTTPException(status_code=400, detail="Gold plan is free — activate it directly without payment.")
+        amount_usd = float(plan["price"])
+        target_label = f"{plan['name']} Plan (${int(amount_usd)}/month)"
+
+    gw = get_payment_gateway_config()
+    amount_khr = int(round(amount_usd * int(gw["usd_to_khr"])))
+    order_ref = f"RC-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
+    khqr_payload, khqr_md5 = build_bakong_khqr_payload(
+        gw["bakong_account_id"],
+        gw["bakong_merchant_name"],
+        gw["bakong_city"],
+        amount_usd,
+        order_ref,
+    )
+
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            """
+            INSERT INTO payment_orders (
+                order_ref, user_id, target_type, target_key, target_label,
+                amount_usd, amount_khr, payment_method, khqr_payload, khqr_md5, status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
+            RETURNING *
+            """,
+            (
+                order_ref,
+                current_user["id"],
+                target_type,
+                payload.target_key,
+                target_label,
+                amount_usd,
+                amount_khr,
+                method,
+                khqr_payload,
+                khqr_md5,
+            ),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=500, detail="Failed to create protected payment order.")
+
+    return {
+        "order": _serialize_payment_order(row),
+        "merchant": {
+            "account_id": gw["bakong_account_id"],
+            "merchant_name": gw["bakong_merchant_name"],
+            "city": gw["bakong_city"],
+            "usd_to_khr": gw["usd_to_khr"],
+            "bakong_api_configured": gw["bakong_api_configured"],
+            "stripe_configured": gw["stripe_configured"],
+        },
+    }
+
+
+@app.post("/api/payments/submit-card")
+async def submit_visa_card_payment(
+    payload: SubmitCardPaymentRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Validate Visa/Mastercard securely (Luhn + expiry + CVC, PCI-safe masked storage)."""
+    digits = re.sub(r"\D", "", payload.card_number)
+    if not _luhn_check(digits):
+        raise HTTPException(status_code=400, detail="Invalid Visa / Mastercard number (failed security check).")
+
+    brand = _detect_card_brand(digits)
+    if brand not in {"Visa", "Mastercard"}:
+        raise HTTPException(status_code=400, detail="Only Visa and Mastercard cards are accepted.")
+
+    exp_clean = payload.expiry.replace(" ", "")
+    m_exp = re.match(r"^(0[1-9]|1[0-2])/?(\d{2}|\d{4})$", exp_clean)
+    if not m_exp:
+        raise HTTPException(status_code=400, detail="Invalid expiry date. Use MM/YY format.")
+    exp_month = int(m_exp.group(1))
+    exp_year = int(m_exp.group(2))
+    if exp_year < 100:
+        exp_year += 2000
+    now = datetime.now(timezone.utc)
+    if (exp_year, exp_month) < (now.year, now.month):
+        raise HTTPException(status_code=400, detail="This card is expired.")
+
+    if not re.fullmatch(r"\d{3,4}", payload.cvc.strip()):
+        raise HTTPException(status_code=400, detail="Invalid 3 or 4 digit CVC security code.")
+
+    order_uuid = parse_uuid(payload.order_id)
+    last4 = digits[-4:]
+    payer_ref = f"{brand} •••• {last4} ({payload.cardholder_name.strip()[:40]})"
+
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
+            (order_uuid, current_user["id"]),
+        )
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            usage = compute_user_usage(cur, current_user["id"])
+            return {"status": "paid", "message": "Order already paid and activated!", "order": _serialize_payment_order(order), "usage": usage}
+
+        # Record PCI-safe masked card authorization for merchant verification (never stores full PAN or CVC!)
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET payment_method = 'visa_card',
+                   card_brand = %s,
+                   card_last4 = %s,
+                   payer_reference = %s,
+                   status = 'submitted'
+             WHERE id = %s
+            RETURNING *
+            """,
+            (brand, last4, payer_ref, order_uuid),
+        )
+        updated = cur.fetchone()
+
+    if not updated:
+        raise HTTPException(status_code=500, detail="Could not update card payment order.")
+
+    return {
+        "status": "submitted",
+        "message": (
+            f"{brand} card ending in {last4} validated and submitted (Ref: {updated['order_ref']}). "
+            "Your paid plan will unlock immediately once payment settlement is confirmed by the Admin Dashboard."
+        ),
+        "order": _serialize_payment_order(updated),
+    }
+
+
+@app.post("/api/payments/check-bakong")
+async def verify_or_submit_bakong_payment(
+    payload: SubmitBakongReceiptRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """
+    Check Bakong Open API (when BAKONG_API_TOKEN is configured) for instant auto-activation,
+    or record the user's Bakong KHQR transfer reference for secure Admin verification.
+    """
+    order_uuid = parse_uuid(payload.order_id)
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
+            (order_uuid, current_user["id"]),
+        )
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            usage = compute_user_usage(cur, current_user["id"])
+            return {"status": "paid", "message": "Payment verified! Plan is active.", "order": _serialize_payment_order(order), "usage": usage}
+
+    # If real Bakong Open API token is configured, check transaction by MD5 automatically!
+    bakong_token = os.getenv("BAKONG_API_TOKEN", "").strip()
+    if bakong_token and order.get("khqr_md5"):
+        def _query_bakong_md5() -> Optional[Dict[str, Any]]:
+            req = urllib.request.Request(
+                "https://api-bakong.nbc.gov.kh/v1/check_transaction_by_md5",
+                data=json.dumps({"md5": order["khqr_md5"]}).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {bakong_token}",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        try:
+            bk = await asyncio.to_thread(_query_bakong_md5)
+            if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
+                tx_hash = str(bk["data"].get("hash") or bk["data"].get("externalRef") or "BAKONG-VERIFIED")[:120]
+                with get_db_cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE payment_orders
+                           SET status = 'paid',
+                               payer_reference = %s,
+                               verified_at = NOW(),
+                               admin_note = 'Auto-verified via NBC Bakong Open API'
+                         WHERE id = %s
+                        RETURNING *
+                        """,
+                        (tx_hash, order_uuid),
+                    )
+                    paid_row = cur.fetchone()
+                    usage = _apply_paid_order_benefits(cur, paid_row) if paid_row else compute_user_usage(cur, current_user["id"])
+                return {
+                    "status": "paid",
+                    "message": f"KHQR Bakong payment confirmed! Activated {order['target_label']}.",
+                    "order": _serialize_payment_order(paid_row) if paid_row else _serialize_payment_order(order),
+                    "usage": usage,
+                }
+        except Exception as bk_exc:
+            logger.warning("Bakong live API check note: %s", bk_exc)
+
+    # Record payer's Bakong receipt reference for secure merchant/admin verification (never unverified unlock!)
+    ref_text = (payload.payer_reference or "").strip() or f"KHQR Scan Ref {order['order_ref']}"
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET payment_method = 'khqr_bakong',
+                   payer_reference = %s,
+                   status = 'submitted'
+             WHERE id = %s
+            RETURNING *
+            """,
+            (ref_text[:160], order_uuid),
+        )
+        sub_row = cur.fetchone()
+
+    return {
+        "status": "submitted",
+        "message": (
+            f"KHQR Bakong transfer submitted (Ref: {ref_text}). "
+            "Your paid plan will activate immediately once confirmed in Admin → Payments."
+        ),
+        "order": _serialize_payment_order(sub_row) if sub_row else _serialize_payment_order(order),
+    }
+
+
+@app.get("/api/admin/payments")
+async def admin_list_payments(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            """
+            SELECT p.*, u.username, u.email
+              FROM payment_orders p
+              JOIN users u ON u.id = p.user_id
+             ORDER BY
+               CASE p.status WHEN 'submitted' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+               p.created_at DESC
+             LIMIT 100
+            """
+        )
+        rows = cur.fetchall()
+    return {
+        "orders": [_serialize_payment_order(r) for r in rows],
+        "gateway": get_payment_gateway_config(),
+    }
+
+
+@app.post("/api/admin/payments/{order_id}/decision")
+async def admin_decide_payment(
+    order_id: str,
+    payload: AdminPaymentDecisionRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    action = payload.action.strip().lower()
+    if action not in {"approve", "reject"}:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'.")
+    order_uuid = parse_uuid(order_id)
+
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            return {"message": "Order was already approved.", "order": _serialize_payment_order(order)}
+
+        if action == "approve":
+            cur.execute(
+                """
+                UPDATE payment_orders
+                   SET status = 'paid',
+                       admin_note = %s,
+                       verified_at = NOW()
+                 WHERE id = %s
+                RETURNING *
+                """,
+                (payload.admin_note.strip() or "Approved by Admin", order_uuid),
+            )
+            updated = cur.fetchone()
+            if updated:
+                _apply_paid_order_benefits(cur, updated)
+            return {
+                "message": f"Approved order {order['order_ref']} and unlocked {order['target_label']}!",
+                "order": _serialize_payment_order(updated) if updated else _serialize_payment_order(order),
+            }
+
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET status = 'rejected',
+                   admin_note = %s,
+                   verified_at = NOW()
+             WHERE id = %s
+            RETURNING *
+            """,
+            (payload.admin_note.strip() or "Rejected by Admin", order_uuid),
+        )
+        updated = cur.fetchone()
+        return {
+            "message": f"Rejected order {order['order_ref']}.",
+            "order": _serialize_payment_order(updated) if updated else _serialize_payment_order(order),
+        }
+
+
+@app.post("/api/admin/payments/config")
+async def admin_save_payment_config(
+    payload: AdminPaymentConfigRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        for k, v in (
+            ("bakong_account_id", payload.bakong_account_id.strip()),
+            ("bakong_merchant_name", payload.bakong_merchant_name.strip()),
+            ("bakong_city", payload.bakong_city.strip()),
+            ("usd_to_khr", str(payload.usd_to_khr)),
+        ):
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k, v),
+            )
+    return {
+        "message": "Saved Bakong KHQR merchant configuration!",
+        "gateway": get_payment_gateway_config(),
+    }
 
 
 if __name__ == "__main__":

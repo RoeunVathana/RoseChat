@@ -185,3 +185,33 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 
 CREATE INDEX IF NOT EXISTS idx_agent_runs_user_created
     ON agent_runs (user_id, created_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 10. Payment Orders Table (Protected Visa Card & KHQR Bakong Checkout)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS payment_orders (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_ref       VARCHAR(40)   NOT NULL UNIQUE,
+    user_id         UUID          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    target_type     VARCHAR(24)   NOT NULL DEFAULT 'plan',
+    target_key      VARCHAR(60)   NOT NULL,
+    target_label    VARCHAR(140)  NOT NULL,
+    amount_usd      NUMERIC(10,2) NOT NULL DEFAULT 0,
+    amount_khr      INTEGER       NOT NULL DEFAULT 0,
+    payment_method  VARCHAR(32)   NOT NULL DEFAULT 'khqr_bakong',
+    khqr_payload    TEXT          NOT NULL DEFAULT '',
+    khqr_md5        VARCHAR(64)   NOT NULL DEFAULT '',
+    card_brand      VARCHAR(32)   NOT NULL DEFAULT '',
+    card_last4      VARCHAR(8)    NOT NULL DEFAULT '',
+    payer_reference VARCHAR(160)  NOT NULL DEFAULT '',
+    status          VARCHAR(24)   NOT NULL DEFAULT 'pending',
+    admin_note      TEXT          NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    verified_at     TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_orders_user_created
+    ON payment_orders (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_payment_orders_status_created
+    ON payment_orders (status, created_at DESC);

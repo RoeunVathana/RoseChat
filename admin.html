@@ -696,6 +696,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span>Users &amp; Plans</span>
       </button>
+      <button type="button" class="admin-nav-btn" data-tab="payments">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        <span>Payments (KHQR &amp; Visa)</span>
+      </button>
       <button type="button" class="admin-nav-btn" data-tab="sessions">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span>Conversations</span>
@@ -918,6 +922,7 @@
         sessions: 'Conversations Inspector',
         notebooks: 'Workspace Notebooks',
         usage: 'Usage & Audit Logs',
+        payments: 'Payments (KHQR Bakong & Visa)',
       };
 
       async function renderTab(tab) {
@@ -933,6 +938,7 @@
           if (tab === 'controls') return await loadControls();
           if (tab === 'updates') return await loadUpdatesTab();
           if (tab === 'users') return await loadUsers();
+          if (tab === 'payments') return await loadPaymentsTab();
           if (tab === 'sessions') return await loadSessions();
           if (tab === 'notebooks') return await loadNotebooks();
           if (tab === 'usage') return await loadUsageLogs();
@@ -1270,6 +1276,127 @@
             toast(res.message);
             loadUpdatesTab();
           } catch (err) { toast(err.message); }
+        });
+      }
+
+      async function loadPaymentsTab() {
+        const d = await api('/api/admin/payments');
+        const gw = d.gateway || {};
+        const orders = d.orders || [];
+        const statusBadge = (st) => {
+          if (st === 'paid') return '<span class="badge badge-green">Paid &amp; Active</span>';
+          if (st === 'submitted') return '<span class="badge badge-amber">Awaiting Approval</span>';
+          if (st === 'rejected') return '<span class="badge badge-red">Rejected</span>';
+          return '<span class="badge badge-purple">Pending Scan</span>';
+        };
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">KHQR Bakong &amp; Visa Merchant Configuration</div>
+                  <div class="card-sub">Gold Plan is FREE ($0). All paid plans &amp; credits require verified KHQR Bakong or Visa/Mastercard payment.</div>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;">
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Account ID</label>
+                  <input id="gwBakongId" class="input" value="${esc(gw.bakong_account_id || 'rosechatai@aba')}" placeholder="yourname@aba" />
+                </div>
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Merchant Name (KHQR)</label>
+                  <input id="gwMerchantName" class="input" value="${esc(gw.bakong_merchant_name || 'RoseChatAI')}" />
+                </div>
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">City</label>
+                  <input id="gwCity" class="input" value="${esc(gw.bakong_city || 'Phnom Penh')}" />
+                </div>
+                <div>
+                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">USD → KHR Rate</label>
+                  <input id="gwRate" type="number" class="input" value="${Number(gw.usd_to_khr || 4100)}" />
+                </div>
+              </div>
+              <button id="saveGwCfgBtn" type="button" class="btn btn-primary">Save Bakong KHQR Settings</button>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Payment Verification Queue (${orders.length})</div>
+                  <div class="card-sub">Verify Bakong KHQR receipts or Visa card settlements — approving instantly unlocks the user's paid plan</div>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Order Ref</th><th>User</th><th>Item</th><th>Amount</th><th>Method &amp; Ref</th><th>Status</th><th>Decision</th></tr></thead>
+                  <tbody>
+                    ${orders.length ? orders.map((o) => `
+                      <tr>
+                        <td><code style="font-size:12px;">${esc(o.order_ref)}</code><div style="font-size:11px;color:var(--text-muted);">${fmtTime(o.created_at)}</div></td>
+                        <td><strong>${esc(o.username || 'User')}</strong><div style="font-size:11.5px;color:var(--text-muted);">${esc(o.email || '')}</div></td>
+                        <td>${esc(o.target_label)}</td>
+                        <td><strong>$${Number(o.amount_usd).toFixed(2)}</strong><div style="font-size:11.5px;color:var(--text-muted);">${Number(o.amount_khr).toLocaleString()} KHR</div></td>
+                        <td>
+                          <span class="badge ${o.payment_method === 'khqr_bakong' ? 'badge-red' : 'badge-purple'}">${o.payment_method === 'khqr_bakong' ? 'KHQR Bakong' : 'Visa / MC'}</span>
+                          <div style="font-size:11.5px;color:var(--text-sec);margin-top:3px;">${esc(o.payer_reference || (o.card_last4 ? `${o.card_brand} •••• ${o.card_last4}` : '—'))}</div>
+                        </td>
+                        <td>${statusBadge(o.status)}</td>
+                        <td>
+                          ${o.status !== 'paid' ? `
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                              <button type="button" class="btn btn-sm btn-primary" data-pay-approve="${o.id}">✓ Approve</button>
+                              <button type="button" class="btn btn-sm btn-danger" data-pay-reject="${o.id}">✕ Reject</button>
+                            </div>
+                          ` : '<span style="font-size:12px;color:#4ADE80;">Unlocked</span>'}
+                        </td>
+                      </tr>
+                    `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:26px;">No payment orders yet.</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('saveGwCfgBtn').addEventListener('click', async () => {
+          try {
+            const res = await api('/api/admin/payments/config', {
+              method: 'POST',
+              body: JSON.stringify({
+                bakong_account_id: document.getElementById('gwBakongId').value.trim(),
+                bakong_merchant_name: document.getElementById('gwMerchantName').value.trim(),
+                bakong_city: document.getElementById('gwCity').value.trim(),
+                usd_to_khr: Number(document.getElementById('gwRate').value) || 4100,
+              }),
+            });
+            toast(res.message);
+          } catch (err) { toast(err.message); }
+        });
+
+        adminContent.querySelectorAll('[data-pay-approve]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              const res = await api(`/api/admin/payments/${btn.dataset.payApprove}/decision`, {
+                method: 'POST',
+                body: JSON.stringify({ action: 'approve', admin_note: 'Verified in Admin Console' }),
+              });
+              toast(res.message);
+              loadPaymentsTab();
+            } catch (err) { toast(err.message); }
+          });
+        });
+
+        adminContent.querySelectorAll('[data-pay-reject]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              const res = await api(`/api/admin/payments/${btn.dataset.payReject}/decision`, {
+                method: 'POST',
+                body: JSON.stringify({ action: 'reject', admin_note: 'Payment not received' }),
+              });
+              toast(res.message);
+              loadPaymentsTab();
+            } catch (err) { toast(err.message); }
+          });
         });
       }
 

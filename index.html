@@ -5366,6 +5366,189 @@
       }
     }
 
+    /* Protected Payment Checkout Modal (KHQR Bakong & Visa Card) */
+    .pay-modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 22px;
+      background: #14131C;
+      border: 1px solid rgba(167, 139, 250, 0.34);
+      padding: 22px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pay-summary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(124, 58, 237, 0.13);
+      border: 1px solid rgba(139, 92, 246, 0.32);
+    }
+
+    .pay-method-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .pay-method-tab {
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pay-method-tab.active {
+      background: rgba(225, 35, 46, 0.18);
+      border-color: #E1232E;
+      color: #FFFFFF;
+    }
+
+    .pay-method-tab.visa.active {
+      background: rgba(37, 99, 235, 0.22);
+      border-color: #3B82F6;
+      color: #FFFFFF;
+    }
+
+    .khqr-card {
+      border-radius: 18px;
+      overflow: hidden;
+      background: #FFFFFF;
+      color: #0F172A;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+      max-width: 320px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .khqr-card-header {
+      background: #E1232E;
+      color: #FFFFFF;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 16px;
+    }
+
+    .khqr-card-meta {
+      padding: 12px 16px 8px;
+      border-bottom: 1px dashed #CBD5E1;
+      text-align: left;
+    }
+
+    .khqr-qr-box {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: #FFFFFF;
+    }
+
+    .khqr-qr-box img {
+      width: 210px;
+      height: 210px;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+    }
+
+    .pay-card-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pay-card-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .pay-shield-note {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(34, 197, 94, 0.10);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+      line-height: 1.45;
+    }
+
+    .plan-free-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #F59E0B, #FBBF24);
+      color: #1F1300;
+      letter-spacing: 0.03em;
+    }
+
+    .plan-paid-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.18);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      color: #DDD6FE;
+    }
+
+    html[data-theme="light"] .pay-modal-card {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.12);
+    }
+
+    html[data-theme="light"] .pay-method-tab {
+      background: #F8FAFC;
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #334155;
+    }
+
+    html[data-theme="light"] .pay-method-tab.active {
+      background: #E1232E;
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .pay-method-tab.visa.active {
+      background: #2563EB;
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .plan-paid-pill {
+      background: rgba(124, 58, 237, 0.10);
+      color: #5B21B6;
+    }
+
     /* Light Mode overrides for all 6 Full-Canvas Hub Views */
     html[data-theme="light"] .hub-search-pill,
     html[data-theme="light"] .studio-composer-box,
@@ -6641,6 +6824,99 @@
     </div>
   </div>
 
+  <!-- Protected Payment Checkout Modal (KHQR Bakong & Visa Card) -->
+  <div id="paymentCheckoutModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="payModalHeading">
+    <div class="pay-modal-card">
+      <div class="modal-header" style="margin-bottom: 0;">
+        <div>
+          <h2 id="payModalHeading" class="modal-title" style="font-size: 19px;">Protected Checkout</h2>
+          <p style="font-size: 12.5px; color: var(--text-secondary); margin-top: 2px;">Pay safely via KHQR Bakong or Visa / Mastercard</p>
+        </div>
+        <button id="closePayModalBtn" type="button" class="icon-btn" aria-label="Close payment checkout">&times;</button>
+      </div>
+
+      <div class="pay-summary-strip">
+        <div>
+          <div id="payTargetLabel" style="font-size: 14px; font-weight: 700; color: var(--text-primary);">Plus Plan</div>
+          <div id="payOrderRefLabel" style="font-size: 11.5px; color: var(--text-secondary); margin-top: 2px;">Ref: Generating...</div>
+        </div>
+        <div style="text-align: right;">
+          <div id="payAmountUsd" style="font-size: 18px; font-weight: 800; color: var(--text-primary);">$20.00</div>
+          <div id="payAmountKhr" style="font-size: 11.5px; color: var(--text-secondary);">82,000 KHR</div>
+        </div>
+      </div>
+
+      <div class="pay-method-tabs" role="tablist">
+        <button id="payTabBakong" type="button" class="pay-method-tab active" role="tab" aria-selected="true">&#127472;&#127469; KHQR Bakong</button>
+        <button id="payTabVisa" type="button" class="pay-method-tab visa" role="tab" aria-selected="false">&#128179; Visa / Mastercard</button>
+      </div>
+
+      <!-- Panel 1: KHQR Bakong -->
+      <div id="payBakongPanel" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="khqr-card">
+          <div class="khqr-card-header">
+            <span>KHQR</span>
+            <span style="font-size: 11px; font-weight: 600; opacity: 0.92; letter-spacing: 0.02em;">BAKONG</span>
+          </div>
+          <div class="khqr-card-meta">
+            <div id="khqrMerchantName" style="font-size: 13px; font-weight: 700;">RoseChatAI</div>
+            <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 2px;">
+              <span id="khqrPriceText" style="font-size: 20px; font-weight: 800; color: #0F172A;">$20.00</span>
+              <span id="khqrKhrText" style="font-size: 12px; color: #475569;">(82,000 KHR)</span>
+            </div>
+            <div id="khqrAcctLine" style="font-size: 11px; color: #64748B; margin-top: 2px;">Bakong ID: rosechatai@aba</div>
+          </div>
+          <div class="khqr-qr-box">
+            <img id="khqrQrImage" alt="Bakong KHQR Code" />
+            <div style="font-size: 11px; color: #475569;">Scan with Bakong, ABA, ACLEDA, Wing, or any KHQR app</div>
+            <div id="khqrCountdown" style="font-size: 11px; font-weight: 700; color: #E1232E;">Expires in 15:00</div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <input id="bakongRefInput" type="text" class="form-input" placeholder="Optional: Bakong Transaction / Receipt Ref ID" style="flex: 1;" />
+          <button id="copyKhqrStrBtn" type="button" class="btn-add-credits" style="height: 38px; white-space: nowrap;">Copy KHQR</button>
+        </div>
+        <button id="verifyBakongBtn" type="button" class="btn-primary-sm" style="height: 40px; width: 100%; background: linear-gradient(135deg, #E1232E, #B91C1C);">
+          &#9989; I Have Paid — Verify KHQR Bakong
+        </button>
+      </div>
+
+      <!-- Panel 2: Visa / Mastercard -->
+      <div id="payVisaPanel" class="pay-card-form" style="display: none;">
+        <div>
+          <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Cardholder Name</label>
+          <input id="visaNameInput" type="text" class="form-input" placeholder="e.g., SOK DARA" autocomplete="cc-name" />
+        </div>
+        <div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+            <label style="font-size: 12px; color: var(--text-secondary);">Card Number (Visa / Mastercard)</label>
+            <span id="visaBrandBadge" style="font-size: 11px; font-weight: 700; color: #60A5FA;">VISA / MC</span>
+          </div>
+          <input id="visaNumberInput" type="text" inputmode="numeric" maxlength="23" class="form-input" placeholder="4532 0151 1283 0366" autocomplete="cc-number" />
+        </div>
+        <div class="pay-card-row">
+          <div>
+            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Expiry (MM/YY)</label>
+            <input id="visaExpiryInput" type="text" maxlength="5" class="form-input" placeholder="08/28" autocomplete="cc-exp" />
+          </div>
+          <div>
+            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">CVC / CVV</label>
+            <input id="visaCvcInput" type="password" inputmode="numeric" maxlength="4" class="form-input" placeholder="123" autocomplete="cc-csc" />
+          </div>
+        </div>
+        <button id="submitVisaBtn" type="button" class="btn-primary-sm" style="height: 40px; width: 100%; margin-top: 4px;">
+          &#128274; Pay Securely with Visa / Mastercard
+        </button>
+      </div>
+
+      <div id="payStatusBox" style="display: none; padding: 11px 13px; border-radius: 12px; font-size: 12.5px; line-height: 1.5;"></div>
+
+      <div class="pay-shield-note">
+        &#128737; <strong>Payment Protection Active:</strong> Paid plans cannot be unlocked without a verified KHQR Bakong or Visa/Mastercard settlement. Full card numbers &amp; CVC are never stored.
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -6960,27 +7236,29 @@
       const PRICING_CATALOG = {
         personal: [
           {
-            id: 'go',
-            name: 'Go',
-            headline: 'Expanded access',
-            tagline: 'Chat more with extended usage.',
-            price: 5,
+            id: 'gold',
+            name: 'Gold',
+            isFree: true,
+            headline: 'Free Gold Access',
+            tagline: '100% Free forever — no payment card required.',
+            price: 0,
             featured: false,
             ctaStyle: 'light',
             features: [
-              '40 five-hour & 250 weekly usage units',
-              'Multi-language project builder & ZIP export',
-              'Full PostgreSQL conversation memory',
-              'Voice dictation & read-aloud replies',
-              'Thinking effort slider (Low, Medium, High)',
+              'FREE forever ($0/month) — instant 1-click activation',
+              '60 five-hour & 400 weekly usage units',
+              'Autonomous AI Agents & Custom Agent Builder',
+              'Real Photorealistic AI Images & Cinema Videos',
+              'Multi-language project builder, ZIP export & Notebooks',
             ],
-            footnote: 'Ideal for daily coding, study, and lightweight projects.',
+            footnote: 'Gold plan is completely free. Upgrade anytime with Visa Card or KHQR Bakong.',
           },
           {
             id: 'plus',
             name: 'Plus',
+            isFree: false,
             headline: 'Advanced capabilities',
-            tagline: 'Personalized AI for life and work.',
+            tagline: 'Protected paid plan via Visa Card or KHQR Bakong.',
             price: 20,
             featured: false,
             ctaStyle: 'light',
@@ -6988,17 +7266,18 @@
               '120 five-hour & 800 weekly usage units',
               'Deep multi-file full-stack project generation',
               'Code & Debug assistant across 17+ languages',
-              'Expanded context memory & search',
+              'Expanded context memory & live web search',
               'Priority streaming & voice chat mode',
               'No ads',
             ],
-            footnote: 'Great balance of speed, deep reasoning, and generous quotas.',
+            footnote: 'Protected checkout via KHQR Bakong or Visa / Mastercard.',
           },
           {
             id: 'pro',
             name: 'Pro',
+            isFree: false,
             headline: 'Frontier intelligence',
-            tagline: 'Our most powerful models and agents.',
+            tagline: 'Our most powerful models and autonomous agents.',
             featured: true,
             ctaStyle: 'featured-btn',
             tiers: {
@@ -7014,7 +7293,7 @@
               'Early access to new tools and models',
               'No ads',
             ],
-            footnote: 'Switch seamlessly between 100, 200, and 500 Pro capacity tiers anytime.',
+            footnote: 'Protected checkout via KHQR Bakong or Visa / Mastercard.',
           },
         ],
         business: [
@@ -7881,7 +8160,7 @@
         els.scopeBusinessBtn.setAttribute('aria-selected', String(!isPersonal));
 
         const cards = PRICING_CATALOG[state.planScope] || PRICING_CATALOG.personal;
-        const activePlanId = state.usage?.plan_id || 'plus';
+        const activePlanId = (state.usage?.plan_id === 'go' ? 'gold' : state.usage?.plan_id) || 'gold';
         els.plansGrid.innerHTML = '';
 
         for (const plan of cards) {
@@ -7889,6 +8168,7 @@
           const resolvedTier = isProMulti ? plan.tiers[state.proTier] : null;
           const targetPlanId = isProMulti ? resolvedTier.id : plan.id;
           const displayPrice = isProMulti ? resolvedTier.price : plan.price;
+          const isFreePlan = Boolean(plan.isFree) || displayPrice === 0;
           const isCurrent = activePlanId === targetPlanId;
 
           const card = document.createElement('div');
@@ -7903,14 +8183,16 @@
                   )
                   .join('')}
               </div>`
-            : '';
+            : (isFreePlan
+                ? '<span class="plan-free-pill">★ FREE</span>'
+                : '<span class="plan-paid-pill">🔒 Visa / KHQR</span>');
 
           const ctaClass = isCurrent ? 'current' : plan.ctaStyle;
           const ctaText = isCurrent
             ? 'Your current plan'
-            : plan.featured
-              ? `✦ Upgrade to ${plan.name}`
-              : `Switch to ${plan.name}`;
+            : isFreePlan
+              ? `★ Activate ${plan.name} (Free)`
+              : `🔒 Pay & Upgrade ($${displayPrice}/mo)`;
 
           const featuresList = isProMulti
             ? [resolvedTier.limits, ...plan.features]
@@ -7940,9 +8222,10 @@
               ${escapeHtml(ctaText)}
             </button>
             <div class="plan-price">
-              <span class="plan-price-currency">$</span>
-              <span class="plan-price-amount">${displayPrice}</span>
-              <span class="plan-price-period">/ month</span>
+              ${isFreePlan
+                ? '<span class="plan-price-amount" style="color: #FBBF24;">FREE</span><span class="plan-price-period">($0 / month)</span>'
+                : `<span class="plan-price-currency">$</span><span class="plan-price-amount">${displayPrice}</span><span class="plan-price-period">/ month</span>`
+              }
             </div>
             <ul class="plan-features">${featuresHtml}</ul>
             <div class="plan-footnote">${escapeHtml(plan.footnote)}</div>
@@ -7957,17 +8240,189 @@
 
           const ctaBtn = card.querySelector('.plan-cta');
           if (ctaBtn && !isCurrent) {
-            ctaBtn.addEventListener('click', () => switchPlan(targetPlanId, ctaBtn));
+            ctaBtn.addEventListener('click', () => {
+              if (isFreePlan) {
+                switchPlan(targetPlanId, ctaBtn);
+              } else {
+                openProtectedCheckout('plan', targetPlanId);
+              }
+            });
           }
 
           els.plansGrid.appendChild(card);
         }
       }
 
+      // ======================================================================
+      // Protected Checkout Modal (KHQR Bakong & Visa / Mastercard)
+      // ======================================================================
+      const payModal = document.getElementById('paymentCheckoutModal');
+      let activePayOrder = null;
+      let payCountdownTimer = null;
+
+      function closeProtectedCheckout() {
+        payModal.classList.remove('open');
+        if (payCountdownTimer) {
+          clearInterval(payCountdownTimer);
+          payCountdownTimer = null;
+        }
+      }
+
+      function setPaymentMethodTab(method) {
+        const isBakong = method === 'khqr_bakong';
+        document.getElementById('payTabBakong').classList.toggle('active', isBakong);
+        document.getElementById('payTabVisa').classList.toggle('active', !isBakong);
+        document.getElementById('payBakongPanel').style.display = isBakong ? 'flex' : 'none';
+        document.getElementById('payVisaPanel').style.display = isBakong ? 'none' : 'flex';
+      }
+
+      function showPayStatus(msg, isSuccess) {
+        const box = document.getElementById('payStatusBox');
+        box.style.display = 'block';
+        box.style.background = isSuccess ? 'rgba(34, 197, 94, 0.14)' : 'rgba(245, 158, 11, 0.15)';
+        box.style.border = isSuccess ? '1px solid rgba(34, 197, 94, 0.4)' : '1px solid rgba(245, 158, 11, 0.42)';
+        box.style.color = 'var(--text-primary)';
+        box.textContent = msg;
+      }
+
+      async function openProtectedCheckout(targetType, targetKey) {
+        if (!state.token) {
+          openAuthModal('login');
+          showToast('Please sign in to purchase a paid plan.', 'info');
+          return;
+        }
+        closePlansModal();
+        setPaymentMethodTab('khqr_bakong');
+        document.getElementById('payStatusBox').style.display = 'none';
+        document.getElementById('bakongRefInput').value = '';
+        document.getElementById('payTargetLabel').textContent = 'Creating secure order...';
+        document.getElementById('payOrderRefLabel').textContent = 'Generating EMVCo KHQR Bakong & Visa checkout...';
+        payModal.classList.add('open');
+
+        try {
+          const data = await apiFetch('/api/payments/create-order', {
+            method: 'POST',
+            body: JSON.stringify({ target_type: targetType, target_key: targetKey, payment_method: 'khqr_bakong' }),
+          });
+          activePayOrder = data.order;
+          const m = data.merchant || {};
+          document.getElementById('payTargetLabel').textContent = activePayOrder.target_label;
+          document.getElementById('payOrderRefLabel').textContent = `Order Ref: ${activePayOrder.order_ref}`;
+          document.getElementById('payAmountUsd').textContent = `$${activePayOrder.amount_usd.toFixed(2)}`;
+          document.getElementById('payAmountKhr').textContent = `${Number(activePayOrder.amount_khr).toLocaleString()} KHR`;
+          document.getElementById('khqrMerchantName').textContent = m.merchant_name || 'RoseChatAI';
+          document.getElementById('khqrPriceText').textContent = `$${activePayOrder.amount_usd.toFixed(2)}`;
+          document.getElementById('khqrKhrText').textContent = `(${Number(activePayOrder.amount_khr).toLocaleString()} KHR)`;
+          document.getElementById('khqrAcctLine').textContent = `Bakong ID: ${m.account_id || 'rosechatai@aba'}`;
+
+          const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=230x230&margin=6&data=${encodeURIComponent(activePayOrder.khqr_payload || activePayOrder.order_ref)}`;
+          document.getElementById('khqrQrImage').src = qrUrl;
+
+          if (payCountdownTimer) clearInterval(payCountdownTimer);
+          let secLeft = 15 * 60;
+          const cdEl = document.getElementById('khqrCountdown');
+          const tick = () => {
+            const mm = String(Math.floor(secLeft / 60)).padStart(2, '0');
+            const ss = String(secLeft % 60).padStart(2, '0');
+            cdEl.textContent = secLeft > 0 ? `Expires in ${mm}:${ss}` : 'QR expired — reopen to refresh';
+            if (secLeft > 0) secLeft -= 1;
+          };
+          tick();
+          payCountdownTimer = setInterval(tick, 1000);
+        } catch (err) {
+          showToast(err.message || 'Could not initialize payment order.', 'error');
+          closeProtectedCheckout();
+        }
+      }
+
+      document.getElementById('closePayModalBtn').addEventListener('click', closeProtectedCheckout);
+      payModal.addEventListener('click', (e) => { if (e.target === payModal) closeProtectedCheckout(); });
+      document.getElementById('payTabBakong').addEventListener('click', () => setPaymentMethodTab('khqr_bakong'));
+      document.getElementById('payTabVisa').addEventListener('click', () => setPaymentMethodTab('visa_card'));
+
+      document.getElementById('copyKhqrStrBtn').addEventListener('click', () => {
+        if (!activePayOrder || !activePayOrder.khqr_payload) return;
+        navigator.clipboard.writeText(activePayOrder.khqr_payload);
+        showToast('Copied EMVCo KHQR Bakong payload!', 'success');
+      });
+
+      document.getElementById('visaNumberInput').addEventListener('input', (e) => {
+        const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+        e.target.value = digits.replace(/(.{4})/g, '$1 ').trim();
+        const badge = document.getElementById('visaBrandBadge');
+        if (digits.startsWith('4')) badge.textContent = 'VISA ✓';
+        else if (/^(5[1-5]|2[2-7])/.test(digits)) badge.textContent = 'MASTERCARD ✓';
+        else badge.textContent = 'VISA / MC';
+      });
+
+      document.getElementById('visaExpiryInput').addEventListener('input', (e) => {
+        const d = e.target.value.replace(/\D/g, '').slice(0, 4);
+        e.target.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+      });
+
+      document.getElementById('verifyBakongBtn').addEventListener('click', async () => {
+        if (!activePayOrder) return;
+        const btn = document.getElementById('verifyBakongBtn');
+        btn.disabled = true;
+        btn.textContent = 'Checking Bakong KHQR...';
+        try {
+          const refVal = document.getElementById('bakongRefInput').value.trim();
+          const res = await apiFetch('/api/payments/check-bakong', {
+            method: 'POST',
+            body: JSON.stringify({ order_id: activePayOrder.id, payer_reference: refVal }),
+          });
+          if (res.usage) updateUsageUI(res.usage);
+          showPayStatus(res.message || 'KHQR Bakong payment submitted!', res.status === 'paid');
+          showToast(res.message || 'KHQR Bakong updated!', res.status === 'paid' ? 'success' : 'info');
+          if (res.status === 'paid') {
+            setTimeout(() => { closeProtectedCheckout(); renderPlansModal(); }, 1600);
+          }
+        } catch (err) {
+          showToast(err.message || 'Bakong verification failed.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '&#9989; I Have Paid — Verify KHQR Bakong';
+        }
+      });
+
+      document.getElementById('submitVisaBtn').addEventListener('click', async () => {
+        if (!activePayOrder) return;
+        const btn = document.getElementById('submitVisaBtn');
+        const cardholder_name = document.getElementById('visaNameInput').value.trim();
+        const card_number = document.getElementById('visaNumberInput').value.trim();
+        const expiry = document.getElementById('visaExpiryInput').value.trim();
+        const cvc = document.getElementById('visaCvcInput').value.trim();
+        if (!cardholder_name || !card_number || !expiry || !cvc) {
+          showToast('Please fill in all Visa / Mastercard fields.', 'error');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Validating card securely...';
+        try {
+          const res = await apiFetch('/api/payments/submit-card', {
+            method: 'POST',
+            body: JSON.stringify({ order_id: activePayOrder.id, cardholder_name, card_number, expiry, cvc }),
+          });
+          if (res.usage) updateUsageUI(res.usage);
+          document.getElementById('visaNumberInput').value = '';
+          document.getElementById('visaCvcInput').value = '';
+          showPayStatus(res.message || 'Card submitted!', res.status === 'paid');
+          showToast(res.message || 'Card payment submitted!', res.status === 'paid' ? 'success' : 'info');
+          if (res.status === 'paid') {
+            setTimeout(() => { closeProtectedCheckout(); renderPlansModal(); }, 1600);
+          }
+        } catch (err) {
+          showToast(err.message || 'Card validation failed.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '&#128274; Pay Securely with Visa / Mastercard';
+        }
+      });
+
       async function switchPlan(planId, btnEl) {
         if (btnEl) {
           btnEl.disabled = true;
-          btnEl.textContent = 'Updating plan...';
+          btnEl.textContent = 'Activating Free Gold Plan...';
         }
         try {
           const data = await apiFetch('/api/plan', {
@@ -7976,27 +8431,15 @@
           });
           if (data.usage) updateUsageUI(data.usage);
           renderPlansModal();
-          showToast(data.message || 'Plan updated!', 'success');
+          showToast(data.message || 'Gold Plan activated for free!', 'success');
         } catch (err) {
-          showToast(err.message || 'Could not update plan.', 'error');
+          showToast(err.message || 'Payment required for this plan.', 'error');
           renderPlansModal();
         }
       }
 
       async function addDemoCredits() {
-        els.addCreditsBtn.disabled = true;
-        try {
-          const data = await apiFetch('/api/credits/add', {
-            method: 'POST',
-            body: JSON.stringify({ amount: 50 }),
-          });
-          if (data.usage) updateUsageUI(data.usage);
-          showToast(data.message || 'Added 50 credits!', 'success');
-        } catch (err) {
-          showToast(err.message || 'Failed to add credits.', 'error');
-        } finally {
-          els.addCreditsBtn.disabled = false;
-        }
+        openProtectedCheckout('credits', 'credits_50');
       }
 
       // ======================================================================
@@ -12118,6 +12561,7 @@ ${S_CLOSE}`;
           if (libraryModal.classList.contains('open')) closeLibraryModal();
           if (notebookModal.classList.contains('open')) closeNotebookModal();
           if (agentBuilderModal.classList.contains('open')) closeAgentBuilderModal();
+          if (payModal.classList.contains('open')) closeProtectedCheckout();
           toggleEffortPopover(false);
           togglePlusMenu(false);
           toggleUsagePopover(false);
