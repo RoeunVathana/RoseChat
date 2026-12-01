@@ -9296,6 +9296,14 @@
       const payModal = document.getElementById('paymentCheckoutModal');
       let activePayOrder = null;
       let payCountdownTimer = null;
+      let bakongAutoPollTimer = null;
+
+      function stopBakongAutoPoll() {
+        if (bakongAutoPollTimer) {
+          clearInterval(bakongAutoPollTimer);
+          bakongAutoPollTimer = null;
+        }
+      }
 
       function closeProtectedCheckout() {
         payModal.classList.remove('open');
@@ -9303,6 +9311,7 @@
           clearInterval(payCountdownTimer);
           payCountdownTimer = null;
         }
+        stopBakongAutoPoll();
       }
 
       function setPaymentMethodTab(method) {
@@ -9350,22 +9359,55 @@
           document.getElementById('khqrMerchantName').textContent = m.merchant_name || 'RoseChatAI';
           document.getElementById('khqrPriceText').textContent = `$${activePayOrder.amount_usd.toFixed(2)}`;
           document.getElementById('khqrKhrText').textContent = `(${Number(activePayOrder.amount_khr).toLocaleString()} KHR)`;
-          document.getElementById('khqrAcctLine').textContent = `Bakong ID: ${m.account_id || 'rosechatai@aba'}`;
+          const storeSuffix = m.store_label ? ` • ${m.store_label}` : '';
+          document.getElementById('khqrAcctLine').textContent = `Bakong ID: ${m.account_id || 'rosechatai@aba'}${storeSuffix}`;
 
           const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=230x230&margin=6&data=${encodeURIComponent(activePayOrder.khqr_payload || activePayOrder.order_ref)}`;
           document.getElementById('khqrQrImage').src = qrUrl;
 
           if (payCountdownTimer) clearInterval(payCountdownTimer);
-          let secLeft = 15 * 60;
+          stopBakongAutoPoll();
+          const expMins = Math.max(1, Number(m.qr_expires_minutes || 10));
+          let secLeft = expMins * 60;
           const cdEl = document.getElementById('khqrCountdown');
           const tick = () => {
             const mm = String(Math.floor(secLeft / 60)).padStart(2, '0');
             const ss = String(secLeft % 60).padStart(2, '0');
-            cdEl.textContent = secLeft > 0 ? `Expires in ${mm}:${ss}` : 'QR expired — reopen to refresh';
-            if (secLeft > 0) secLeft -= 1;
+            if (secLeft > 0) {
+              const liveTag = (m.bakong_api_enabled && m.bakong_api_configured) ? ' • Live Bakong Auto-Check' : '';
+              cdEl.textContent = `Expires in ${mm}:${ss}${liveTag}`;
+              secLeft -= 1;
+            } else {
+              cdEl.textContent = 'QR expired — reopen to refresh';
+              stopBakongAutoPoll();
+            }
           };
           tick();
           payCountdownTimer = setInterval(tick, 1000);
+
+          if (m.bakong_api_enabled && m.bakong_api_configured) {
+            bakongAutoPollTimer = setInterval(async () => {
+              if (!activePayOrder || !payModal.classList.contains('open')) {
+                stopBakongAutoPoll();
+                return;
+              }
+              try {
+                const pollRes = await apiFetch('/api/payments/poll-bakong', {
+                  method: 'POST',
+                  body: JSON.stringify({ order_id: activePayOrder.id }),
+                });
+                if (pollRes && pollRes.paid) {
+                  stopBakongAutoPoll();
+                  if (pollRes.usage) updateUsageUI(pollRes.usage);
+                  showPayStatus(pollRes.message || 'KHQR Bakong payment confirmed! Plan activated.', true);
+                  showToast(pollRes.message || 'KHQR Bakong payment confirmed!', 'success');
+                  setTimeout(() => { closeProtectedCheckout(); renderPlansModal(); }, 1600);
+                }
+              } catch {
+                // ignore transient network poll errors
+              }
+            }, 5000);
+          }
         } catch (err) {
           showToast(err.message || 'Could not initialize payment order.', 'error');
           closeProtectedCheckout();

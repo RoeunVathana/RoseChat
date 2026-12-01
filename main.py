@@ -23,6 +23,7 @@ import os
 import re
 import secrets
 import socket
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -5848,9 +5849,27 @@ class AdminPaymentDecisionRequest(BaseModel):
 
 class AdminPaymentConfigRequest(BaseModel):
     bakong_account_id: str = Field(..., min_length=3, max_length=120)
-    bakong_merchant_name: str = Field(default="RoseChatAI", min_length=2, max_length=60)
-    bakong_city: str = Field(default="Phnom Penh", min_length=2, max_length=40)
+    bakong_merchant_name: str = Field(default="RoseChatAI", min_length=1, max_length=60)
+    bakong_merchant_name_km: str = Field(default="RoseChatAI", max_length=80)
+    bakong_merchant_city: str = Field(default="", max_length=40)
+    bakong_city: str = Field(default="Phnom Penh", max_length=40)
+    merchant_name: str = Field(default="RoseChatAI", max_length=80)
+    merchant_city: str = Field(default="Phnom Penh", max_length=40)
+    merchant_phone: str = Field(default="", max_length=32)
+    store_label: str = Field(default="POS Store", max_length=40)
     usd_to_khr: int = Field(default=4100, ge=3500, le=5000)
+    payment_qr_expires_minutes: int = Field(default=10, ge=1, le=120)
+    bakong_api_enabled: bool = Field(default=True)
+    bakong_api_url: str = Field(default="https://api-bakong.nbc.gov.kh", max_length=240)
+    bakong_api_token: str = Field(default="", max_length=2048)
+    registration_payment_required: bool = Field(default=False)
+    registration_fee: float = Field(default=1.00, ge=0.0, le=10000.0)
+    registration_currency: str = Field(default="USD", max_length=8)
+    password_reset_otp_expires_minutes: int = Field(default=10, ge=1, le=120)
+
+
+class PollBakongPaymentRequest(BaseModel):
+    order_id: str = Field(..., min_length=10, max_length=64)
 
 
 def ensure_payments_schema(cur: Any) -> None:
@@ -5900,35 +5919,137 @@ def _crc16_ccitt_false(payload: str) -> str:
     return f"{crc:04X}"
 
 
-def get_payment_gateway_config() -> Dict[str, Any]:
+def _parse_bool_flag(raw: Any, default: bool = False) -> bool:
+    if isinstance(raw, bool):
+        return raw
+    txt = str(raw or "").strip().lower()
+    if txt in {"true", "1", "yes", "on"}:
+        return True
+    if txt in {"false", "0", "no", "off"}:
+        return False
+    return default
+
+
+def _mask_token_preview(tok: str) -> str:
+    t = (tok or "").strip()
+    if not t:
+        return ""
+    if len(t) <= 10:
+        return "••••••"
+    return f"{t[:6]}••••••{t[-6:]}"
+
+
+def get_payment_gateway_config(include_secrets: bool = False) -> Dict[str, Any]:
+    env_city = (
+        os.getenv("BAKONG_MERCHANT_CITY")
+        or os.getenv("BAKONG_CITY")
+        or os.getenv("MERCHANT_CITY")
+        or "Phnom Penh"
+    ).strip() or "Phnom Penh"
+    env_token = os.getenv("BAKONG_API_TOKEN", "").strip()
+    try:
+        env_fee = float(os.getenv("REGISTRATION_FEE", "1.00") or "1.00")
+    except ValueError:
+        env_fee = 1.00
+    try:
+        env_qr_exp = int(os.getenv("PAYMENT_QR_EXPIRES_MINUTES", "10") or "10")
+    except ValueError:
+        env_qr_exp = 10
+    try:
+        env_otp_exp = int(os.getenv("PASSWORD_RESET_OTP_EXPIRES_MINUTES", "10") or "10")
+    except ValueError:
+        env_otp_exp = 10
+    try:
+        env_rate = int(os.getenv("USD_TO_KHR", "4100") or "4100")
+    except ValueError:
+        env_rate = 4100
+
     cfg: Dict[str, Any] = {
         "bakong_account_id": os.getenv("BAKONG_ACCOUNT_ID", "rosechatai@aba").strip() or "rosechatai@aba",
         "bakong_merchant_name": os.getenv("BAKONG_MERCHANT_NAME", "RoseChatAI").strip() or "RoseChatAI",
-        "bakong_city": os.getenv("BAKONG_CITY", "Phnom Penh").strip() or "Phnom Penh",
-        "usd_to_khr": int(os.getenv("USD_TO_KHR", "4100") or "4100"),
-        "bakong_api_configured": bool(os.getenv("BAKONG_API_TOKEN", "").strip()),
+        "bakong_merchant_name_km": os.getenv("BAKONG_MERCHANT_NAME_KM", "RoseChatAI").strip() or "RoseChatAI",
+        "bakong_merchant_city": env_city,
+        "bakong_city": env_city,
+        "merchant_name": os.getenv("MERCHANT_NAME", "RoseChatAI").strip() or "RoseChatAI",
+        "merchant_city": os.getenv("MERCHANT_CITY", env_city).strip() or env_city,
+        "merchant_phone": os.getenv("MERCHANT_PHONE", "").strip(),
+        "store_label": os.getenv("STORE_LABEL", "POS Store").strip() or "POS Store",
+        "usd_to_khr": env_rate,
+        "payment_qr_expires_minutes": env_qr_exp,
+        "bakong_api_enabled": _parse_bool_flag(os.getenv("BAKONG_API_ENABLED", "true"), True),
+        "bakong_api_url": (os.getenv("BAKONG_API_URL", "https://api-bakong.nbc.gov.kh").strip() or "https://api-bakong.nbc.gov.kh").rstrip("/"),
+        "bakong_api_token": env_token,
+        "registration_payment_required": _parse_bool_flag(os.getenv("REGISTRATION_PAYMENT_REQUIRED", "false"), False),
+        "registration_fee": env_fee,
+        "registration_currency": (os.getenv("REGISTRATION_CURRENCY", "USD").strip().upper() or "USD"),
+        "password_reset_otp_expires_minutes": env_otp_exp,
         "stripe_configured": bool(os.getenv("STRIPE_SECRET_KEY", "").strip()),
     }
+
+    setting_keys = (
+        "bakong_account_id",
+        "bakong_merchant_name",
+        "bakong_merchant_name_km",
+        "bakong_merchant_city",
+        "bakong_city",
+        "merchant_name",
+        "merchant_city",
+        "merchant_phone",
+        "store_label",
+        "usd_to_khr",
+        "payment_qr_expires_minutes",
+        "bakong_api_enabled",
+        "bakong_api_url",
+        "bakong_api_token",
+        "registration_payment_required",
+        "registration_fee",
+        "registration_currency",
+        "password_reset_otp_expires_minutes",
+    )
     try:
         with get_db_cursor() as cur:
             ensure_admin_schema(cur)
             cur.execute(
-                "SELECT key, value FROM admin_settings WHERE key IN ('bakong_account_id','bakong_merchant_name','bakong_city','usd_to_khr')"
+                "SELECT key, value FROM admin_settings WHERE key = ANY(%s)",
+                (list(setting_keys),),
             )
             for row in cur.fetchall():
-                k = row["key"]
+                k = str(row["key"])
                 v = (row["value"] or "").strip()
-                if not v:
+                if not v and k not in {"merchant_phone"}:
                     continue
-                if k == "usd_to_khr":
+                if k in {"usd_to_khr", "payment_qr_expires_minutes", "password_reset_otp_expires_minutes"}:
                     try:
                         cfg[k] = int(v)
                     except ValueError:
                         pass
+                elif k == "registration_fee":
+                    try:
+                        cfg[k] = float(v)
+                    except ValueError:
+                        pass
+                elif k in {"bakong_api_enabled", "registration_payment_required"}:
+                    cfg[k] = _parse_bool_flag(v, bool(cfg[k]))
+                elif k == "bakong_api_url":
+                    cfg[k] = v.rstrip("/")
+                elif k == "registration_currency":
+                    cfg[k] = v.upper()
                 else:
                     cfg[k] = v
     except Exception:
         pass
+
+    # Keep legacy bakong_city and bakong_merchant_city synchronized
+    city_final = str(cfg.get("bakong_merchant_city") or cfg.get("bakong_city") or "Phnom Penh").strip()
+    cfg["bakong_merchant_city"] = city_final
+    cfg["bakong_city"] = city_final
+
+    raw_token = str(cfg.get("bakong_api_token") or "").strip()
+    cfg["has_bakong_api_token"] = bool(raw_token)
+    cfg["bakong_api_token_preview"] = _mask_token_preview(raw_token)
+    cfg["bakong_api_configured"] = bool(raw_token) and bool(cfg.get("bakong_api_enabled", True))
+    if not include_secrets:
+        cfg.pop("bakong_api_token", None)
     return cfg
 
 
@@ -5938,6 +6059,10 @@ def build_bakong_khqr_payload(
     merchant_city: str,
     amount_usd: float,
     order_ref: str,
+    *,
+    merchant_phone: str = "",
+    store_label: str = "POS Store",
+    expires_minutes: int = 10,
 ) -> tuple[str, str]:
     """Build a valid EMVCo / National Bank of Cambodia Bakong KHQR payload string + MD5 hash."""
     import hashlib as _hl
@@ -5947,14 +6072,21 @@ def build_bakong_khqr_payload(
     mcity = re.sub(r"[^A-Za-z0-9 ._-]", "", (merchant_city or "Phnom Penh").strip())[:15] or "Phnom Penh"
     amt_str = f"{amount_usd:.2f}"
     bill_ref = re.sub(r"[^A-Za-z0-9-]", "", order_ref)[:25]
+    phone_clean = re.sub(r"[^0-9+]", "", (merchant_phone or "").strip())[:20]
+    store_clean = re.sub(r"[^A-Za-z0-9 ._-]", "", (store_label or "POS Store").strip())[:25] or "POS Store"
+    exp_mins = max(1, min(120, int(expires_minutes or 10)))
 
     # Tag 29: Bakong Individual / Merchant Account Information
     tag29 = _emv_tlv("29", _emv_tlv("00", acct))
-    # Tag 62: Additional Data Field Template (Bill Number + Store Label)
-    tag62 = _emv_tlv("62", _emv_tlv("01", bill_ref) + _emv_tlv("07", "RoseChatAI"))
-    # Tag 99: Timestamp (optional in dynamic KHQR)
+    # Tag 62: Additional Data Field Template (01=Bill Number, 02=Mobile, 03=Store Label, 07=Terminal)
+    sub62 = _emv_tlv("01", bill_ref)
+    if phone_clean:
+        sub62 += _emv_tlv("02", phone_clean)
+    sub62 += _emv_tlv("03", store_clean) + _emv_tlv("07", "RoseChatAI")
+    tag62 = _emv_tlv("62", sub62)
+    # Tag 99: Timestamp (dynamic KHQR creation + expiration)
     ts_ms = str(int(datetime.now(timezone.utc).timestamp() * 1000))
-    exp_ms = str(int((datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp() * 1000))
+    exp_ms = str(int((datetime.now(timezone.utc) + timedelta(minutes=exp_mins)).timestamp() * 1000))
     tag99 = _emv_tlv("99", _emv_tlv("00", ts_ms) + _emv_tlv("01", exp_ms))
 
     body = (
@@ -5974,6 +6106,29 @@ def build_bakong_khqr_payload(
     full_qr = body + _crc16_ccitt_false(body)
     md5_hex = _hl.md5(full_qr.encode("utf-8")).hexdigest()
     return full_qr, md5_hex
+
+
+def _query_bakong_md5_live(khqr_md5: str, gw: Mapping[str, Any]) -> Dict[str, Any]:
+    """Call National Bank of Cambodia Bakong Open API check_transaction_by_md5 live."""
+    base_url = str(gw.get("bakong_api_url") or "https://api-bakong.nbc.gov.kh").rstrip("/")
+    token = str(gw.get("bakong_api_token") or "").strip()
+    if not token:
+        raise RuntimeError("BAKONG_API_TOKEN is not configured.")
+    endpoint = f"{base_url}/v1/check_transaction_by_md5"
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps({"md5": khqr_md5}).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "RoseChatAI/1.2.1",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw)
 
 
 def _luhn_check(digits: str) -> bool:
@@ -6104,11 +6259,14 @@ async def create_payment_order(
     amount_khr = int(round(amount_usd * int(gw["usd_to_khr"])))
     order_ref = f"RC-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
     khqr_payload, khqr_md5 = build_bakong_khqr_payload(
-        gw["bakong_account_id"],
-        gw["bakong_merchant_name"],
-        gw["bakong_city"],
+        str(gw["bakong_account_id"]),
+        str(gw["bakong_merchant_name"]),
+        str(gw["bakong_merchant_city"]),
         amount_usd,
         order_ref,
+        merchant_phone=str(gw.get("merchant_phone") or ""),
+        store_label=str(gw.get("store_label") or "POS Store"),
+        expires_minutes=int(gw.get("payment_qr_expires_minutes") or 10),
     )
 
     with get_db_cursor() as cur:
@@ -6144,8 +6302,14 @@ async def create_payment_order(
         "merchant": {
             "account_id": gw["bakong_account_id"],
             "merchant_name": gw["bakong_merchant_name"],
-            "city": gw["bakong_city"],
+            "merchant_name_km": gw["bakong_merchant_name_km"],
+            "city": gw["bakong_merchant_city"],
+            "display_merchant_name": gw["merchant_name"],
+            "merchant_phone": gw["merchant_phone"],
+            "store_label": gw["store_label"],
             "usd_to_khr": gw["usd_to_khr"],
+            "qr_expires_minutes": gw["payment_qr_expires_minutes"],
+            "bakong_api_enabled": gw["bakong_api_enabled"],
             "bakong_api_configured": gw["bakong_api_configured"],
             "stripe_configured": gw["stripe_configured"],
         },
@@ -6227,13 +6391,79 @@ async def submit_visa_card_payment(
     }
 
 
+@app.post("/api/payments/poll-bakong")
+async def poll_bakong_payment_status(
+    payload: PollBakongPaymentRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Silently poll NBC Bakong Open API by KHQR MD5 and auto-unlock the plan the moment payment lands."""
+    order_uuid = parse_uuid(payload.order_id)
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
+            (order_uuid, current_user["id"]),
+        )
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            usage = compute_user_usage(cur, current_user["id"])
+            return {
+                "status": "paid",
+                "paid": True,
+                "message": f"KHQR Bakong payment confirmed! Activated {order['target_label']}.",
+                "order": _serialize_payment_order(order),
+                "usage": usage,
+            }
+
+    gw = get_payment_gateway_config(include_secrets=True)
+    if gw.get("bakong_api_enabled") and gw.get("bakong_api_token") and order.get("khqr_md5"):
+        try:
+            bk = await asyncio.to_thread(_query_bakong_md5_live, str(order["khqr_md5"]), gw)
+            if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
+                tx_data = bk["data"] if isinstance(bk["data"], dict) else {}
+                tx_hash = str(tx_data.get("hash") or tx_data.get("externalRef") or "BAKONG-VERIFIED")[:120]
+                with get_db_cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE payment_orders
+                           SET status = 'paid',
+                               payer_reference = %s,
+                               verified_at = NOW(),
+                               admin_note = 'Auto-verified via NBC Bakong Open API'
+                         WHERE id = %s
+                        RETURNING *
+                        """,
+                        (tx_hash, order_uuid),
+                    )
+                    paid_row = cur.fetchone()
+                    usage = _apply_paid_order_benefits(cur, paid_row) if paid_row else compute_user_usage(cur, current_user["id"])
+                return {
+                    "status": "paid",
+                    "paid": True,
+                    "message": f"KHQR Bakong payment confirmed! Activated {order['target_label']}.",
+                    "order": _serialize_payment_order(paid_row) if paid_row else _serialize_payment_order(order),
+                    "usage": usage,
+                }
+        except Exception as bk_exc:
+            logger.debug("Bakong poll check: %s", bk_exc)
+
+    return {
+        "status": str(order["status"]),
+        "paid": False,
+        "message": "Waiting for Bakong KHQR payment...",
+        "order": _serialize_payment_order(order),
+    }
+
+
 @app.post("/api/payments/check-bakong")
 async def verify_or_submit_bakong_payment(
     payload: SubmitBakongReceiptRequest,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
-    Check Bakong Open API (when BAKONG_API_TOKEN is configured) for instant auto-activation,
+    Check Bakong Open API (when BAKONG_API_ENABLED & BAKONG_API_TOKEN are configured) for instant auto-activation,
     or record the user's Bakong KHQR transfer reference for secure Admin verification.
     """
     order_uuid = parse_uuid(payload.order_id)
@@ -6250,26 +6480,14 @@ async def verify_or_submit_bakong_payment(
             usage = compute_user_usage(cur, current_user["id"])
             return {"status": "paid", "message": "Payment verified! Plan is active.", "order": _serialize_payment_order(order), "usage": usage}
 
-    # If real Bakong Open API token is configured, check transaction by MD5 automatically!
-    bakong_token = os.getenv("BAKONG_API_TOKEN", "").strip()
-    if bakong_token and order.get("khqr_md5"):
-        def _query_bakong_md5() -> Optional[Dict[str, Any]]:
-            req = urllib.request.Request(
-                "https://api-bakong.nbc.gov.kh/v1/check_transaction_by_md5",
-                data=json.dumps({"md5": order["khqr_md5"]}).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json",
-                    "Authorization": f"Bearer {bakong_token}",
-                },
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=12) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-
+    # Check live NBC Bakong Open API (using .env + Admin Dashboard live overrides!)
+    gw = get_payment_gateway_config(include_secrets=True)
+    if gw.get("bakong_api_enabled") and gw.get("bakong_api_token") and order.get("khqr_md5"):
         try:
-            bk = await asyncio.to_thread(_query_bakong_md5)
+            bk = await asyncio.to_thread(_query_bakong_md5_live, str(order["khqr_md5"]), gw)
             if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
-                tx_hash = str(bk["data"].get("hash") or bk["data"].get("externalRef") or "BAKONG-VERIFIED")[:120]
+                tx_data = bk["data"] if isinstance(bk["data"], dict) else {}
+                tx_hash = str(tx_data.get("hash") or tx_data.get("externalRef") or "BAKONG-VERIFIED")[:120]
                 with get_db_cursor() as cur:
                     cur.execute(
                         """
@@ -6314,7 +6532,7 @@ async def verify_or_submit_bakong_payment(
         "status": "submitted",
         "message": (
             f"KHQR Bakong transfer submitted (Ref: {ref_text}). "
-            "Your paid plan will activate immediately once confirmed in Admin → Payments."
+            "If you just transferred, give Bakong a few seconds and click Verify again — or confirm in Admin -> Payments."
         ),
         "order": _serialize_payment_order(sub_row) if sub_row else _serialize_payment_order(order),
     }
@@ -6338,9 +6556,125 @@ async def admin_list_payments(
             """
         )
         rows = cur.fetchall()
+    orders_list = [_serialize_payment_order(r) for r in rows]
+    paid_usd = sum(o["amount_usd"] for o in orders_list if o["status"] == "paid")
+    pending_count = sum(1 for o in orders_list if o["status"] in {"pending", "submitted"})
     return {
-        "orders": [_serialize_payment_order(r) for r in rows],
+        "orders": orders_list,
+        "summary": {
+            "total_orders": len(orders_list),
+            "paid_orders": sum(1 for o in orders_list if o["status"] == "paid"),
+            "pending_orders": pending_count,
+            "total_revenue_usd": round(paid_usd, 2),
+        },
         "gateway": get_payment_gateway_config(),
+    }
+
+
+@app.post("/api/admin/payments/test-bakong")
+async def admin_test_bakong_connection(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Send a live connectivity & auth check to the configured NBC Bakong Open API."""
+    gw = get_payment_gateway_config(include_secrets=True)
+    if not gw.get("bakong_api_enabled"):
+        return {
+            "ok": False,
+            "message": "Bakong API is currently disabled (BAKONG_API_ENABLED=false). Enable it first.",
+        }
+    if not gw.get("bakong_api_token"):
+        return {
+            "ok": False,
+            "message": "BAKONG_API_TOKEN is empty. Paste your Bakong Open API Bearer JWT token and save.",
+        }
+    test_md5 = "0" * 32
+    try:
+        res = await asyncio.to_thread(_query_bakong_md5_live, test_md5, gw)
+        rc = res.get("responseCode") if isinstance(res, dict) else None
+        msg = res.get("responseMessage") if isinstance(res, dict) else str(res)
+        return {
+            "ok": True,
+            "responseCode": rc,
+            "responseMessage": msg,
+            "api_url": gw["bakong_api_url"],
+            "account_id": gw["bakong_account_id"],
+            "message": f"Connected to Bakong Open API ({gw['bakong_api_url']})! Response: {msg or 'OK'} (code {rc}).",
+        }
+    except urllib.error.HTTPError as he:
+        err_body = ""
+        try:
+            err_body = he.read().decode("utf-8", errors="replace")[:200]
+        except Exception:
+            pass
+        return {
+            "ok": False,
+            "status_code": he.code,
+            "message": f"Bakong API returned HTTP {he.code}: {err_body or he.reason}",
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "message": f"Could not reach Bakong API ({gw['bakong_api_url']}): {exc}",
+        }
+
+
+@app.post("/api/admin/payments/{order_id}/verify-bakong")
+async def admin_verify_order_via_bakong(
+    order_id: str,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Allow Admin to trigger a live NBC Bakong Open API MD5 verification on any order."""
+    order_uuid = parse_uuid(order_id)
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            return {"paid": True, "message": "Order is already paid & active.", "order": _serialize_payment_order(order)}
+        if not order.get("khqr_md5"):
+            raise HTTPException(status_code=400, detail="This order does not have a KHQR MD5 hash.")
+
+    gw = get_payment_gateway_config(include_secrets=True)
+    if not gw.get("bakong_api_enabled") or not gw.get("bakong_api_token"):
+        raise HTTPException(status_code=400, detail="Bakong Open API is disabled or missing BAKONG_API_TOKEN.")
+
+    try:
+        bk = await asyncio.to_thread(_query_bakong_md5_live, str(order["khqr_md5"]), gw)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Bakong API request failed: {exc}") from exc
+
+    if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
+        tx_data = bk["data"] if isinstance(bk["data"], dict) else {}
+        tx_hash = str(tx_data.get("hash") or tx_data.get("externalRef") or "BAKONG-VERIFIED")[:120]
+        with get_db_cursor() as cur:
+            cur.execute(
+                """
+                UPDATE payment_orders
+                   SET status = 'paid',
+                       payer_reference = %s,
+                       verified_at = NOW(),
+                       admin_note = 'Verified live via NBC Bakong Open API (Admin)'
+                 WHERE id = %s
+                RETURNING *
+                """,
+                (tx_hash, order_uuid),
+            )
+            updated = cur.fetchone()
+            if updated:
+                _apply_paid_order_benefits(cur, updated)
+        return {
+            "paid": True,
+            "message": f"Bakong confirmed payment for {order['order_ref']} (Hash: {tx_hash})! Plan unlocked.",
+            "order": _serialize_payment_order(updated) if updated else _serialize_payment_order(order),
+        }
+
+    resp_msg = bk.get("responseMessage") if isinstance(bk, dict) else "Transaction not found yet"
+    return {
+        "paid": False,
+        "message": f"Bakong API: {resp_msg} (Order {order['order_ref']} not settled yet).",
+        "order": _serialize_payment_order(order),
     }
 
 
@@ -6407,14 +6741,32 @@ async def admin_save_payment_config(
     payload: AdminPaymentConfigRequest,
     _admin: Dict[str, Any] = Depends(get_admin_user),
 ) -> Dict[str, Any]:
+    city_val = (payload.bakong_merchant_city or payload.bakong_city or "Phnom Penh").strip()
+    pairs: List[tuple[str, str]] = [
+        ("bakong_account_id", payload.bakong_account_id.strip()),
+        ("bakong_merchant_name", payload.bakong_merchant_name.strip()),
+        ("bakong_merchant_name_km", (payload.bakong_merchant_name_km or payload.bakong_merchant_name).strip()),
+        ("bakong_merchant_city", city_val),
+        ("bakong_city", city_val),
+        ("merchant_name", (payload.merchant_name or payload.bakong_merchant_name).strip()),
+        ("merchant_city", (payload.merchant_city or city_val).strip()),
+        ("merchant_phone", payload.merchant_phone.strip()),
+        ("store_label", (payload.store_label or "POS Store").strip()),
+        ("usd_to_khr", str(payload.usd_to_khr)),
+        ("payment_qr_expires_minutes", str(payload.payment_qr_expires_minutes)),
+        ("bakong_api_enabled", "true" if payload.bakong_api_enabled else "false"),
+        ("bakong_api_url", (payload.bakong_api_url or "https://api-bakong.nbc.gov.kh").strip().rstrip("/")),
+        ("registration_payment_required", "true" if payload.registration_payment_required else "false"),
+        ("registration_fee", f"{payload.registration_fee:.2f}"),
+        ("registration_currency", (payload.registration_currency or "USD").strip().upper()),
+        ("password_reset_otp_expires_minutes", str(payload.password_reset_otp_expires_minutes)),
+    ]
+    if payload.bakong_api_token.strip():
+        pairs.append(("bakong_api_token", payload.bakong_api_token.strip()))
+
     with get_db_cursor() as cur:
         ensure_admin_schema(cur)
-        for k, v in (
-            ("bakong_account_id", payload.bakong_account_id.strip()),
-            ("bakong_merchant_name", payload.bakong_merchant_name.strip()),
-            ("bakong_city", payload.bakong_city.strip()),
-            ("usd_to_khr", str(payload.usd_to_khr)),
-        ):
+        for k, v in pairs:
             cur.execute(
                 """
                 INSERT INTO admin_settings (key, value, updated_at)
@@ -6424,7 +6776,7 @@ async def admin_save_payment_config(
                 (k, v),
             )
     return {
-        "message": "Saved Bakong KHQR merchant configuration!",
+        "message": "Saved all Bakong KHQR, Merchant & Payment settings live!",
         "gateway": get_payment_gateway_config(),
     }
 
