@@ -2276,6 +2276,149 @@
       display: block;
     }
 
+    .generated-image-stage img.real-ai-photo {
+      width: 100%;
+      max-height: 480px;
+      object-fit: contain;
+      border-radius: 12px;
+      display: block;
+      cursor: zoom-in;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      transition: transform 0.25s ease;
+    }
+
+    .generated-image-stage img.real-ai-photo:hover {
+      transform: scale(1.01);
+    }
+
+    .media-progress-card {
+      margin: 6px 0 12px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(37, 99, 235, 0.12));
+      border: 1px solid rgba(139, 92, 246, 0.38);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .media-progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .media-progress-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+    }
+
+    .media-progress-fill {
+      height: 100%;
+      width: 24%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7C3AED, #3B82F6, #EC4899);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cinema-video-card {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(124, 58, 237, 0.40);
+      background: #0D0C14;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
+    }
+
+    .cinema-canvas-wrap {
+      position: relative;
+      width: 100%;
+      background: #050508;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .cinema-canvas-wrap canvas {
+      width: 100%;
+      max-height: 460px;
+      height: auto;
+      display: block;
+    }
+
+    .cinema-controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #13121C;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+
+    .cinema-timeline-track {
+      flex: 1;
+      min-width: 120px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cinema-timeline-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #A855F7, #38BDF8);
+      border-radius: 999px;
+    }
+
+    .cinema-shot-pills {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px 12px;
+      background: #100F18;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      flex-wrap: wrap;
+    }
+
+    .cinema-shot-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px 4px 5px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    .cinema-shot-pill.active,
+    .cinema-shot-pill:hover {
+      border-color: rgba(167, 139, 250, 0.65);
+      background: rgba(124, 58, 237, 0.22);
+      color: #FFFFFF;
+    }
+
+    .cinema-shot-pill img {
+      width: 28px;
+      height: 18px;
+      object-fit: cover;
+      border-radius: 5px;
+    }
+
     .effort-popover-title {
       display: flex;
       align-items: center;
@@ -9118,28 +9261,339 @@ ${S_CLOSE}`;
         return html;
       }
 
+      function mountCinemaVideoPlayer(containerEl, videoMeta) {
+        const frames = Array.isArray(videoMeta.frames) ? videoMeta.frames : [];
+        if (!frames.length) return;
+        const vw = Number(videoMeta.width) || 800;
+        const vh = Number(videoMeta.height) || 450;
+        const shotDuration = 3.2;
+        const totalDuration = Math.max(3.2, frames.length * shotDuration);
+
+        const card = document.createElement('div');
+        card.className = 'cinema-video-card';
+        card.innerHTML = `
+          <div class="workspace-topbar">
+            <div class="workspace-title-group">
+              <span>&#127916; ${escapeHtml(videoMeta.title || 'Cinema AI Video')}</span>
+              <span class="workspace-count-badge">${frames.length} AI Scenes &bull; 60fps</span>
+            </div>
+            <div class="workspace-controls">
+              <button type="button" class="code-copy-btn" data-vid-fs>Fullscreen</button>
+              <button type="button" class="btn-download-zip" data-vid-dl>&#11015; Download Video (.webm)</button>
+            </div>
+          </div>
+          <div class="cinema-canvas-wrap">
+            <canvas width="${vw}" height="${vh}"></canvas>
+          </div>
+          <div class="cinema-controls-bar">
+            <button type="button" class="code-copy-btn" data-vid-play style="min-width: 72px;">&#9208; Pause</button>
+            <div class="cinema-timeline-track" data-vid-track title="Seek timeline">
+              <div class="cinema-timeline-fill" data-vid-fill></div>
+            </div>
+            <span data-vid-time style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #CBD5E1;">00:00 / 00:0${Math.round(totalDuration)}</span>
+          </div>
+          <div class="cinema-shot-pills">
+            ${frames.map((fr, idx) => `
+              <button type="button" class="cinema-shot-pill${idx === 0 ? ' active' : ''}" data-shot-idx="${idx}">
+                <img src="${escapeHtml(fr.url)}" alt="Shot ${idx + 1}" />
+                <span>Shot ${idx + 1}: ${escapeHtml(fr.caption || '')}</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+        containerEl.appendChild(card);
+
+        const canvas = card.querySelector('canvas');
+        const ctx = canvas.getContext('2d');
+        const playBtn = card.querySelector('[data-vid-play]');
+        const trackEl = card.querySelector('[data-vid-track]');
+        const fillEl = card.querySelector('[data-vid-fill]');
+        const timeEl = card.querySelector('[data-vid-time]');
+        const dlBtn = card.querySelector('[data-vid-dl]');
+        const fsBtn = card.querySelector('[data-vid-fs]');
+        const shotBtns = Array.from(card.querySelectorAll('[data-shot-idx]'));
+
+        const loadedImgs = frames.map((fr) => {
+          const im = new Image();
+          im.crossOrigin = 'anonymous';
+          im.src = fr.url;
+          return im;
+        });
+
+        // Build subtle atmospheric particles matched to videoMeta.fx
+        const fxType = videoMeta.fx || 'sparkles';
+        const particles = Array.from({ length: 42 }, () => ({
+          x: Math.random() * vw,
+          y: Math.random() * vh,
+          vx: fxType === 'neon_rain' ? -1.4 : (Math.random() - 0.5) * 0.6,
+          vy: fxType === 'neon_rain' ? 7 + Math.random() * 5 : (fxType === 'snow' ? 0.8 + Math.random() * 1.4 : -0.35 - Math.random() * 0.6),
+          r: fxType === 'confetti' ? 3 + Math.random() * 4 : 1.2 + Math.random() * 2.8,
+          a: 0.25 + Math.random() * 0.55,
+          hue: fxType === 'neon_rain' ? (Math.random() > 0.5 ? '#38BDF8' : '#EC4899')
+            : fxType === 'golden_dust' ? '#FDE68A'
+            : fxType === 'confetti' ? ['#F472B6', '#38BDF8', '#FACC15', '#4ADE80', '#A78BFA'][Math.floor(Math.random() * 5)]
+            : '#FFFFFF',
+        }));
+
+        let playing = true;
+        let elapsed = 0;
+        let lastTs = performance.now();
+        let rafId = null;
+
+        function drawFrameAt(img, motion, localT, alpha) {
+          if (!img || !img.complete || img.naturalWidth === 0) return;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          const baseScale = Math.max(vw / img.naturalWidth, vh / img.naturalHeight);
+          let scale = baseScale * 1.08;
+          let offsetX = 0;
+          let offsetY = 0;
+          if (motion === 'zoom-in') {
+            scale = baseScale * (1.02 + localT * 0.14);
+          } else if (motion === 'zoom-out') {
+            scale = baseScale * (1.16 - localT * 0.13);
+          } else {
+            scale = baseScale * 1.12;
+            offsetX = (localT - 0.5) * -vw * 0.08;
+          }
+          const dw = img.naturalWidth * scale;
+          const dh = img.naturalHeight * scale;
+          ctx.drawImage(img, (vw - dw) / 2 + offsetX, (vh - dh) / 2 + offsetY, dw, dh);
+          ctx.restore();
+        }
+
+        function renderCinemaFrame(now) {
+          if (!document.body.contains(canvas)) return;
+          const dt = Math.min(0.05, (now - lastTs) / 1000);
+          lastTs = now;
+          if (playing) elapsed = (elapsed + dt) % totalDuration;
+
+          ctx.fillStyle = '#07070C';
+          ctx.fillRect(0, 0, vw, vh);
+
+          const shotIdx = Math.floor(elapsed / shotDuration) % frames.length;
+          const nextIdx = (shotIdx + 1) % frames.length;
+          const localSec = elapsed - shotIdx * shotDuration;
+          const localT = Math.max(0, Math.min(1, localSec / shotDuration));
+          const fadeWindow = 0.65;
+
+          drawFrameAt(loadedImgs[shotIdx], frames[shotIdx].motion || 'zoom-in', localT, 1);
+          if (localSec > shotDuration - fadeWindow && frames.length > 1) {
+            const blend = (localSec - (shotDuration - fadeWindow)) / fadeWindow;
+            drawFrameAt(loadedImgs[nextIdx], frames[nextIdx].motion || 'pan-right', 0, blend);
+          }
+
+          // Atmospheric FX layer
+          ctx.save();
+          for (const p of particles) {
+            if (playing) {
+              p.x += p.vx;
+              p.y += p.vy;
+              if (p.y > vh + 10) { p.y = -10; p.x = Math.random() * vw; }
+              if (p.y < -10) { p.y = vh + 10; p.x = Math.random() * vw; }
+              if (p.x < -10) p.x = vw + 10;
+              if (p.x > vw + 10) p.x = -10;
+            }
+            ctx.globalAlpha = p.a;
+            ctx.fillStyle = p.hue;
+            ctx.strokeStyle = p.hue;
+            if (fxType === 'neon_rain') {
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p.x - 3, p.y + 13);
+              ctx.stroke();
+            } else if (fxType === 'confetti') {
+              ctx.fillRect(p.x, p.y, p.r * 1.8, p.r * 0.9);
+            } else {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+
+          // Subtle cinema vignette + bottom shot caption
+          const vig = ctx.createLinearGradient(0, vh * 0.68, 0, vh);
+          vig.addColorStop(0, 'rgba(0,0,0,0)');
+          vig.addColorStop(1, 'rgba(0,0,0,0.68)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, vh * 0.68, vw, vh * 0.32);
+
+          const cap = frames[shotIdx].caption || '';
+          if (cap) {
+            ctx.save();
+            ctx.font = '600 15px Inter, system-ui, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.shadowColor = 'rgba(0,0,0,0.85)';
+            ctx.shadowBlur = 8;
+            ctx.fillText(cap, 20, vh - 18);
+            ctx.restore();
+          }
+
+          // Sync UI controls
+          fillEl.style.width = `${(elapsed / totalDuration) * 100}%`;
+          const curS = String(Math.floor(elapsed)).padStart(2, '0');
+          const totS = String(Math.round(totalDuration)).padStart(2, '0');
+          timeEl.textContent = `00:${curS} / 00:${totS}`;
+          shotBtns.forEach((b, i) => b.classList.toggle('active', i === shotIdx));
+
+          rafId = requestAnimationFrame(renderCinemaFrame);
+        }
+        rafId = requestAnimationFrame(renderCinemaFrame);
+
+        playBtn.addEventListener('click', () => {
+          playing = !playing;
+          playBtn.innerHTML = playing ? '&#9208; Pause' : '&#9654; Play';
+          lastTs = performance.now();
+        });
+        trackEl.addEventListener('click', (e) => {
+          const rect = trackEl.getBoundingClientRect();
+          const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          elapsed = pct * totalDuration;
+        });
+        shotBtns.forEach((b, i) => {
+          b.addEventListener('click', () => {
+            elapsed = i * shotDuration + 0.02;
+          });
+        });
+        fsBtn.addEventListener('click', () => {
+          if (canvas.requestFullscreen) canvas.requestFullscreen().catch(() => {});
+        });
+        dlBtn.addEventListener('click', () => {
+          if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+            showToast('Your browser does not support direct .webm recording.', 'error');
+            return;
+          }
+          dlBtn.disabled = true;
+          dlBtn.textContent = 'Recording video...';
+          elapsed = 0;
+          playing = true;
+          playBtn.innerHTML = '&#9208; Pause';
+          const stream = canvas.captureStream(30);
+          const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+          const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4500000 });
+          const chunks = [];
+          rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = () => {
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const safe = (videoMeta.title || 'rosechatai-video').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rosechatai-video';
+            triggerBlobDownload(blob, `${safe}.webm`);
+            dlBtn.disabled = false;
+            dlBtn.innerHTML = '&#11015; Download Video (.webm)';
+            showToast(`Downloaded ${safe}.webm!`, 'success');
+          };
+          rec.start();
+          setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, Math.round(totalDuration * 1000) + 150);
+        });
+      }
+
       function populateAssistantFooter(footerEl, rawContent, extractedFiles, isLatestAssistant) {
         footerEl.innerHTML = '';
 
-        // 0. Visual Generated Image Card (when Create Image generated an SVG)
-        const svgFile = (extractedFiles || []).find(
+        let renderedImageOnly = false;
+        const mdEl = footerEl.parentElement?.querySelector('.markdown-body');
+
+        // 0A. Real Photorealistic Diffusion Image Card (```rosechatai-image {...}```)
+        const realImgBlockMatch = typeof rawContent === 'string'
+          ? rawContent.match(/```rosechatai-image\s*([\s\S]*?)```/i)
+          : null;
+        if (realImgBlockMatch) {
+          try {
+            const meta = JSON.parse(realImgBlockMatch[1]);
+            if (meta && meta.url) {
+              if (mdEl) {
+                mdEl.querySelectorAll('.code-block-wrapper').forEach((wrap) => {
+                  if ((wrap.textContent || '').includes(meta.url)) wrap.classList.add('svg-source-hidden');
+                });
+              }
+              const imgCard = document.createElement('div');
+              imgCard.className = 'generated-image-card';
+              imgCard.innerHTML = `
+                <div class="workspace-topbar">
+                  <div class="workspace-title-group">
+                    <span>&#127912; ${escapeHtml(meta.engine || 'RoseChatAI Diffusion HD')}</span>
+                    <span class="workspace-count-badge">${meta.width || 960}&times;${meta.height || 540}</span>
+                  </div>
+                  <div class="workspace-controls">
+                    <button type="button" class="code-copy-btn" data-img-animate>&#127916; Animate to Video</button>
+                    <button type="button" class="code-copy-btn" data-img-regen>&#128260; Regenerate</button>
+                    <button type="button" class="btn-download-zip" data-img-dl>&#11015; Download HD</button>
+                  </div>
+                </div>
+                <div class="generated-image-stage">
+                  <img class="real-ai-photo" src="${escapeHtml(meta.url)}" alt="${escapeHtml(meta.prompt || 'Generated AI Image')}" />
+                </div>
+              `;
+              const photoEl = imgCard.querySelector('.real-ai-photo');
+              photoEl.addEventListener('click', () => window.open(meta.url, '_blank', 'noopener'));
+              imgCard.querySelector('[data-img-dl]').addEventListener('click', async () => {
+                try {
+                  const r = await fetch(meta.url);
+                  const b = await r.blob();
+                  const safe = (meta.prompt || 'rosechatai-image').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'rosechatai-image';
+                  triggerBlobDownload(b, `${safe}.jpg`);
+                } catch {
+                  window.open(meta.url, '_blank', 'noopener');
+                }
+              });
+              imgCard.querySelector('[data-img-regen]').addEventListener('click', () => {
+                state.activeTool = 'image';
+                renderComposerContextBar();
+                sendMessage(`Create image: ${meta.prompt || 'Cinematic digital artwork'}\nAspect Ratio: ${meta.ratio || '16:9'}`);
+              });
+              imgCard.querySelector('[data-img-animate]').addEventListener('click', () => {
+                state.activeSessionId = null;
+                state.messages = [];
+                state.activeTool = 'video';
+                renderComposerContextBar();
+                sendMessage(`Create video: Cinematic animated scene of ${meta.prompt || 'this visual'}\nOrientation: ${meta.ratio || '16:9'}`);
+              });
+              footerEl.appendChild(imgCard);
+              renderedImageOnly = true;
+            }
+          } catch {
+            // fallback below
+          }
+        }
+
+        // 0B. Real Multi-Scene 60fps Cinema AI Video Player (```rosechatai-video {...}```)
+        const realVidBlockMatch = !renderedImageOnly && typeof rawContent === 'string'
+          ? rawContent.match(/```rosechatai-video\s*([\s\S]*?)```/i)
+          : null;
+        if (realVidBlockMatch) {
+          try {
+            const vMeta = JSON.parse(realVidBlockMatch[1]);
+            if (vMeta && Array.isArray(vMeta.frames) && vMeta.frames.length > 0) {
+              if (mdEl) {
+                mdEl.querySelectorAll('.code-block-wrapper').forEach((wrap) => {
+                  if ((wrap.textContent || '').includes('"frames"')) wrap.classList.add('svg-source-hidden');
+                });
+              }
+              mountCinemaVideoPlayer(footerEl, vMeta);
+              renderedImageOnly = true;
+            }
+          } catch {
+            // fallback below
+          }
+        }
+
+        // 0C. Legacy SVG Generated Image Card (for older chat history or offline SVG fallback)
+        const svgFile = !renderedImageOnly ? (extractedFiles || []).find(
           (f) => /\.svg$/i.test(f.path) || /^\s*<svg[\s>]/i.test(f.content || '')
-        );
-        const rawSvgMatch = !svgFile && typeof rawContent === 'string'
+        ) : null;
+        const rawSvgMatch = !renderedImageOnly && !svgFile && typeof rawContent === 'string'
           ? rawContent.match(/<svg[\s\S]*?<\/svg>/i)
           : null;
         const svgRawText = svgFile ? svgFile.content : (rawSvgMatch ? rawSvgMatch[0] : '');
 
-        let renderedImageOnly = false;
-        if (svgRawText && window.DOMPurify) {
+        if (!renderedImageOnly && svgRawText && window.DOMPurify) {
           const safeSvg = DOMPurify.sanitize(svgRawText, {
             USE_PROFILES: { svg: true, svgFilters: true },
             ADD_TAGS: ['linearGradient', 'radialGradient', 'stop', 'filter', 'feGaussianBlur', 'feMerge', 'feMergeNode', 'feDropShadow', 'clipPath', 'defs'],
             ADD_ATTR: ['viewBox', 'xmlns', 'offset', 'stop-color', 'stop-opacity', 'stdDeviation', 'result', 'in', 'rx', 'ry', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2', 'fx', 'fy', 'transform', 'fill-opacity', 'stroke-opacity', 'stroke-width', 'letter-spacing', 'text-anchor'],
           });
           if (safeSvg && safeSvg.includes('<svg')) {
-            // Collapse raw SVG code block inside the markdown bubble so the visual image takes center stage
-            const mdEl = footerEl.parentElement?.querySelector('.markdown-body');
             const svgBlocks = [];
             if (mdEl) {
               mdEl.querySelectorAll('.code-block-wrapper').forEach((wrap) => {
@@ -9175,10 +9629,10 @@ ${S_CLOSE}`;
               });
             }
             imgCard.querySelector('[data-dl-svg]').addEventListener('click', () => {
-              triggerBlobDownload(new Blob([safeSvg], { type: 'image/svg+xml;charset=utf-8' }), 'nebuladesk-image.svg');
+              triggerBlobDownload(new Blob([safeSvg], { type: 'image/svg+xml;charset=utf-8' }), 'rosechatai-image.svg');
             });
             imgCard.querySelector('[data-dl-png]').addEventListener('click', () => {
-              downloadSvgAsPng(safeSvg, 'nebuladesk-image');
+              downloadSvgAsPng(safeSvg, 'rosechatai-image');
             });
             footerEl.appendChild(imgCard);
 
@@ -9715,12 +10169,37 @@ ${S_CLOSE}`;
                     sbar.appendChild(a);
                   });
                   assistantBubble.insertBefore(sbar, assistantMd);
+                } else if (evt.type === 'progress') {
+                  let pCard = assistantBubble.querySelector('.media-progress-card');
+                  if (!pCard) {
+                    pCard = document.createElement('div');
+                    pCard.className = 'media-progress-card';
+                    pCard.innerHTML = `
+                      <div class="media-progress-head">
+                        <span data-p-label></span>
+                        <span data-p-step style="font-size:11.5px;opacity:0.78;"></span>
+                      </div>
+                      <div class="media-progress-bar"><div class="media-progress-fill" data-p-fill></div></div>
+                    `;
+                    assistantBubble.insertBefore(pCard, assistantMd);
+                  }
+                  const pct = Math.min(100, Math.max(18, Math.round(((evt.step || 1) / (evt.total || 3)) * 100)));
+                  pCard.querySelector('[data-p-label]').textContent = evt.label || 'Generating media...';
+                  pCard.querySelector('[data-p-step]').textContent = `Step ${evt.step || 1}/${evt.total || 3}`;
+                  pCard.querySelector('[data-p-fill]').style.width = `${pct}%`;
+                  scrollToBottom(false);
                 } else if (evt.type === 'delta' && typeof evt.content === 'string') {
+                  const pCard = assistantBubble.querySelector('.media-progress-card');
+                  if (pCard) pCard.remove();
                   accumulated += evt.content;
                   scheduleRender(true);
                 } else if (evt.type === 'error') {
+                  const pCard = assistantBubble.querySelector('.media-progress-card');
+                  if (pCard) pCard.remove();
                   throw new Error(evt.error || 'Failed to generate AI response.');
                 } else if (evt.type === 'done') {
+                  const pCard = assistantBubble.querySelector('.media-progress-card');
+                  if (pCard) pCard.remove();
                   if (evt.usage) updateUsageUI(evt.usage);
                   const files = renderMarkdownInto(assistantMd, accumulated, false);
                   updateBuildProgress(3, files.length);
@@ -10160,12 +10639,16 @@ ${S_CLOSE}`;
           card.className = 'library-card';
 
           let previewHtml = '';
-          if (item.type === 'image' && window.DOMPurify) {
+          if (item.type === 'image' && item.image_url) {
+            previewHtml = `<div class="library-card-preview"><img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;" /></div>`;
+          } else if (item.type === 'image' && window.DOMPurify) {
             const safeSvg = DOMPurify.sanitize(item.svg || '', {
               USE_PROFILES: { svg: true, svgFilters: true },
               ADD_TAGS: ['linearGradient', 'radialGradient', 'stop', 'filter', 'feGaussianBlur', 'feMerge', 'feMergeNode', 'defs'],
             });
             previewHtml = `<div class="library-card-preview">${safeSvg}</div>`;
+          } else if (item.type === 'video' && item.thumb_url) {
+            previewHtml = `<div class="library-card-preview" style="position:relative;"><img src="${escapeHtml(item.thumb_url)}" alt="${escapeHtml(item.title)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;" /><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:28px;text-shadow:0 2px 12px rgba(0,0,0,0.8);">&#9654;</span></div>`;
           } else if (item.type === 'video') {
             previewHtml = `<div class="library-card-preview"><iframe sandbox="allow-scripts" style="width:100%;height:100%;border:none;border-radius:8px;" srcdoc="${escapeHtml(item.html || '')}"></iframe></div>`;
           } else {
@@ -10188,8 +10671,15 @@ ${S_CLOSE}`;
             selectSession(item.session_id);
           });
           const pngBtn = card.querySelector('[data-dl-img-png]');
-          if (pngBtn && item.svg) {
-            pngBtn.addEventListener('click', () => downloadSvgAsPng(item.svg, item.title || 'nebuladesk-image'));
+          if (pngBtn) {
+            pngBtn.addEventListener('click', async () => {
+              if (item.image_url) {
+                const r = await fetch(item.image_url);
+                triggerBlobDownload(await r.blob(), `${(item.title || 'rosechatai-image').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`);
+              } else if (item.svg) {
+                downloadSvgAsPng(item.svg, item.title || 'rosechatai-image');
+              }
+            });
           }
           libraryGrid.appendChild(card);
         });
@@ -10631,12 +11121,12 @@ ${S_CLOSE}`;
                   <option value="4:3 Classic (viewBox 0 0 800 600)">Aspect ratio: 4:3 Classic</option>
                 </select>
                 <select id="imgFormatSelect" class="studio-select" aria-label="Format and style">
-                  <option value="High-detail layered SVG + HD PNG">Format: SVG + HD PNG</option>
-                  <option value="Dappled golden sunlight illustration">Style: Dappled Sunlight</option>
-                  <option value="Expressive oil paint texture artwork">Style: Oil Paint</option>
-                  <option value="Cozy pastel storybook illustration">Style: Pastel Art</option>
-                  <option value="Cyberpunk neon glow artwork">Style: Neon Cyberpunk</option>
-                  <option value="Minimalist modern flat vector">Style: Minimal Vector</option>
+                  <option value="Photorealistic HD Diffusion Photography">Style: Photorealistic HD</option>
+                  <option value="Dappled golden sunlight editorial photography">Style: Dappled Sunlight</option>
+                  <option value="Expressive impasto oil painting artwork">Style: Oil Paint</option>
+                  <option value="Cozy pastel Studio Ghibli anime illustration">Style: Pastel Anime</option>
+                  <option value="Cyberpunk neon cinematic night photography">Style: Neon Cyberpunk</option>
+                  <option value="Minimalist 3D studio product render">Style: 3D Studio Render</option>
                 </select>
               </div>
             </div>
@@ -10730,10 +11220,10 @@ ${S_CLOSE}`;
                   <option value="Square 1:1 (600x600)">Square (1:1)</option>
                 </select>
                 <select id="vidFormatSelect" class="studio-select" aria-label="Video format">
-                  <option value="60fps Interactive Canvas Animation">Format: 60fps Canvas Video</option>
-                  <option value="Seamless Looping Motion GIF">Format: Looping GIF Scene</option>
-                  <option value="Kinetic Typography Title Sequence">Format: Kinetic Typography</option>
-                  <option value="3D Particle & Glow Showcase">Format: 3D Particle Showcase</option>
+                  <option value="Multi-Scene 60fps Cinema AI Video (.webm)">Format: Cinema AI Video (.webm)</option>
+                  <option value="Seamless Looping Motion Storyboard">Format: Looping Motion Scene</option>
+                  <option value="Cinematic Documentary Trailer">Format: Cinematic Trailer</option>
+                  <option value="3D Neon & Particle Showcase">Format: 3D Particle Showcase</option>
                 </select>
               </div>
             </div>
@@ -10884,12 +11374,16 @@ ${S_CLOSE}`;
           const tile = document.createElement('div');
           tile.className = 'lib-media-tile';
           tile.title = `${item.title} — click to open chat`;
-          if (item.type === 'image' && window.DOMPurify) {
+          if (item.type === 'image' && item.image_url) {
+            tile.innerHTML = `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" style="width:100%;height:100%;object-fit:cover;display:block;" /><span class="lib-media-badge" title="Image">🖼️</span>`;
+          } else if (item.type === 'image' && window.DOMPurify) {
             const safeSvg = DOMPurify.sanitize(item.svg || '', {
               USE_PROFILES: { svg: true, svgFilters: true },
               ADD_TAGS: ['linearGradient', 'radialGradient', 'stop', 'filter', 'feGaussianBlur', 'feMerge', 'feMergeNode', 'defs'],
             });
             tile.innerHTML = `${safeSvg}<span class="lib-media-badge" title="Image">🖼️</span>`;
+          } else if (item.thumb_url) {
+            tile.innerHTML = `<img src="${escapeHtml(item.thumb_url)}" alt="${escapeHtml(item.title)}" style="width:100%;height:100%;object-fit:cover;display:block;" /><span class="lib-media-badge" title="Video">🎬</span>`;
           } else {
             tile.innerHTML = `<iframe sandbox="allow-scripts" style="width:100%;height:100%;border:none;pointer-events:none;" srcdoc="${escapeHtml(item.html || '')}"></iframe><span class="lib-media-badge" title="Video">🎬</span>`;
           }

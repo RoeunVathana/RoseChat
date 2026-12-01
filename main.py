@@ -1179,6 +1179,33 @@ async def serve_card_asset(filename: str) -> FileResponse:
     )
 
 
+GENERATED_MEDIA_DIR = BASE_DIR / "generated_media"
+
+
+@app.get("/media/generated/{filename}", include_in_schema=False)
+async def serve_generated_media(filename: str) -> FileResponse:
+    """Serve real AI-generated photorealistic images & video keyframes safely."""
+    safe_name = Path(filename).name
+    if safe_name != filename or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp|svg)", safe_name, re.I):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generated media not found.")
+    fpath = GENERATED_MEDIA_DIR / safe_name
+    if not fpath.exists() or not fpath.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generated media not found.")
+    ext = fpath.suffix.lower()
+    mime = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+        ".svg": "image/svg+xml",
+    }.get(ext, "application/octet-stream")
+    return FileResponse(
+        fpath,
+        media_type=mime,
+        headers={"Cache-Control": "public, max-age=31536000"},
+    )
+
+
 @app.get("/download/NebulaDesk_1.0.0_x64-setup.exe", include_in_schema=False)
 async def download_windows_exe() -> FileResponse:
     """Serve the compiled native Windows GUI Setup executable."""
@@ -2461,8 +2488,18 @@ async def get_user_library(
         stitle = row["session_title"] or "Untitled"
         ts = row["created_at"].isoformat()
 
+        real_img_match = re.search(r"/media/generated/(img_[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp))", content, re.I)
         svg_match = re.search(r"<svg[\s\S]*?</svg>", content, re.I)
-        if svg_match and len(images) < 24:
+        if real_img_match and len(images) < 24:
+            images.append({
+                "id": f"img-{row['message_id']}",
+                "type": "image",
+                "session_id": sid,
+                "title": stitle,
+                "image_url": f"/media/generated/{real_img_match.group(1)}",
+                "created_at": ts,
+            })
+        elif svg_match and len(images) < 24:
             images.append({
                 "id": f"img-{row['message_id']}",
                 "type": "image",
@@ -2472,8 +2509,25 @@ async def get_user_library(
                 "created_at": ts,
             })
 
+        video_json_match = re.search(r"```rosechatai-video\s*([\s\S]*?)```", content, re.I)
         html_blocks = re.findall(r"```html\s*([\s\S]*?)```", content, re.I)
-        if html_blocks and ("<canvas" in html_blocks[0].lower() or "requestanimationframe" in html_blocks[0].lower()):
+        if video_json_match and len(videos) < 24:
+            try:
+                v_obj = json.loads(video_json_match.group(1))
+                frames = v_obj.get("frames") or []
+                thumb = frames[0].get("url") if frames and isinstance(frames[0], dict) else ""
+                videos.append({
+                    "id": f"vid-{row['message_id']}",
+                    "type": "video",
+                    "session_id": sid,
+                    "title": v_obj.get("title") or stitle,
+                    "thumb_url": thumb,
+                    "video_data": v_obj,
+                    "created_at": ts,
+                })
+            except Exception:
+                pass
+        elif html_blocks and ("<canvas" in html_blocks[0].lower() or "requestanimationframe" in html_blocks[0].lower()):
             if len(videos) < 24:
                 videos.append({
                     "id": f"vid-{row['message_id']}",
@@ -2483,7 +2537,7 @@ async def get_user_library(
                     "html": html_blocks[0].strip(),
                     "created_at": ts,
                 })
-        elif "```" in content and not svg_match:
+        elif "```" in content and not svg_match and not real_img_match and not video_json_match:
             code_blocks = re.findall(r"```([A-Za-z0-9_+-]*)\n([\s\S]*?)```", content)
             if code_blocks and len(projects) < 24:
                 langs = list(dict.fromkeys((lang or "code").lower() for lang, _ in code_blocks))[:3]
@@ -2499,6 +2553,337 @@ async def get_user_library(
                 })
 
     return {"images": images, "videos": videos, "projects": projects}
+
+
+# ============================================================================
+# Real Photorealistic AI Image & Multi-Scene Cinema Video Engine (v1.2.2)
+# ============================================================================
+
+def _parse_media_dimensions(prompt_text: str) -> tuple[int, int, str]:
+    low = (prompt_text or "").lower()
+    if "9:16" in low or "portrait" in low:
+        return 448, 768, "9:16"
+    if "1:1" in low or "square" in low:
+        return 640, 640, "1:1"
+    if "4:3" in low or "classic" in low:
+        return 768, 576, "4:3"
+    return 768, 432, "16:9"
+
+
+def _clean_user_media_prompt(raw: str) -> str:
+    txt = (raw or "").strip()
+    txt = re.sub(r"^(?:create|generate|make|draw|render)\s+(?:an?\s+)?(?:image|photo|picture|art|video|animation|clip)\s*[:\-]?\s*", "", txt, flags=re.I)
+    txt = re.sub(r"\n(?:Aspect Ratio|Style\s*/\s*Format|Orientation|Format)\s*:[^\n]*", "", txt, flags=re.I)
+    return txt.strip() or "Stunning cinematic digital artwork"
+
+
+async def _enhance_image_prompt(
+    ai_client: AsyncOpenAI,
+    model_name: str,
+    raw_prompt: str,
+    palette_hint: Optional[str] = None,
+) -> tuple[str, str]:
+    """Use local LLM to translate/enrich any user prompt into a vivid photorealistic image prompt."""
+    clean_base = _clean_user_media_prompt(raw_prompt)
+    if KHMER_SCRIPT_REGEX.search(clean_base):
+        translated = await asyncio.to_thread(translate_markdown_safe, clean_base, "km", "en")
+        if translated:
+            clean_base = translated.strip()
+
+    style_m = re.search(r"Style\s*/\s*Format\s*:\s*([^\n]+)", raw_prompt, re.I)
+    style_hint = style_m.group(1).strip() if style_m else ""
+    if "svg" in style_hint.lower():
+        style_hint = "photorealistic ultra-detailed studio photography"
+
+    sys_msg = (
+        "You are an expert AI photography & art prompt director (like Midjourney / Imagen 3). "
+        "Convert the user's request into ONE vivid, rich, photorealistic English diffusion image prompt "
+        "(max 55 words) with concrete subject details, natural lighting, lens/camera depth, and atmosphere. "
+        "Output ONLY the clean English prompt string with NO quotes, NO labels, NO markdown, and NO text-in-image requests."
+    )
+    user_msg = f"Subject: {clean_base}"
+    if style_hint:
+        user_msg += f"\nPreferred Style: {style_hint}"
+    if palette_hint:
+        user_msg += f"\nColor Palette Reference: {palette_hint[:200]}"
+
+    enhanced = clean_base
+    try:
+        comp = await asyncio.wait_for(
+            ai_client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {"role": "system", "content": sys_msg},
+                    {"role": "user", "content": user_msg},
+                ],
+                temperature=0.55,
+                max_tokens=140,
+                stream=False,
+            ),
+            timeout=14,
+        )
+        candidate = (comp.choices[0].message.content or "").strip().strip('"').strip("'") if comp.choices else ""
+        if len(candidate) >= 12 and not IMAGE_REFUSAL_REGEX.search(candidate):
+            enhanced = re.sub(r"\s+", " ", candidate)[:340]
+    except Exception as exc:
+        logger.warning("Prompt enhancement fallback used: %s", exc)
+        if style_hint:
+            enhanced = f"{clean_base}, {style_hint}, dramatic lighting, ultra-detailed, 8k"
+        else:
+            enhanced = f"{clean_base}, cinematic photorealistic photography, dramatic lighting, rich details, 8k"
+
+    return clean_base, enhanced
+
+
+async def _direct_video_storyboard(
+    ai_client: AsyncOpenAI,
+    model_name: str,
+    raw_prompt: str,
+) -> Dict[str, Any]:
+    """Use local LLM as a Cinema Director to craft 3 cohesive visual shots + motion + atmosphere FX."""
+    clean_base = _clean_user_media_prompt(raw_prompt)
+    if KHMER_SCRIPT_REGEX.search(clean_base):
+        translated = await asyncio.to_thread(translate_markdown_safe, clean_base, "km", "en")
+        if translated:
+            clean_base = translated.strip()
+
+    default_plan = {
+        "title": clean_base[:68],
+        "fx": "sparkles",
+        "shots": [
+            {"caption": "Opening establishing scene", "motion": "zoom-in", "prompt": f"Cinematic wide establishing shot of {clean_base}, dramatic golden lighting, atmospheric depth, photorealistic film still, 8k"},
+            {"caption": "Dynamic mid-scene motion", "motion": "pan-right", "prompt": f"Dynamic cinematic medium action shot of {clean_base}, rich color grading, shallow depth of field, glowing details, photorealistic film still, 8k"},
+            {"caption": "Dramatic finale", "motion": "zoom-out", "prompt": f"Breathtaking epic climax wide shot of {clean_base}, volumetric light rays, vibrant colors, cinematic masterpiece film still, 8k"},
+        ],
+    }
+
+    low = clean_base.lower()
+    if any(k in low for k in ("cyberpunk", "neon", "rain", "tokyo", "city", "video game")):
+        default_plan["fx"] = "neon_rain"
+    elif any(k in low for k in ("snow", "winter", "ice", "mountain", "arctic")):
+        default_plan["fx"] = "snow"
+    elif any(k in low for k in ("forest", "storybook", "sunset", "golden", "dappled", "desert", "booth", "fashion")):
+        default_plan["fx"] = "golden_dust"
+    elif any(k in low for k in ("birthday", "party", "celebration", "balloons", "plush", "scrapbook")):
+        default_plan["fx"] = "confetti"
+
+    sys_msg = (
+        "You are a film director for an AI video studio. Given a video concept, return ONLY strict JSON:\n"
+        '{"title": "Short title", "fx": "neon_rain|golden_dust|sparkles|confetti|snow", '
+        '"shots": ['
+        '{"caption": "4-6 word label", "motion": "zoom-in", "prompt": "vivid photorealistic film still prompt for shot 1 (no text)"}, '
+        '{"caption": "4-6 word label", "motion": "pan-right", "prompt": "vivid photorealistic film still prompt for shot 2 (no text)"}, '
+        '{"caption": "4-6 word label", "motion": "zoom-out", "prompt": "vivid photorealistic film still prompt for shot 3 (no text)"}'
+        "]}\n"
+        "Keep all 3 shots visually consistent in setting, colors, and style. Output JSON ONLY."
+    )
+    try:
+        comp = await asyncio.wait_for(
+            ai_client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {"role": "system", "content": sys_msg},
+                    {"role": "user", "content": f"Video concept: {clean_base}"},
+                ],
+                temperature=0.5,
+                max_tokens=500,
+                stream=False,
+            ),
+            timeout=16,
+        )
+        raw = (comp.choices[0].message.content or "").strip() if comp.choices else ""
+        fb, lb = raw.find("{"), raw.rfind("}")
+        if fb != -1 and lb > fb:
+            parsed = json.loads(raw[fb : lb + 1])
+            shots = parsed.get("shots")
+            if isinstance(shots, list) and len(shots) >= 3:
+                cleaned_shots: List[Dict[str, str]] = []
+                motions = ["zoom-in", "pan-right", "zoom-out"]
+                for i in range(3):
+                    s = shots[i] if isinstance(shots[i], dict) else {}
+                    p = str(s.get("prompt") or "").strip()
+                    if len(p) < 12:
+                        p = default_plan["shots"][i]["prompt"]
+                    cleaned_shots.append({
+                        "caption": str(s.get("caption") or f"Scene {i + 1}")[:60],
+                        "motion": str(s.get("motion") or motions[i]),
+                        "prompt": p[:320],
+                    })
+                fx = str(parsed.get("fx") or default_plan["fx"])
+                if fx not in {"neon_rain", "golden_dust", "sparkles", "confetti", "snow"}:
+                    fx = default_plan["fx"]
+                return {
+                    "title": str(parsed.get("title") or default_plan["title"])[:80],
+                    "fx": fx,
+                    "shots": cleaned_shots,
+                }
+    except Exception as exc:
+        logger.warning("Video storyboard director fallback used: %s", exc)
+    return default_plan
+
+
+def _generate_real_image_sync(
+    prompt: str,
+    width: int,
+    height: int,
+    seed: Optional[int] = None,
+) -> tuple[bytes, str, str]:
+    """
+    Generate a REAL photorealistic AI image (JPEG/PNG bytes) via multi-tier diffusion pipeline:
+      1. Cloud OpenAI / Gemini Imagen (if real API key configured in .env)
+      2. Pollinations Real Diffusion (free, fast ~3-5s, no API key needed)
+      3. AI Horde Free SDXL Cluster (free fallback if #2 is unavailable)
+    Returns (image_bytes, file_ext, engine_label).
+    """
+    import base64 as _b64
+    import random as _rand
+    import time as _time
+
+    use_seed = seed if seed is not None else _rand.randint(1000, 9999999)
+
+    # Tier 1A: Real Google Gemini Imagen 3 (if GEMINI_API_KEY configured)
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip()
+    if gemini_key:
+        try:
+            aspect = "16:9" if width > height else ("9:16" if height > width else "1:1")
+            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={urllib.parse.quote(gemini_key)}"
+            g_body = json.dumps({
+                "instances": [{"prompt": prompt}],
+                "parameters": {"sampleCount": 1, "aspectRatio": aspect},
+            }).encode("utf-8")
+            g_req = urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(g_req, timeout=30) as resp:
+                g_data = json.loads(resp.read().decode("utf-8"))
+                preds = g_data.get("predictions") or []
+                if preds and preds[0].get("bytesBase64Encoded"):
+                    return _b64.b64decode(preds[0]["bytesBase64Encoded"]), ".png", "Google Imagen 3"
+        except Exception as exc:
+            logger.warning("Gemini Imagen skipped: %s", exc)
+
+    # Tier 1B: Real OpenAI Images API (if real sk-... key configured, not ollama)
+    oa_key = os.getenv("OPENAI_API_KEY", "").strip()
+    oa_base = os.getenv("OPENAI_BASE_URL", "").strip().lower()
+    if oa_key and oa_key.startswith("sk-") and "11434" not in oa_base and "localhost" not in oa_base:
+        try:
+            size_str = "1536x1024" if width > height else ("1024x1536" if height > width else "1024x1024")
+            o_body = json.dumps({"model": "gpt-image-1", "prompt": prompt, "size": size_str}).encode("utf-8")
+            o_req = urllib.request.Request(
+                "https://api.openai.com/v1/images/generations",
+                data=o_body,
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {oa_key}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(o_req, timeout=45) as resp:
+                o_data = json.loads(resp.read().decode("utf-8"))
+                items = o_data.get("data") or []
+                if items and items[0].get("b64_json"):
+                    return _b64.b64decode(items[0]["b64_json"]), ".png", "OpenAI GPT-Image"
+        except Exception as exc:
+            logger.warning("OpenAI Image API skipped: %s", exc)
+
+    # Tier 2: Pollinations Real Diffusion (Free, Fast, Zero-Key; immediate fallback on 402 quota)
+    import urllib.error as _uerr
+    encoded_prompt = urllib.parse.quote(prompt[:320], safe="")
+    pw = min(width, 768)
+    ph = min(height, 768)
+    for attempt in range(2):
+        p_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={pw}&height={ph}&nologo=true&seed={use_seed + attempt}"
+        try:
+            req = urllib.request.Request(
+                p_url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                    "Accept": "image/jpeg,image/png,image/webp,*/*",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=26) as resp:
+                ct = (resp.headers.get("Content-Type") or "").lower()
+                raw_bytes = resp.read()
+                if resp.status == 200 and len(raw_bytes) > 6000 and ("image/" in ct or raw_bytes[:3] == b"\xff\xd8\xff" or raw_bytes[:4] == b"\x89PNG"):
+                    ext = ".png" if raw_bytes[:4] == b"\x89PNG" else ".jpg"
+                    return raw_bytes, ext, "RoseChatAI Diffusion HD"
+        except _uerr.HTTPError as hexc:
+            logger.warning("Pollinations diffusion attempt %d failed: HTTP %s", attempt + 1, hexc.code)
+            if hexc.code in (402, 429):
+                break
+            if attempt == 0:
+                _time.sleep(1.5)
+        except Exception as exc:
+            logger.warning("Pollinations diffusion attempt %d failed: %s", attempt + 1, exc)
+            if attempt == 0:
+                _time.sleep(1.5)
+
+    # Tier 3: AI Horde Free Community Diffusion Fallback (fast anonymous queue: <=512px, 16 steps)
+    try:
+        if width > height:
+            hw, hh = 512, 320
+        elif height > width:
+            hw, hh = 320, 512
+        else:
+            hw, hh = 512, 512
+        h_body = json.dumps({
+            "prompt": f"{prompt} ### blurry, watermark, text, lowres, ugly",
+            "params": {"width": hw, "height": hh, "steps": 16, "n": 1},
+            "nsfw": False,
+            "censor_nsfw": True,
+            "slow_workers": True,
+        }).encode("utf-8")
+        h_req = urllib.request.Request(
+            "https://aihorde.net/api/v2/generate/async",
+            data=h_body,
+            headers={
+                "Content-Type": "application/json",
+                "apikey": "0000000000",
+                "Client-Agent": "RoseChatAI:1.2:github.com/RoeunVathana/RoseChat",
+                "User-Agent": "Mozilla/5.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(h_req, timeout=15) as resp:
+            job_id = json.loads(resp.read().decode("utf-8")).get("id")
+        if job_id:
+            for _ in range(30):
+                _time.sleep(2.5)
+                chk = urllib.request.Request(
+                    f"https://aihorde.net/api/v2/generate/check/{job_id}",
+                    headers={
+                        "Client-Agent": "RoseChatAI:1.2:github.com/RoeunVathana/RoseChat",
+                        "User-Agent": "Mozilla/5.0",
+                    },
+                )
+                with urllib.request.urlopen(chk, timeout=10) as cr:
+                    cdata = json.loads(cr.read().decode("utf-8"))
+                    if cdata.get("done"):
+                        break
+            st_req = urllib.request.Request(
+                f"https://aihorde.net/api/v2/generate/status/{job_id}",
+                headers={
+                    "Client-Agent": "RoseChatAI:1.2:github.com/RoeunVathana/RoseChat",
+                    "User-Agent": "Mozilla/5.0",
+                },
+            )
+            with urllib.request.urlopen(st_req, timeout=15) as sr:
+                sdata = json.loads(sr.read().decode("utf-8"))
+                gens = sdata.get("generations") or []
+                if gens and gens[0].get("img"):
+                    img_val = gens[0]["img"]
+                    if img_val.startswith("http"):
+                        with urllib.request.urlopen(img_val, timeout=20) as ir:
+                            img_b = ir.read()
+                            ext = ".webp" if img_b[:4] == b"RIFF" else (".png" if img_b[:4] == b"\x89PNG" else ".jpg")
+                            return img_b, ext, "SDXL Diffusion"
+                    return _b64.b64decode(img_val), ".webp", "SDXL Diffusion"
+    except Exception as exc:
+        logger.warning("AI Horde SDXL fallback failed: %s", exc)
+
+    raise RuntimeError("Could not reach image diffusion backend. Check your internet connection or configure GEMINI_API_KEY / OPENAI_API_KEY in .env.")
+
+
+def _save_generated_media_file(prefix: str, raw_bytes: bytes, ext: str) -> str:
+    GENERATED_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    fname = f"{prefix}_{uuid.uuid4().hex[:12]}{ext}"
+    (GENERATED_MEDIA_DIR / fname).write_bytes(raw_bytes)
+    return f"/media/generated/{fname}"
 
 
 # ============================================================================
@@ -3269,8 +3654,99 @@ async def chat_stream(
             yield sse_event({"type": "sources", "sources": public_sources})
 
         try:
+            # Fast Path 0A: Real Photorealistic AI Image Generation (Diffusion HD — replaces basic SVG shapes!)
+            if active_tool == "image":
+                width, height, ratio_label = _parse_media_dimensions(payload.message)
+                yield sse_event({"type": "progress", "step": 1, "total": 3, "label": "Enhancing prompt & visual composition..."})
+                palette_str = ", ".join(attached_palette) if attached_palette else None
+                clean_subj, enhanced_prompt = await _enhance_image_prompt(ai_client, active_model, payload.message, palette_str)
+
+                yield sse_event({"type": "progress", "step": 2, "total": 3, "label": f"Generating real photorealistic AI image ({width}×{height})..."})
+                try:
+                    img_bytes, ext, engine_name = await asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height)
+                    yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving HD image to your Library..."})
+                    img_url = await asyncio.to_thread(_save_generated_media_file, "img", img_bytes, ext)
+
+                    img_meta = {
+                        "url": img_url,
+                        "prompt": clean_subj,
+                        "enhanced_prompt": enhanced_prompt,
+                        "width": width,
+                        "height": height,
+                        "ratio": ratio_label,
+                        "engine": engine_name,
+                    }
+                    reply_md = (
+                        f"```rosechatai-image\n{json.dumps(img_meta, ensure_ascii=False)}\n```\n\n"
+                        f"**Generated with {engine_name}** ({width}×{height} • {ratio_label})\n\n"
+                        f"> *{enhanced_prompt}*"
+                    )
+                except Exception as img_exc:
+                    logger.warning("Real diffusion image failed, falling back to SVG artwork: %s", img_exc)
+                    reply_md = build_fallback_svg_artwork(payload.message, attached_palette)
+
+                accumulated_chunks.append(reply_md)
+                yield sse_event({"type": "delta", "content": reply_md})
+
+            # Fast Path 0B: Real Multi-Scene Cinematic AI Video Generation (3 AI Keyframes + 60fps Cinema Engine!)
+            elif active_tool == "video":
+                width, height, ratio_label = _parse_media_dimensions(payload.message)
+                # Keep video keyframes snappy & crisp
+                vw, vh = (768, 432) if ratio_label == "16:9" else ((448, 768) if ratio_label == "9:16" else (640, 640))
+
+                yield sse_event({"type": "progress", "step": 1, "total": 5, "label": "AI Director: Scripting 3 cinematic storyboard shots..."})
+                board = await _direct_video_storyboard(ai_client, active_model, payload.message)
+
+                import random as _vrand
+                base_seed = _vrand.randint(1000, 999999)
+                ready_frames: List[Dict[str, Any]] = []
+                for idx_s, shot in enumerate(board["shots"][:3]):
+                    yield sse_event({
+                        "type": "progress",
+                        "step": idx_s + 2,
+                        "total": 5,
+                        "label": f"Rendering AI Cinema Scene {idx_s + 1}/3: {shot['caption']}...",
+                    })
+                    if idx_s > 0:
+                        await asyncio.sleep(3.2)
+                    try:
+                        b_img, b_ext, eng = await asyncio.to_thread(
+                            _generate_real_image_sync, shot["prompt"], vw, vh, base_seed + idx_s * 17
+                        )
+                        u = await asyncio.to_thread(_save_generated_media_file, f"vid_s{idx_s + 1}", b_img, b_ext)
+                        ready_frames.append({
+                            "url": u,
+                            "caption": shot["caption"],
+                            "motion": shot["motion"],
+                            "prompt": shot["prompt"],
+                            "engine": eng,
+                        })
+                    except Exception as shot_exc:
+                        logger.warning("Video scene %d skipped: %s", idx_s + 1, shot_exc)
+
+                if not ready_frames:
+                    raise RuntimeError("Could not render AI video scenes right now. Please try again in a moment or add GEMINI_API_KEY / OPENAI_API_KEY in .env.")
+
+                yield sse_event({"type": "progress", "step": 5, "total": 5, "label": "Assembling 60fps Cinema Video Player & .webm exporter..."})
+                video_payload = {
+                    "title": board["title"],
+                    "fx": board["fx"],
+                    "width": vw,
+                    "height": vh,
+                    "ratio": ratio_label,
+                    "duration_sec": len(ready_frames) * 3.2,
+                    "frames": ready_frames,
+                }
+                reply_md = (
+                    f"```rosechatai-video\n{json.dumps(video_payload, ensure_ascii=False)}\n```\n\n"
+                    f"**Cinema AI Video Ready — {board['title']}** ({len(ready_frames)} AI-directed scenes • 60fps • {ratio_label})\n\n"
+                    + "\n".join(f"- **Shot {i + 1}:** {f['caption']}" for i, f in enumerate(ready_frames))
+                )
+                accumulated_chunks.append(reply_md)
+                yield sse_event({"type": "delta", "content": reply_md})
+
             # Fast Path 1: Direct "translate to khmer" request — accurate neural Markdown translation (zero LLM gibberish!)
-            if direct_khmer_source is not None:
+            elif direct_khmer_source is not None:
                 translated_md = await asyncio.to_thread(
                     translate_markdown_safe,
                     direct_khmer_source,
