@@ -980,11 +980,11 @@
       });
 
       // ======================================================================
-      // Step 2C: Continue with Phone (Real 6-Digit OTP Flow)
+      // Step 2C: Continue with Phone (disabled until a real SMS provider is configured)
       // ======================================================================
       document.getElementById('btnPhone').addEventListener('click', () => {
-        showPane('phone');
-        setTimeout(() => document.getElementById('phoneNumberInput').focus(), 40);
+        clearBanners();
+        showInfo('Phone verification is not enabled because no real SMS provider is configured. Please use email/password sign-in.');
       });
 
       document.getElementById('phoneSendForm').addEventListener('submit', async (e) => {
@@ -1006,10 +1006,6 @@
           authState.phone = data.phone;
           document.getElementById('verifyPhoneDisplay').textContent = data.phone;
           showPane('phoneVerify');
-          if (data.demo_code) {
-            showInfo(`Local verification code: ${data.demo_code} (valid for 5 minutes)`);
-            document.getElementById('phoneOtpInput').value = data.demo_code;
-          }
           setTimeout(() => document.getElementById('phoneOtpInput').focus(), 40);
         } catch (err) {
           showError(err.message);
@@ -1090,16 +1086,6 @@
         } catch {}
       }
 
-      function openProviderStep(provider) {
-        authState.provider = provider;
-        const label = provider === 'apple' ? 'Apple' : 'Google';
-        document.getElementById('providerHeading').textContent = `Continue with ${label}`;
-        document.getElementById('providerEmailInput').placeholder =
-          provider === 'apple' ? 'yourname@icloud.com' : 'yourname@gmail.com';
-        showPane('provider');
-        setTimeout(() => document.getElementById('providerEmailInput').focus(), 40);
-      }
-
       document.getElementById('btnGoogle').addEventListener('click', async () => {
         clearBanners();
         const btn = document.getElementById('btnGoogle');
@@ -1117,40 +1103,19 @@
           window.location.href = '/api/auth/google/start';
           return;
         }
-        openProviderStep('google');
         showInfo(
-          `Remote Google OAuth is not configured yet. To enable live Google.com sign-in, add your Google Client ID & Secret in Admin (/admin -> Process Controls) or .env with Authorized Redirect URI: ${googleOAuthStatus.redirect_uri} — or sign in below with your Gmail.`
+          `Verified Google OAuth is not configured yet. Add your Google Client ID & Secret in Admin (/admin -> Process Controls) or .env with Authorized Redirect URI: ${googleOAuthStatus.redirect_uri}, or use email/password sign-in.`
         );
       });
-      document.getElementById('btnApple').addEventListener('click', () => openProviderStep('apple'));
+      document.getElementById('btnApple').addEventListener('click', () => {
+        clearBanners();
+        showInfo('Verified Apple Sign-In is not configured yet. Please use email/password sign-in.');
+      });
 
       document.getElementById('providerForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         clearBanners();
-        const email = document.getElementById('providerEmailInput').value.trim().toLowerCase();
-        const display_name = document.getElementById('providerNameInput').value.trim();
-        const btn = document.getElementById('providerSubmitBtn');
-        btn.disabled = true;
-        btn.textContent = 'Signing in...';
-        try {
-          const resp = await fetch('/api/auth/provider', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              provider: authState.provider,
-              email,
-              display_name: display_name || null,
-            }),
-          });
-          const data = await resp.json().catch(() => ({}));
-          if (!resp.ok) throw new Error(extractErrorMsg(data, 'Sign-in failed.'));
-          finishLogin(data.access_token);
-        } catch (err) {
-          showError(err.message);
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Continue';
-        }
+        showError('Unverified provider sign-in is disabled. Use verified Google OAuth or email/password sign-in.');
       });
 
       // Legal Modals

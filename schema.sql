@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS users (
     custom_instructions TEXT         NOT NULL DEFAULT '',
     voice_rate          NUMERIC(3,2) NOT NULL DEFAULT 1.00,
     theme_accent        VARCHAR(24)  NOT NULL DEFAULT 'purple',
-    plan_id             VARCHAR(32)  NOT NULL DEFAULT 'plus',
+    plan_id             VARCHAR(32)  NOT NULL DEFAULT 'gold',
     plan_scope          VARCHAR(16)  NOT NULL DEFAULT 'personal',
     credits             INTEGER      NOT NULL DEFAULT 0,
     is_admin            BOOLEAN      NOT NULL DEFAULT FALSE,
@@ -43,7 +43,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS age_group           VARCHAR(32)  NOT 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_instructions TEXT         NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_rate          NUMERIC(3,2) NOT NULL DEFAULT 1.00;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS theme_accent        VARCHAR(24)  NOT NULL DEFAULT 'purple';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_id             VARCHAR(32)  NOT NULL DEFAULT 'plus';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_id             VARCHAR(32)  NOT NULL DEFAULT 'gold';
+ALTER TABLE users ALTER COLUMN plan_id SET DEFAULT 'gold';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_scope          VARCHAR(16)  NOT NULL DEFAULT 'personal';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS credits             INTEGER      NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin            BOOLEAN      NOT NULL DEFAULT FALSE;

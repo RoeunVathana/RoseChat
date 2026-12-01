@@ -13734,17 +13734,19 @@ ${S_CLOSE}`;
       // ======================================================================
       async function bootstrap() {
         const params = new URLSearchParams(window.location.search);
-        const paramGoogleToken = params.get('google_token');
         let signedInViaGoogle = false;
-        if (paramGoogleToken) {
-          state.token = paramGoogleToken;
-          try { localStorage.setItem(STORAGE_TOKEN_KEY, paramGoogleToken); } catch {}
-          signedInViaGoogle = true;
-          try {
-            params.delete('google_token');
-            const cleanQs = params.toString();
-            window.history.replaceState({}, '', `${window.location.pathname}${cleanQs ? '?' + cleanQs : ''}`);
-          } catch {}
+        try {
+          const googleSession = await fetch('/api/auth/google/session', { credentials: 'same-origin' });
+          if (googleSession.ok) {
+            const sessionData = await googleSession.json().catch(() => ({}));
+            if (sessionData.access_token) {
+              state.token = sessionData.access_token;
+              try { localStorage.setItem(STORAGE_TOKEN_KEY, sessionData.access_token); } catch {}
+              signedInViaGoogle = true;
+            }
+          }
+        } catch {
+          // No OAuth callback session is present.
         }
         const paramMode = params.get('mode');
         const paramLang = params.get('lang');

@@ -11,5 +11,36 @@
     "Removed Admin shortcut from user top bar & resolved all Pyright/HTML/JS IDE diagnostics"
   ],
   "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.0.0_x64-setup.exe",
-  "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main"
+  "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
+  "sha256": {
+    "main.py": "04a8a5b9d7c494a6c09ba0115fcd551e1e638701c70bc707653627e50f31ca92",
+    "index.html": "36999da9f6ca154a38f37e21c8ad6425b28265f649bfc3cb5815d9ad57d80116",
+    "landing.html": "2da08c1dcc99451ad3ac87b246fed5a6f16ccc67f1423ea31b8fdd8f52b29157",
+    "auth.html": "0d2ddbd9e5c94181e33b53f8ad7ed6d35562e4152e4e0bac7007ea8bffc92a54",
+    "admin.html": "33ec99005d1fb6596df7a2054456e76d6d89a3c74f9b3d823e08ea714551ea16",
+    "schema.sql": "1259346f11132aecad420298d2cefe6dc0e71bc9b9b0838a262f91ea8d6c301a",
+    "requirements.txt": "9f45e33e3c050c0109a776023161bf1af84862bc9129599555521087cec25b05",
+    "assets/nebuladesk-icon.png": "a64ee29db2ee0934c5b3e5088bd6f46c05857e1a1de4a103ab607f92708568b4",
+    "assets/rosechatai-mark.png": "f86057243ad39750bc5512f010f1d87a3e3c3002f77060fd461dd33398359fb5",
+    "assets/rosechatai-logo.png": "886bcfcc313d8bd3ffdd97658dbaf67f7cb25981a9b3d7b4b15ef3992b74700e",
+    "assets/cards/student_syllabus.jpg": "5e9c007e0f855ea086a9c5c001b2306e7b84f1a4b7f49fae139a1f557800637d",
+    "assets/cards/student_explore.jpg": "3e5387128f1c7889d83bcbb34d7379a2dcd215096524baa9c13bc7bff261c18a",
+    "assets/cards/student_quiz.jpg": "5bda4849e0060f3dbc515e3e39b46e09da6de6c2c22e4e34e8cf898ce016ee69",
+    "assets/cards/student_flashcards.jpg": "476b5d370dbafa8f454e238beb8bfc160fdbefb537524ad248964d750df5f9c4",
+    "assets/cards/img_dappled.jpg": "b82349c87142eea7e341855e3957695f92d60fec2674b631a7eb68c1a1c83d51",
+    "assets/cards/img_paint.jpg": "45ae42241971d77d4290ba63466625e99ff35c79fdd6ef627461fc4393c55680",
+    "assets/cards/img_jump.jpg": "de2ae176ad3e6bb09caba74bac3e4294b3d01579764b0333f49eb179c233ab36",
+    "assets/cards/img_slide.jpg": "5762c59e30ddd9469f67fa8807146f577dd4a5b0b5f23c5b6bf39dd4f34545e9",
+    "assets/cards/img_pastel.jpg": "794a828f99b0f6ae7e5fc8d340f2093f34f72bdbeed396f564d174a037a229e5",
+    "assets/cards/img_neon.jpg": "e0e905d40a7a32be42a85c7306c1c5223b1a09769cfa52c4c00fa22e5a16808b",
+    "assets/cards/vid_videogame.jpg": "12b708c3e1aa8487b81bed04289ba08a9f1689d17c5416a4b454c89a9d412b06",
+    "assets/cards/vid_decades.jpg": "04e68496d848a3f7721b3ff9a3ee90334c1902c1f57b005c7610b4c592d77aeb",
+    "assets/cards/vid_plush.svg": "2dd8731214202f4365e0846fc8f753ddcce492a5a5989eb59066a4bb5dfaf9ba",
+    "assets/cards/vid_career.svg": "2b37b84c9a0e5b78c8a829923f741abdc341c054c49a6c44918e5848759b51e5",
+    "assets/cards/vid_scrapbook.svg": "f1d37e5703634a8c8a383cbb4b1ad835a49492077cb89f6e0bd2e5e43e29198d",
+    "assets/cards/vid_360booth.svg": "7c1eacf4e1b0d3c67c806398f0341692d9aba30f7b87a0dcd19ce7233a95eb21",
+    "assets/cards/vid_birthday.svg": "b72fbc8af467e191c77218f0879d5e8ae3c3a08c1815e6b9f4f3b08998ab49fe",
+    "assets/cards/vid_storybook.svg": "431237e6e63eebf2ba7aecc50e9a4b1adadc16df2946c56bad86d6e23017449c",
+    "assets/cards/vid_product.svg": "ec4b374cb010bd7bc49414dd8a2e89b1dee1e1d2e7422b5abe3d875eaf6d8e79"
+  }
 }

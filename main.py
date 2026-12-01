@@ -14,6 +14,7 @@ Features:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html as html_lib
 import io
 import ipaddress
@@ -71,13 +72,17 @@ DB_NAME = os.getenv("DB_NAME", "nebulachat")
 DB_USER = os.getenv("DB_USER", "postgres")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 
+APP_ENV = os.getenv("APP_ENV", "").strip().lower()
+if not APP_ENV:
+    APP_ENV = "production" if os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("RAILWAY_PROJECT_ID") else "development"
+BOOTSTRAP_ADMIN_EMAIL = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
+
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "").strip()
 if not JWT_SECRET_KEY:
-    JWT_SECRET_KEY = "change-this-jwt-secret-in-production-env-file"
-    logger.warning(
-        "JWT_SECRET_KEY is not set in .env; using a fallback development key. "
-        "Set a strong JWT_SECRET_KEY before deploying publicly."
-    )
+    if APP_ENV == "production":
+        raise RuntimeError("JWT_SECRET_KEY must be configured before starting in production.")
+    JWT_SECRET_KEY = secrets.token_urlsafe(48)
+    logger.warning("JWT_SECRET_KEY is not set; generated an ephemeral development key for this process.")
 
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "10080"))  # 7 days
@@ -422,8 +427,10 @@ def build_system_prompt(
 
 CHAT_RATE_LIMIT = os.getenv("CHAT_RATE_LIMIT", "20/minute")
 AUTH_RATE_LIMIT = os.getenv("AUTH_RATE_LIMIT", "10/minute")
-CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "*")
-CORS_ORIGINS = [o.strip() for o in CORS_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
+CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "").strip()
+if CORS_ORIGINS_RAW == "*" and APP_ENV == "production":
+    CORS_ORIGINS_RAW = os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app")
+CORS_ORIGINS = [o.strip().rstrip("/") for o in CORS_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 USERNAME_REGEX = re.compile(r"^[\w .\-]{2,50}$", re.UNICODE)
@@ -539,7 +546,7 @@ def get_ai_client() -> tuple[AsyncOpenAI, str]:
     if not cfg["api_key"] or cfg["api_key"] == "sk-your-openai-api-key-here":
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="OPENAI_API_KEY is not set. Open d:\\MyAi\\.env, paste your API key, and save the file.",
+            detail="OPENAI_API_KEY is not configured. Set it in Railway Variables or your local .env file.",
         )
     client = AsyncOpenAI(
         api_key=cfg["api_key"],
@@ -668,7 +675,7 @@ _admin_schema_ready = False
 
 
 def ensure_admin_schema(cur: Any) -> None:
-    """Idempotently add admin columns, admin_settings table, and auto-promote first user if no admin exists."""
+    """Idempotently add admin columns and settings without silently granting admin access."""
     global _admin_schema_ready
     if _admin_schema_ready:
         return
@@ -686,14 +693,17 @@ def ensure_admin_schema(cur: Any) -> None:
     )
     cur.execute("SELECT COUNT(*) AS cnt FROM users WHERE is_admin = TRUE")
     cnt_row = cur.fetchone()
-    if cnt_row and int(cnt_row["cnt"]) == 0:
+    if cnt_row and int(cnt_row["cnt"]) == 0 and BOOTSTRAP_ADMIN_EMAIL:
         cur.execute(
             """
             UPDATE users
                SET is_admin = TRUE
-             WHERE id = (SELECT id FROM users ORDER BY created_at ASC LIMIT 1)
-            """
+             WHERE LOWER(email) = LOWER(%s)
+            """,
+            (BOOTSTRAP_ADMIN_EMAIL,),
         )
+        if cur.rowcount:
+            logger.warning("Bootstrapped the configured admin account %s.", BOOTSTRAP_ADMIN_EMAIL)
     _admin_schema_ready = True
 
 
@@ -719,6 +729,12 @@ def get_admin_feature_flags(cur: Optional[Any] = None) -> Dict[str, Any]:
                     flags[k] = str(v or "")
     except Exception as exc:
         logger.warning("Could not load admin_settings: %s", exc)
+        # Do not fail open on registration or optional feature gates when the
+        # control table cannot be read. Keep maintenance mode unchanged so a
+        # transient settings read does not lock out existing users.
+        flags["allow_registration"] = False
+        for key in ("feature_image_gen", "feature_video_gen", "feature_web_search", "feature_khmer_bridge"):
+            flags[key] = False
     return flags
 
 
@@ -1364,7 +1380,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "    start /B \"\" \"%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe\" serve >nul 2>&1\r\n"
         ")\r\n"
         "start \"\" http://localhost:8000/app\r\n"
-        "\".venv\\Scripts\\uvicorn.exe\" main:app --host 0.0.0.0 --port 8000 --reload\r\n"
+        "\".venv\\Scripts\\uvicorn.exe\" main:app --host 127.0.0.1 --port 8000\r\n"
     )
 
     unix_install_sh = (
@@ -1385,7 +1401,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
     unix_start_sh = (
         "#!/usr/bin/env bash\n"
         "cd \"$(dirname \"$0\")\"\n"
-        "exec ./.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000 --reload\n"
+        "exec ./.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000\n"
     )
 
     readme_txt = (
@@ -1446,12 +1462,32 @@ def is_safe_public_url(url: str) -> bool:
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             return False
+        if parsed.username or parsed.password or parsed.fragment:
+            return False
         host = parsed.hostname.lower()
         if host in {"localhost", "127.0.0.1", "0.0.0.0", "::1"} or host.endswith(".local"):
             return False
-        ip_str = socket.gethostbyname(host)
-        ip_obj = ipaddress.ip_address(ip_str)
-        return not (ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved)
+        try:
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        except ValueError:
+            return False
+        resolved = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        if not resolved:
+            return False
+        for entry in resolved:
+            ip_obj = ipaddress.ip_address(entry[4][0])
+            if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+                ip_obj = ip_obj.ipv4_mapped
+            if (
+                ip_obj.is_private
+                or ip_obj.is_loopback
+                or ip_obj.is_link_local
+                or ip_obj.is_reserved
+                or ip_obj.is_multicast
+                or ip_obj.is_unspecified
+            ):
+                return False
+        return True
     except Exception:
         return False
 
@@ -1622,29 +1658,32 @@ async def fetch_url_for_context(
             detail="Please provide a valid public http:// or https:// URL.",
         )
 
-    def _download() -> tuple[str, str]:
+    def _download() -> tuple[str, str, str]:
         req = urllib.request.Request(
             url,
             headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NebulaDesk/1.0"},
         )
         with urllib.request.urlopen(req, timeout=8) as resp:
+            final_url = resp.geturl() or url
+            if not is_safe_public_url(final_url):
+                raise ValueError("Redirected to a non-public URL")
             ctype = resp.headers.get("Content-Type", "text/plain")
             raw = resp.read(250_000).decode("utf-8", errors="ignore")
         if "html" in ctype.lower():
-            return strip_html_to_text(raw, 12000), "text/plain"
-        return raw[:12000], ctype
+            return strip_html_to_text(raw, 12000), "text/plain", final_url
+        return raw[:12000], ctype, final_url
 
     try:
-        content, mime = await asyncio.to_thread(_download)
+        content, mime, final_url = await asyncio.to_thread(_download)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Could not fetch URL: {exc}",
         ) from exc
 
-    parsed = urllib.parse.urlparse(url)
+    parsed = urllib.parse.urlparse(final_url)
     name = Path(parsed.path).name or parsed.hostname or "web-context.txt"
-    return {"name": name[:120], "content": content, "mime": mime, "url": url}
+    return {"name": name[:120], "content": content, "mime": mime, "url": final_url}
 
 
 @app.get("/api/models")
@@ -1716,10 +1755,6 @@ async def health_check() -> Dict[str, Any]:
 # Authentication Endpoints
 # ============================================================================
 
-# In-memory short-lived Phone OTP store (5-minute TTL)
-PHONE_OTP_STORE: Dict[str, Dict[str, Any]] = {}
-
-
 def ensure_unique_username(cur: RealDictCursor, base_name: str) -> str:
     cleaned = re.sub(r"\s+", " ", (base_name or "user")).strip()[:42] or "user"
     candidate = cleaned
@@ -1757,124 +1792,28 @@ async def check_email_exists(request: Request, payload: CheckEmailRequest) -> Di
 @app.post("/api/auth/phone/send")
 @limiter.limit(AUTH_RATE_LIMIT)
 async def send_phone_otp(request: Request, payload: PhoneSendRequest) -> Dict[str, Any]:
-    code = f"{secrets.randbelow(900000) + 100000}"
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
-    PHONE_OTP_STORE[payload.phone] = {"code": code, "expires_at": expires_at}
-    logger.info("Generated phone verification code for %s (valid 5 min).", payload.phone)
-    return {
-        "sent": True,
-        "phone": payload.phone,
-        "expires_in": 300,
-        "demo_code": code,
-    }
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Phone verification is unavailable until a real SMS provider is configured. Use email/password sign-in instead.",
+    )
 
 
 @app.post("/api/auth/phone/verify")
 @limiter.limit(AUTH_RATE_LIMIT)
 async def verify_phone_otp(request: Request, payload: PhoneVerifyRequest) -> Dict[str, Any]:
-    cleaned_phone = re.sub(r"[^\d+]", "", payload.phone.strip())
-    if not cleaned_phone.startswith("+"):
-        cleaned_phone = f"+{re.sub(r'\D', '', cleaned_phone)}"
-
-    record = PHONE_OTP_STORE.get(cleaned_phone)
-    if not record or datetime.now(timezone.utc) > record["expires_at"]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Verification code expired. Please request a new code.",
-        )
-    if record["code"] != payload.code.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid 6-digit verification code.",
-        )
-    PHONE_OTP_STORE.pop(cleaned_phone, None)
-
-    with get_db_cursor() as cur:
-        cur.execute(
-            """
-            SELECT id, username, email, display_name, builder_profile, age_group,
-                   custom_instructions, voice_rate, theme_accent, created_at
-              FROM users
-             WHERE phone = %s
-             LIMIT 1
-            """,
-            (cleaned_phone,),
-        )
-        user = cur.fetchone()
-        if not user:
-            digits = re.sub(r"\D", "", cleaned_phone)
-            base_name = (payload.display_name or "").strip() or f"User {digits[-4:]}"
-            uname = ensure_unique_username(cur, base_name)
-            synth_email = f"phone_{digits}@nebuladesk.local"
-            random_hash = hash_password(secrets.token_urlsafe(24))
-            cur.execute(
-                """
-                INSERT INTO users (username, email, phone, auth_provider, password_hash, display_name, builder_profile)
-                VALUES (%s, %s, %s, 'phone', %s, %s, %s)
-                RETURNING id, username, email, display_name, builder_profile, age_group,
-                          custom_instructions, voice_rate, theme_accent, created_at
-                """,
-                (uname, synth_email, cleaned_phone, random_hash, base_name, base_name),
-            )
-            user = cur.fetchone()
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create or load user account.",
-        )
-
-    token = create_access_token(str(user["id"]), user["username"])
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": serialize_user(user),
-    }
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Phone verification is unavailable until a real SMS provider is configured. Use email/password sign-in instead.",
+    )
 
 
 @app.post("/api/auth/provider")
 @limiter.limit(AUTH_RATE_LIMIT)
 async def provider_sign_in(request: Request, payload: ProviderAuthRequest) -> Dict[str, Any]:
-    with get_db_cursor() as cur:
-        cur.execute(
-            """
-            SELECT id, username, email, display_name, builder_profile, age_group,
-                   custom_instructions, voice_rate, theme_accent, created_at
-              FROM users
-             WHERE LOWER(email) = LOWER(%s)
-             LIMIT 1
-            """,
-            (payload.email,),
-        )
-        user = cur.fetchone()
-        if not user:
-            fallback_name = payload.email.split("@")[0].replace(".", " ").replace("_", " ").title()
-            dname = (payload.display_name or "").strip() or fallback_name
-            uname = ensure_unique_username(cur, dname)
-            random_hash = hash_password(secrets.token_urlsafe(24))
-            cur.execute(
-                """
-                INSERT INTO users (username, email, auth_provider, password_hash, display_name, builder_profile)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                RETURNING id, username, email, display_name, builder_profile, age_group,
-                          custom_instructions, voice_rate, theme_accent, created_at
-                """,
-                (uname, payload.email, payload.provider, random_hash, dname, dname),
-            )
-            user = cur.fetchone()
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create or load user account.",
-        )
-
-    token = create_access_token(str(user["id"]), user["username"])
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": serialize_user(user),
-    }
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Unverified provider sign-in is disabled. Use verified Google OAuth or email/password sign-in.",
+    )
 
 
 @app.post("/api/register", status_code=status.HTTP_201_CREATED)
@@ -1913,8 +1852,8 @@ async def register_user(request: Request, payload: RegisterRequest) -> Dict[str,
         try:
             cur.execute(
                 """
-                INSERT INTO users (username, email, password_hash, display_name, builder_profile)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO users (username, email, password_hash, display_name, builder_profile, plan_id, plan_scope)
+                VALUES (%s, %s, %s, %s, %s, 'gold', 'personal')
                 RETURNING id, username, email, display_name, builder_profile, age_group,
                           custom_instructions, voice_rate, theme_accent, created_at
                 """,
@@ -4834,6 +4773,7 @@ async def get_system_version_status() -> Dict[str, Any]:
         "release_notes": best.get("notes") or [],
         "download_url": best.get("download_url") or "/download/NebulaDesk_1.0.0_x64-setup.exe",
         "repo_raw_base": raw_base,
+        "sha256": best.get("sha256") if isinstance(best.get("sha256"), dict) else {},
         "install_dir": str(BASE_DIR),
         "data_safe_guarantee": True,
     }
@@ -4841,7 +4781,7 @@ async def get_system_version_status() -> Dict[str, Any]:
 
 @app.post("/api/system/apply-update")
 async def apply_safe_in_place_update(
-    _current_user: Dict[str, Any] = Depends(get_current_user),
+    _admin: Dict[str, Any] = Depends(get_admin_user),
 ) -> Dict[str, Any]:
     """
     Safely update application code files from the repository while STRICTLY preserving:
@@ -4853,6 +4793,18 @@ async def apply_safe_in_place_update(
     prev_ver = status_info["current_version"]
     target_ver = status_info["latest_version"]
     raw_base = status_info["repo_raw_base"].rstrip("/")
+    if not raw_base.lower().startswith("https://"):
+        raise HTTPException(status_code=503, detail="Secure HTTPS update source is required.")
+    expected_hashes = status_info.get("sha256") or {}
+    hash_files = [fname for fname in UPDATABLE_APP_FILES if fname != "version.json"]
+    if not isinstance(expected_hashes, dict) or any(
+        not re.fullmatch(r"[0-9a-fA-F]{64}", str(expected_hashes.get(fname) or ""))
+        for fname in hash_files
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The remote release manifest is missing complete SHA-256 file hashes; update was refused.",
+        )
 
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     backup_dir = BASE_DIR / "backups" / f"v{prev_ver}-{ts}"
@@ -4876,12 +4828,20 @@ async def apply_safe_in_place_update(
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "NebulaDesk-Updater/1.2"})
                 with urllib.request.urlopen(req, timeout=12) as resp:
-                    if resp.status == 200:
-                        content = resp.read()
-                        if len(content) >= 20:
-                            downloaded[fname] = content
+                    if resp.status != 200:
+                        raise RuntimeError(f"Remote file {fname} returned HTTP {resp.status}")
+                    content = resp.read()
+                    if len(content) < 20:
+                        raise RuntimeError(f"Remote file {fname} is unexpectedly empty")
+                    actual_hash = hashlib.sha256(content).hexdigest()
+                    expected_hash = str(expected_hashes[fname]).lower()
+                    if actual_hash != expected_hash:
+                        raise RuntimeError(f"SHA-256 mismatch for {fname}")
+                    downloaded[fname] = content
+            except RuntimeError:
+                raise
             except Exception as exc:
-                logger.warning("Skipped remote file %s during update: %s", fname, exc)
+                raise RuntimeError(f"Could not download verified file {fname}: {exc}") from exc
 
         # 3. Write updated files cleanly (strictly skipping .env!)
         written: List[str] = []
@@ -4900,6 +4860,8 @@ async def apply_safe_in_place_update(
         vdata["title"] = status_info["release_title"]
         if status_info["release_notes"]:
             vdata["notes"] = status_info["release_notes"]
+        if isinstance(status_info.get("sha256"), dict):
+            vdata["sha256"] = status_info["sha256"]
         vpath.write_text(json.dumps(vdata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         if "version.json" not in written:
             written.append("version.json")
@@ -7032,10 +6994,39 @@ async def google_oauth_callback(
         g_name = str(profile.get("name") or "").strip()
         g_pic = str(profile.get("picture") or "").strip()
         jwt_token, _user_data = _upsert_google_oauth_user(g_email, g_name, g_pic)
-        return RedirectResponse(url=f"/?google_token={urllib.parse.quote(jwt_token)}", status_code=302)
+        response = RedirectResponse(url="/", status_code=302)
+        response.set_cookie(
+            key="google_auth_session",
+            value=jwt_token,
+            max_age=60,
+            httponly=True,
+            secure=APP_ENV == "production",
+            samesite="lax",
+            path="/",
+        )
+        return response
     except Exception as exc:
         logger.warning("Remote Google OAuth callback failed: %s", exc)
         return RedirectResponse(url=f"/auth/login?google_error={urllib.parse.quote(str(exc)[:180])}", status_code=302)
+
+
+@app.get("/api/auth/google/session", include_in_schema=False)
+async def google_oauth_session(request: Request) -> JSONResponse:
+    """Exchange the short-lived HttpOnly OAuth callback cookie for a browser token."""
+    token = request.cookies.get("google_auth_session")
+    response = JSONResponse({"access_token": None})
+    response.delete_cookie("google_auth_session", path="/")
+    if not token:
+        return response
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        if not payload.get("sub"):
+            raise ValueError("OAuth session is missing a subject")
+    except Exception:
+        return response
+    response = JSONResponse({"access_token": token, "token_type": "bearer"})
+    response.delete_cookie("google_auth_session", path="/")
+    return response
 
 
 @app.post("/api/auth/google/id-token")
