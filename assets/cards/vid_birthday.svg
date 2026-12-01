@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="partyBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B0764"/>
+      <stop offset="48%" stop-color="#6D28D9"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <radialGradient id="bPink" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FCE7F3"/><stop offset="40%" stop-color="#EC4899"/><stop offset="100%" stop-color="#9D174D"/>
+    </radialGradient>
+    <radialGradient id="bGold" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FEF9C3"/><stop offset="40%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/>
+    </radialGradient>
+    <radialGradient id="bCyan" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#E0F2FE"/><stop offset="40%" stop-color="#38BDF8"/><stop offset="100%" stop-color="#0369A1"/>
+    </radialGradient>
+    <radialGradient id="bPurple" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#EDE9FE"/><stop offset="40%" stop-color="#A855F7"/><stop offset="100%" stop-color="#5B21B6"/>
+    </radialGradient>
+    <filter id="bSh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#1E1B4B" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#partyBg)"/>
+  <!-- Balloon Strings -->
+  <g fill="none" stroke="#F8FAFC" stroke-width="2" opacity="0.55">
+    <path d="M174 225 Q186 285 224 360"/><path d="M266 205 Q274 275 292 360"/>
+    <path d="M364 198 Q356 270 338 360"/><path d="M460 226 Q442 288 410 360"/>
+    <path d="M316 238 Q320 296 318 360"/>
+  </g>
+  <!-- Metallic Helium Balloons -->
+  <g filter="url(#bSh)">
+    <ellipse cx="174" cy="144" rx="56" ry="70" fill="url(#bCyan)"/>
+    <ellipse cx="154" cy="118" rx="13" ry="24" fill="#FFFFFF" opacity="0.45" transform="rotate(-18 154 118)"/>
+    <ellipse cx="460" cy="146" rx="56" ry="70" fill="url(#bPurple)"/>
+    <ellipse cx="440" cy="120" rx="13" ry="24" fill="#FFFFFF" opacity="0.42" transform="rotate(-18 440 120)"/>
+    <ellipse cx="264" cy="116" rx="64" ry="80" fill="url(#bPink)"/>
+    <ellipse cx="240" cy="86" rx="15" ry="28" fill="#FFFFFF" opacity="0.48" transform="rotate(-18 240 86)"/>
+    <ellipse cx="366" cy="112" rx="62" ry="78" fill="url(#bGold)"/>
+    <ellipse cx="344" cy="84" rx="14" ry="26" fill="#FFFFFF" opacity="0.52" transform="rotate(-18 344 84)"/>
+    <ellipse cx="316" cy="166" rx="54" ry="66" fill="url(#bCyan)"/>
+    <ellipse cx="296" cy="142" rx="12" ry="22" fill="#FFFFFF" opacity="0.5" transform="rotate(-18 296 142)"/>
+  </g>
+  <!-- Festive Confetti & Gold Ribbons -->
+  <g>
+    <rect x="78" y="64" width="16" height="8" rx="3" fill="#FDE047" transform="rotate(32 86 68)"/>
+    <rect x="112" y="256" width="18" height="8" rx="3" fill="#F472B6" transform="rotate(-24 121 260)"/>
+    <rect x="526" y="74" width="16" height="8" rx="3" fill="#34D399" transform="rotate(-38 534 78)"/>
+    <rect x="548" y="246" width="18" height="8" rx="3" fill="#FDE047" transform="rotate(28 557 250)"/>
+    <circle cx="96" cy="168" r="6" fill="#FDE047"/><circle cx="564" cy="164" r="7" fill="#F472B6"/>
+    <circle cx="212" cy="272" r="5" fill="#34D399"/><circle cx="436" cy="284" r="6" fill="#38BDF8"/>
+    <path d="M52 114 Q74 134 56 156 T74 196" fill="none" stroke="#FDE047" stroke-width="4" stroke-linecap="round"/>
+    <path d="M578 102 Q556 124 576 148 T558 190" fill="none" stroke="#F9A8D4" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

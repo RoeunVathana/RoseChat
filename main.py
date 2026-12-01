@@ -1095,6 +1095,30 @@ async def serve_auth_page() -> FileResponse:
     return FileResponse(auth_path, media_type="text/html; charset=utf-8")
 
 
+@app.get("/assets/cards/{filename}", include_in_schema=False)
+async def serve_card_asset(filename: str) -> FileResponse:
+    """Serve Studio Hub card images safely from assets/cards/."""
+    safe_name = Path(filename).name
+    if safe_name != filename or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|svg|webp)", safe_name, re.I):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
+    asset_path = BASE_DIR / "assets" / "cards" / safe_name
+    if not asset_path.exists() or not asset_path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
+    ext = asset_path.suffix.lower()
+    mime = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".svg": "image/svg+xml",
+        ".webp": "image/webp",
+    }.get(ext, "application/octet-stream")
+    return FileResponse(
+        asset_path,
+        media_type=mime,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/download/NebulaDesk_1.0.0_x64-setup.exe", include_in_schema=False)
 async def download_windows_exe() -> FileResponse:
     """Serve the compiled native Windows GUI Setup executable."""

@@ -4688,6 +4688,32 @@
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
     }
 
+    .hub-card-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      z-index: 0;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .student-visual-card:hover .hub-card-bg-img,
+    .img-tpl-card:hover .hub-card-bg-img,
+    .vid-tpl-card:hover .hub-card-bg-img {
+      transform: scale(1.07);
+    }
+
+    .hub-card-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(to top, rgba(6, 8, 16, 0.78) 0%, rgba(6, 8, 16, 0.22) 45%, rgba(6, 8, 16, 0.04) 100%);
+      pointer-events: none;
+    }
+
     /* 5. Library Full-Canvas View */
     .hub-page-heading {
       font-size: 26px;
@@ -9991,24 +10017,24 @@ ${S_CLOSE}`;
       })();
 
       const IMAGE_TEMPLATES = [
-        { name: 'Dappled', style: 'Dappled golden sunlight, warm natural bokeh, editorial photography illustration', bg: 'linear-gradient(145deg, #F59E0B 0%, #B45309 48%, #451A03 100%)', icon: '☀️' },
-        { name: 'Paint', style: 'Expressive oil painting brushstrokes, rich canvas texture, fine art portrait palette', bg: 'linear-gradient(145deg, #38BDF8 0%, #2563EB 45%, #F59E0B 100%)', icon: '🎨' },
-        { name: 'Jump', style: 'Dynamic high-energy sky action scene, dramatic wide-angle perspective, crisp blue horizon', bg: 'linear-gradient(145deg, #60A5FA 0%, #1D4ED8 55%, #0F172A 100%)', icon: '⚡' },
-        { name: 'Slide', style: 'Cinematic stadium spotlight action shot, dramatic motion blur, vibrant emerald and contrast lighting', bg: 'linear-gradient(145deg, #22C55E 0%, #14532D 55%, #090D0B 100%)', icon: '🏟️' },
-        { name: 'Pastel', style: 'Cozy pastel anime/storybook illustration, soft warm shading, charming hand-drawn details', bg: 'linear-gradient(145deg, #F9A8D4 0%, #C084FC 55%, #FDE68A 100%)', icon: '🌸' },
-        { name: 'Neon', style: 'Futuristic cyberpunk neon cityscape, glowing purple & cyan reflections, atmospheric fog', bg: 'linear-gradient(145deg, #7C3AED 0%, #EC4899 55%, #06B6D4 100%)', icon: '🌆' },
+        { name: 'Dappled', img: '/assets/cards/img_dappled.jpg', style: 'Dappled golden sunlight, warm natural bokeh, editorial photography illustration', bg: 'linear-gradient(145deg, #F59E0B 0%, #B45309 48%, #451A03 100%)' },
+        { name: 'Paint', img: '/assets/cards/img_paint.jpg', style: 'Expressive oil painting brushstrokes, rich canvas texture, fine art portrait palette', bg: 'linear-gradient(145deg, #38BDF8 0%, #2563EB 45%, #F59E0B 100%)' },
+        { name: 'Jump', img: '/assets/cards/img_jump.jpg', style: 'Dynamic high-energy sky action scene, dramatic wide-angle perspective, crisp blue horizon', bg: 'linear-gradient(145deg, #60A5FA 0%, #1D4ED8 55%, #0F172A 100%)' },
+        { name: 'Slide', img: '/assets/cards/img_slide.jpg', style: 'Cinematic stadium spotlight action shot, dramatic motion blur, vibrant emerald and contrast lighting', bg: 'linear-gradient(145deg, #22C55E 0%, #14532D 55%, #090D0B 100%)' },
+        { name: 'Pastel', img: '/assets/cards/img_pastel.jpg', style: 'Cozy pastel anime/storybook illustration, soft warm shading, charming hand-drawn details', bg: 'linear-gradient(145deg, #F9A8D4 0%, #C084FC 55%, #FDE68A 100%)' },
+        { name: 'Neon', img: '/assets/cards/img_neon.jpg', style: 'Futuristic cyberpunk neon cityscape, glowing purple & cyan reflections, atmospheric fog', bg: 'linear-gradient(145deg, #7C3AED 0%, #EC4899 55%, #06B6D4 100%)' },
       ];
 
       const VIDEO_TEMPLATES = [
-        { name: 'Video game', cat: 'Style', bg: 'linear-gradient(135deg, #312E81 0%, #7C3AED 45%, #EC4899 100%)', prompt: 'Create a 60fps looping cyberpunk anime video game cityscape motion animation with neon rain, glowing skyline signs, and floating HUD particles.' },
-        { name: 'Decades fashion', cat: 'Style', bg: 'linear-gradient(135deg, #0EA5E9 0%, #F59E0B 60%, #78350F 100%)', prompt: 'Create a retro 1980s California sunset palm-tree synthwave motion scene with glowing horizon stripes, shimmering ocean waves, and animated VHS scanlines.' },
-        { name: 'Plush world', cat: 'Creators', bg: 'linear-gradient(135deg, #10B981 0%, #FBBF24 55%, #EF4444 100%)', prompt: 'Create a playful colorful 3D toy-block bouncing character animation scene with soft floating clouds, pastel blocks, and joyful bounce physics.' },
-        { name: 'Career day', cat: 'Creators', bg: 'linear-gradient(135deg, #0284C7 0%, #38BDF8 50%, #1E293B 100%)', prompt: 'Create a futuristic science lab motion animation with glowing holographic DNA helix, floating beaker bubbles, and clean animated data readouts.' },
-        { name: 'Scrapbook', cat: 'GIFs', bg: 'linear-gradient(135deg, #1E1B4B 0%, #581C87 55%, #F472B6 100%)', prompt: 'Create a stylized animated paper-cutout collage scrapbook motion loop with floating Polaroid frames, sparkles, and bold editorial typography.' },
-        { name: '360 photo booth', cat: 'GIFs', bg: 'linear-gradient(135deg, #F59E0B 0%, #B45309 48%, #1C1917 100%)', prompt: 'Create a glamorous 360-degree rotating golden spotlight stage motion animation with lens flares, bokeh rings, and orbiting camera sparkle trails.' },
-        { name: 'Birthday balloons', cat: 'Celebration', bg: 'linear-gradient(135deg, #EC4899 0%, #8B5CF6 50%, #38BDF8 100%)', prompt: 'Create a festive HAPPY BIRTHDAY 60fps animated celebration video with floating metallic balloons, physics confetti bursts, and glowing typography.' },
-        { name: 'Storybook', cat: 'Celebration', bg: 'linear-gradient(135deg, #059669 0%, #65A30D 55%, #FEF08A 100%)', prompt: 'Create a magical watercolor storybook forest animation with drifting golden fireflies, swaying painted trees, and gentle starlight.' },
-        { name: 'Product showcase', cat: 'Creators', bg: 'linear-gradient(135deg, #334155 0%, #6366F1 55%, #0F172A 100%)', prompt: 'Create a luxury studio product showcase turntable motion video with sleek rotating 3D showcase card, rim lighting sweeps, and crisp spec callouts.' },
+        { name: 'Video game', cat: 'Style', img: '/assets/cards/vid_videogame.jpg', bg: 'linear-gradient(135deg, #312E81 0%, #7C3AED 45%, #EC4899 100%)', prompt: 'Create a 60fps looping cyberpunk anime video game cityscape motion animation with neon rain, glowing skyline signs, and floating HUD particles.' },
+        { name: 'Decades fashion', cat: 'Style', img: '/assets/cards/vid_decades.jpg', bg: 'linear-gradient(135deg, #0EA5E9 0%, #F59E0B 60%, #78350F 100%)', prompt: 'Create a retro 1980s California sunset palm-tree synthwave motion scene with glowing horizon stripes, shimmering ocean waves, and animated VHS scanlines.' },
+        { name: 'Plush world', cat: 'Creators', img: '/assets/cards/vid_plush.svg', bg: 'linear-gradient(135deg, #10B981 0%, #FBBF24 55%, #EF4444 100%)', prompt: 'Create a playful colorful 3D toy-block bouncing character animation scene with soft floating clouds, pastel blocks, and joyful bounce physics.' },
+        { name: 'Career day', cat: 'Creators', img: '/assets/cards/vid_career.svg', bg: 'linear-gradient(135deg, #0284C7 0%, #38BDF8 50%, #1E293B 100%)', prompt: 'Create a futuristic science lab motion animation with glowing holographic DNA helix, floating beaker bubbles, and clean animated data readouts.' },
+        { name: 'Scrapbook', cat: 'GIFs', img: '/assets/cards/vid_scrapbook.svg', bg: 'linear-gradient(135deg, #1E1B4B 0%, #581C87 55%, #F472B6 100%)', prompt: 'Create a stylized animated paper-cutout collage scrapbook motion loop with floating Polaroid frames, sparkles, and bold editorial typography.' },
+        { name: '360 photo booth', cat: 'GIFs', img: '/assets/cards/vid_360booth.svg', bg: 'linear-gradient(135deg, #F59E0B 0%, #B45309 48%, #1C1917 100%)', prompt: 'Create a glamorous 360-degree rotating golden spotlight stage motion animation with lens flares, bokeh rings, and orbiting camera sparkle trails.' },
+        { name: 'Birthday balloons', cat: 'Celebration', img: '/assets/cards/vid_birthday.svg', bg: 'linear-gradient(135deg, #EC4899 0%, #8B5CF6 50%, #38BDF8 100%)', prompt: 'Create a festive HAPPY BIRTHDAY 60fps animated celebration video with floating metallic balloons, physics confetti bursts, and glowing typography.' },
+        { name: 'Storybook', cat: 'Celebration', img: '/assets/cards/vid_storybook.svg', bg: 'linear-gradient(135deg, #059669 0%, #65A30D 55%, #FEF08A 100%)', prompt: 'Create a magical watercolor storybook forest animation with drifting golden fireflies, swaying painted trees, and gentle starlight.' },
+        { name: 'Product showcase', cat: 'Creators', img: '/assets/cards/vid_product.svg', bg: 'linear-gradient(135deg, #334155 0%, #6366F1 55%, #0F172A 100%)', prompt: 'Create a luxury studio product showcase turntable motion video with sleek rotating 3D showcase card, rim lighting sweeps, and crisp spec callouts.' },
       ];
 
       const CUSTOMISE_SKILLS = [
@@ -10149,38 +10175,28 @@ ${S_CLOSE}`;
             <div class="student-cards-row">
               <button type="button" class="student-visual-card" id="stuSyllabusBtn">
                 <div class="student-card-art" style="background: radial-gradient(circle at 50% 45%, #FFF1F2 0%, #FDE68A 26%, #C4B5FD 62%, #312E81 100%);">
-                  <div style="width:74px;height:96px;border-radius:12px;background:linear-gradient(160deg,#FFF,#F5D0FE);box-shadow:0 12px 30px rgba(79,70,229,0.35);display:grid;place-items:center;font-size:28px;">📘</div>
+                  <img class="hub-card-bg-img" src="/assets/cards/student_syllabus.jpg" alt="Study notebook" loading="lazy" />
                 </div>
                 <span class="student-card-label">Turn your syllabus into a study notebook</span>
               </button>
 
               <button type="button" class="student-visual-card" id="stuExploreBtn">
                 <div class="student-card-art" style="background: radial-gradient(circle at 50% 50%, #FDE68A 0%, #60A5FA 28%, #1E1B4B 68%, #090A14 100%);">
-                  <div style="width:110px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.45);transform:rotate(-20deg);box-shadow:0 0 28px rgba(96,165,250,0.85);"></div>
+                  <img class="hub-card-bg-img" src="/assets/cards/student_explore.jpg" alt="Immersive explorations" loading="lazy" />
                 </div>
                 <span class="student-card-label">Try immersive explorations</span>
               </button>
 
               <button type="button" class="student-visual-card" id="stuQuizBtn">
                 <div class="student-card-art" style="background: #141715;">
-                  <div style="display:grid;grid-template-columns:repeat(3,28px);gap:6px;">
-                    <span style="grid-column:2;width:28px;height:28px;border-radius:50%;background:#4ADE80;color:#052E16;display:grid;place-items:center;font-weight:700;">✓</span>
-                    <span style="grid-column:2;width:28px;height:28px;border-radius:50%;background:#4ADE80;display:block;"></span>
-                    <span style="grid-column:3;width:28px;height:28px;border-radius:50%;background:#4ADE80;color:#052E16;display:grid;place-items:center;font-weight:700;">✓</span>
-                    <span style="width:28px;height:28px;border-radius:50%;background:#4ADE80;color:#052E16;display:grid;place-items:center;font-weight:700;">✓</span>
-                    <span style="width:28px;height:28px;border-radius:50%;background:#4ADE80;display:block;"></span>
-                    <span style="width:28px;height:28px;border-radius:50%;background:#4ADE80;display:block;"></span>
-                  </div>
+                  <img class="hub-card-bg-img" src="/assets/cards/student_quiz.jpg" alt="Quiz yourself" loading="lazy" />
                 </div>
                 <span class="student-card-label">Quiz yourself</span>
               </button>
 
               <button type="button" class="student-visual-card" id="stuFlashcardsBtn">
                 <div class="student-card-art" style="background: linear-gradient(145deg, #1E1B2E 0%, #0F172A 100%);">
-                  <div style="display:flex;gap:8px;transform:rotate(-8deg);">
-                    <span style="width:46px;height:66px;border-radius:10px;background:#FEF3C7;display:grid;place-items:center;font-size:22px;box-shadow:0 8px 18px rgba(0,0,0,0.4);">🗼</span>
-                    <span style="width:46px;height:66px;border-radius:10px;background:#EDE9FE;display:grid;place-items:center;font-size:22px;margin-top:14px;box-shadow:0 8px 18px rgba(0,0,0,0.4);">🧠</span>
-                  </div>
+                  <img class="hub-card-bg-img" src="/assets/cards/student_flashcards.jpg" alt="Create flashcards" loading="lazy" />
                 </div>
                 <span class="student-card-label">Create flashcards</span>
               </button>
@@ -10275,7 +10291,8 @@ ${S_CLOSE}`;
             <div class="image-templates-strip" id="imgTemplatesStrip">
               ${IMAGE_TEMPLATES.map((tpl, i) => `
                 <button type="button" class="img-tpl-card" data-img-tpl="${i}" style="background: ${tpl.bg};">
-                  <div style="position:absolute;top:14px;right:14px;font-size:24px;opacity:0.9;">${tpl.icon}</div>
+                  <img class="hub-card-bg-img" src="${tpl.img}" alt="${escapeHtml(tpl.name)}" loading="lazy" />
+                  <div class="hub-card-scrim"></div>
                   <span>${escapeHtml(tpl.name)}</span>
                 </button>
               `).join('')}
@@ -10382,7 +10399,8 @@ ${S_CLOSE}`;
             card.className = 'vid-tpl-card';
             card.style.background = tpl.bg;
             card.innerHTML = `
-              <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,0.62) 0%, transparent 55%);"></div>
+              <img class="hub-card-bg-img" src="${tpl.img}" alt="${escapeHtml(tpl.name)}" loading="lazy" />
+              <div class="hub-card-scrim"></div>
               <span>${escapeHtml(tpl.name)}</span>
             `;
             card.addEventListener('click', () => {

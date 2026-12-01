@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="twilight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#064E3B"/>
+      <stop offset="48%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#022C22"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="50%" cy="32%" r="42%">
+      <stop offset="0%" stop-color="#FEF9C3" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#A7F3D0" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#064E3B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lanternGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="ffGlow">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#twilight)"/>
+  <rect width="640" height="360" fill="url(#moonGlow)"/>
+  <!-- Starry Sky & Moon -->
+  <circle cx="320" cy="108" r="34" fill="#FEF9C3" opacity="0.95"/>
+  <!-- Misty Forest Layers -->
+  <path d="M0 240 Q120 185 240 228 T480 218 T640 236 L640 360 L0 360 Z" fill="#065F46" opacity="0.72"/>
+  <path d="M0 278 Q180 232 320 264 T640 256 L640 360 L0 360 Z" fill="#064E3B"/>
+  <!-- Ancient Storybook Trees Framing Both Sides -->
+  <g fill="#022C22">
+    <path d="M-10 360 L-10 0 L92 0 Q64 90 88 180 Q104 250 132 360 Z"/>
+    <path d="M650 360 L650 0 L548 0 Q576 92 552 184 Q534 252 508 360 Z"/>
+    <ellipse cx="96" cy="54" rx="112" ry="66" fill="#065F46"/>
+    <ellipse cx="546" cy="58" rx="116" ry="68" fill="#065F46"/>
+  </g>
+  <!-- Enchanted Mossy Cottage Arch & Glowing Window -->
+  <g transform="translate(226,158)">
+    <path d="M16 146 L16 68 A78 78 0 0 1 172 68 L172 146 Z" fill="#14532D" stroke="#34D399" stroke-opacity="0.35" stroke-width="3"/>
+    <path d="M52 146 L52 84 A42 42 0 0 1 136 84 L136 146 Z" fill="#FEF08A" opacity="0.92"/>
+    <path d="M52 146 L52 84 A42 42 0 0 1 136 84 L136 146 Z" fill="url(#lanternGlow)"/>
+    <line x1="94" y1="42" x2="94" y2="146" stroke="#78350F" stroke-width="4"/>
+    <line x1="52" y1="96" x2="136" y2="96" stroke="#78350F" stroke-width="4"/>
+    <!-- Hanging Lantern -->
+    <circle cx="94" cy="24" r="22" fill="url(#lanternGlow)"/>
+    <circle cx="94" cy="24" r="6" fill="#FEF9C3"/>
+  </g>
+  <!-- Winding Golden Forest Path -->
+  <path d="M278 304 Q320 326 266 360 L374 360 Q328 326 362 304 Z" fill="#FDE68A" opacity="0.32"/>
+  <!-- Drifting Golden Fireflies -->
+  <g fill="#FEF08A" filter="url(#ffGlow)">
+    <circle cx="146" cy="148" r="4.5"/><circle cx="192" cy="222" r="3.5"/><circle cx="242" cy="118" r="4"/>
+    <circle cx="418" cy="126" r="4.5"/><circle cx="468" cy="212" r="4"/><circle cx="502" cy="152" r="3.5"/>
+    <circle cx="164" cy="284" r="3.5"/><circle cx="446" cy="282" r="4"/><circle cx="318" cy="54" r="3"/>
+  </g>
+</svg>

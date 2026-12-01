@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <radialGradient id="stageBg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#78350F"/>
+      <stop offset="48%" stop-color="#291509"/>
+      <stop offset="100%" stop-color="#0C0A09"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#F59E0B" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="goldRing" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#FEF3C7"/>
+    </linearGradient>
+    <filter id="gGlow">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#stageBg)"/>
+  <!-- Glamorous Stage Spotlight Beams -->
+  <polygon points="180,0 240,0 385,320 255,320" fill="url(#beam)"/>
+  <polygon points="400,0 460,0 385,320 255,320" fill="url(#beam)"/>
+  <polygon points="295,0 345,0 440,320 200,320" fill="url(#beam)" opacity="0.65"/>
+  <!-- Reflective Stage Floor -->
+  <ellipse cx="320" cy="282" rx="225" ry="44" fill="#1C1917" stroke="#F59E0B" stroke-width="3" opacity="0.9"/>
+  <ellipse cx="320" cy="276" rx="164" ry="30" fill="#292524" stroke="url(#goldRing)" stroke-width="5" filter="url(#gGlow)"/>
+  <ellipse cx="320" cy="274" rx="126" ry="20" fill="#0C0A09" stroke="#FDE68A" stroke-width="2" opacity="0.75"/>
+  <!-- Spinning 360 Light Trails -->
+  <g fill="none" filter="url(#gGlow)">
+    <ellipse cx="320" cy="186" rx="188" ry="52" stroke="url(#goldRing)" stroke-width="5" stroke-dasharray="160 70" transform="rotate(-12 320 186)"/>
+    <ellipse cx="320" cy="172" rx="152" ry="42" stroke="#FEF08A" stroke-width="3" stroke-dasharray="110 85" transform="rotate(14 320 172)"/>
+    <ellipse cx="320" cy="212" rx="212" ry="58" stroke="#F97316" stroke-width="3.5" stroke-dasharray="90 120" opacity="0.75" transform="rotate(6 320 212)"/>
+  </g>
+  <!-- Orbiting Camera Ring Light -->
+  <g transform="translate(462,126)" filter="url(#gGlow)">
+    <circle cx="0" cy="0" r="24" fill="none" stroke="#FFFBEB" stroke-width="6"/>
+    <circle cx="0" cy="0" r="10" fill="#1C1917" stroke="#F59E0B" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="4" fill="#38BDF8"/>
+  </g>
+  <!-- Golden Bokeh Sparkles -->
+  <g fill="#FDE68A" opacity="0.72">
+    <circle cx="96" cy="84" r="14" opacity="0.32"/><circle cx="142" cy="148" r="8" opacity="0.5"/>
+    <circle cx="536" cy="88" r="18" opacity="0.28"/><circle cx="512" cy="222" r="11" opacity="0.45"/>
+    <circle cx="192" cy="216" r="6" opacity="0.65"/><circle cx="320" cy="116" r="9" opacity="0.8"/>
+    <circle cx="256" cy="96" r="5" opacity="0.75"/><circle cx="394" cy="166" r="6" opacity="0.7"/>
+  </g>
+</svg>

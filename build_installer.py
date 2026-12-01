@@ -48,6 +48,11 @@ def build_windows_exe() -> Path:
             fpath = BASE_DIR / fname
             if fpath.exists():
                 zf.write(fpath, arcname=fname)
+        cards_dir = BASE_DIR / "assets" / "cards"
+        if cards_dir.exists():
+            for asset in sorted(cards_dir.iterdir()):
+                if asset.is_file() and asset.suffix.lower() in {".jpg", ".jpeg", ".png", ".svg", ".webp"}:
+                    zf.write(asset, arcname=f"assets/cards/{asset.name}")
 
     # 2. Locate Windows built-in csc.exe
     csc = next((p for p in CSC_CANDIDATES if p.exists()), None)
