@@ -13452,4 +13452,374 @@ ${S_CLOSE}`;
           }
 
           const reader = resp.body.getReader();
-... [truncated for diff preview]
++          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const chunks = buffer.split('\n\n');
+            buffer = chunks.pop() || '';
+
+            for (const chunk of chunks) {
+              const line = chunk.split('\n').find((l) => l.startsWith('data: '));
+              if (!line) continue;
+              let ev;
+              try { ev = JSON.parse(line.slice(6)); } catch { continue; }
+
+              if (ev.type === 'run_start') {
+                metaEl.textContent = `${ev.agent.name} • ${ev.model}`;
+              } else if (ev.type === 'step_thinking') {
+                removeThinking();
+                thinkingCard = document.createElement('div');
+                thinkingCard.className = 'agent-step-card thinking';
+                thinkingCard.innerHTML = `<div class="agent-step-head"><span style="display:inline-flex;align-items:center;gap:9px;"><span class="agent-spinner"></span><span>${escapeHtml(ev.message)}</span></span></div>`;
+                timelineEl.appendChild(thinkingCard);
+                statusLine.textContent = ev.message;
+              } else if (ev.type === 'tool_call') {
+                removeThinking();
+                const card = document.createElement('div');
+                card.className = 'agent-step-card thinking';
+                card.id = `agentStep_${ev.step}`;
+                card.innerHTML = `
+                  <div class="agent-step-head">
+                    <span style="display:inline-flex;align-items:center;gap:9px;"><span class="agent-spinner"></span><span>Step ${ev.step}: Running ${escapeHtml(AGENT_TOOL_LABELS[ev.tool] || ev.tool)}...</span></span>
+                    <span style="font-size:11.5px;opacity:0.75;">executing</span>
+                  </div>
+                  <div class="agent-step-thought">${escapeHtml(ev.thought || '')}</div>
+                  <pre class="agent-step-output">${escapeHtml(JSON.stringify(ev.args || {}, null, 2))}</pre>
+                `;
+                timelineEl.appendChild(card);
+                statusLine.textContent = `Running ${ev.tool}...`;
+              } else if (ev.type === 'tool_result') {
+                removeThinking();
+                const card = document.getElementById(`agentStep_${ev.step}`) || document.createElement('div');
+                card.className = `agent-step-card ${ev.ok ? 'tool-ok' : 'tool-err'}`;
+                if (!card.parentNode) timelineEl.appendChild(card);
+                const headSpan = card.querySelector('.agent-step-head');
+                if (headSpan) {
+                  headSpan.innerHTML = `
+                    <span>Step ${ev.step}: ${escapeHtml(AGENT_TOOL_LABELS[ev.tool] || ev.tool)}</span>
+                    <span style="font-size:11.5px;opacity:0.8;">${ev.ok ? '✅ Verified' : '⚠️ Notice'} • ${ev.duration_ms || 0}ms</span>
+                  `;
+                }
+                const outPre = document.createElement('pre');
+                outPre.className = 'agent-step-output';
+                outPre.textContent = ev.output || '';
+                card.appendChild(outPre);
+              } else if (ev.type === 'final') {
+                removeThinking();
+                statusLine.textContent = `Mission complete in ${(ev.duration_ms / 1000).toFixed(1)}s!`;
+                metaEl.textContent = `Completed • ${(ev.steps || []).length} steps • ${(ev.duration_ms / 1000).toFixed(1)}s`;
+                finalWrap.style.display = 'block';
+                finalWrap.innerHTML = `
+                  <div class="agent-final-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;">
+                      <span style="font-size: 14px; font-weight: 700; color: var(--accent-light);">✅ Final Verified Agent Report</span>
+                      <button id="copyAgentReportBtn" type="button" class="msg-util-btn" style="height:28px;font-size:12px;">Copy Report</button>
+                    </div>
+                    <div class="markdown-body" id="agentLiveReportBody"></div>
+                  </div>
+                `;
+                const liveBody = document.getElementById('agentLiveReportBody');
+                if (liveBody) renderMarkdownInto(liveBody, ev.content || '', false);
+                document.getElementById('copyAgentReportBtn').addEventListener('click', () => {
+                  navigator.clipboard.writeText(ev.content || '');
+                  showToast('Agent report copied!', 'success');
+                });
+                if (ev.session) upsertSession(ev.session);
+                await loadAgentsData();
+                await loadNotebooks();
+              } else if (ev.type === 'error') {
+                throw new Error(ev.message || 'Agent run failed.');
+              }
+            }
+          }
+        } catch (err) {
+          removeThinking();
+          if (err && err.name === 'AbortError') {
+            statusLine.textContent = 'Agent mission stopped.';
+            showToast('Stopped AI Agent mission.', 'info');
+          } else {
+            statusLine.textContent = err.message || 'Agent error.';
+            showToast(err.message || 'Agent run failed.', 'error');
+          }
+        } finally {
+          launchBtn.disabled = false;
+          stopBtn.style.display = 'none';
+          activeAgentAbort = null;
+        }
+      }
+
+      document.getElementById('closeAgentBuilderBtn').addEventListener('click', closeAgentBuilderModal);
+      document.getElementById('cancelAgentBuilderBtn').addEventListener('click', closeAgentBuilderModal);
+      document.getElementById('saveAgentBuilderBtn').addEventListener('click', saveAgentFromModal);
+      agentBuilderModal.addEventListener('click', (e) => {
+        if (e.target === agentBuilderModal) closeAgentBuilderModal();
+      });
+
+      // Wire up all Gemini Sidebar & Modal Listeners
+      document.getElementById('tabSpaceChat').addEventListener('click', () => {
+        setWorkspaceSpace('chat');
+        startNewChat();
+      });
+      document.getElementById('tabSpaceSpark').addEventListener('click', () => {
+        setWorkspaceSpace('spark');
+        renderAgentsHub();
+      });
+
+      document.getElementById('navAgentsBtn').addEventListener('click', () => renderAgentsHub());
+      document.getElementById('navSearchChatsBtn').addEventListener('click', () => renderSearchChatsHub());
+      document.getElementById('navStudentsBtn').addEventListener('click', () => renderStudentsHub());
+      document.getElementById('navImagesBtn').addEventListener('click', () => renderImagesHub());
+      document.getElementById('navVideosBtn').addEventListener('click', () => renderVideosHub());
+      document.getElementById('navLibraryBtn').addEventListener('click', () => renderLibraryHub());
+      document.getElementById('navCustomiseBtn').addEventListener('click', () => renderCustomiseHub());
+
+      document.getElementById('newNotebookBtn').addEventListener('click', () => {
+        openNotebookModal(null);
+        closeMobileSidebar();
+      });
+
+      document.getElementById('closeLibraryModalBtn').addEventListener('click', closeLibraryModal);
+      libraryModal.addEventListener('click', (e) => { if (e.target === libraryModal) closeLibraryModal(); });
+      document.querySelectorAll('[data-lib-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeLibraryTab = btn.dataset.libTab;
+          document.querySelectorAll('[data-lib-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderLibraryGrid();
+        });
+      });
+      document.getElementById('libNewImageBtn').addEventListener('click', () => {
+        closeLibraryModal();
+        if (state.activeTool !== 'image') setActiveTool('image');
+        els.messageInput.focus();
+      });
+      document.getElementById('libNewVideoBtn').addEventListener('click', () => {
+        closeLibraryModal();
+        if (state.activeTool !== 'video') setActiveTool('video');
+        els.messageInput.focus();
+      });
+
+      document.getElementById('closeNotebookModalBtn').addEventListener('click', closeNotebookModal);
+      notebookModal.addEventListener('click', (e) => { if (e.target === notebookModal) closeNotebookModal(); });
+      document.getElementById('saveNotebookBtn').addEventListener('click', saveCurrentNotebook);
+      deleteNotebookModalBtn.addEventListener('click', () => {
+        if (activeNotebookId && window.confirm('Delete this notebook permanently?')) {
+          deleteNotebookById(activeNotebookId);
+        }
+      });
+      document.getElementById('askAiNotebookBtn').addEventListener('click', async () => {
+        const title = notebookTitleInput.value.trim() || 'Notebook';
+        const content = notebookContentInput.value.trim();
+        if (!content) {
+          showToast('Write some notes in this notebook first.', 'info');
+          return;
+        }
+        await saveCurrentNotebook();
+        state.attachments.push({
+          name: `${title}.md`,
+          content: content.slice(0, 20000),
+          mime: 'text/markdown',
+        });
+        renderComposerContextBar();
+        els.messageInput.placeholder = `Ask AI anything about "${title}"...`;
+        els.messageInput.focus();
+        showToast(`Attached "${title}" to your prompt!`, 'success');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          startNewChat();
+        } else if (e.key === 'Escape') {
+          if (els.authModal.classList.contains('open')) closeAuthModal();
+          if (els.plansModal.classList.contains('open')) closePlansModal();
+          if (els.settingsModal.classList.contains('open')) closeSettingsModal();
+          if (libraryModal.classList.contains('open')) closeLibraryModal();
+          if (notebookModal.classList.contains('open')) closeNotebookModal();
+          if (agentBuilderModal.classList.contains('open')) closeAgentBuilderModal();
+          if (payModal.classList.contains('open')) closeProtectedCheckout();
+          toggleEffortPopover(false);
+          togglePlusMenu(false);
+          toggleUsagePopover(false);
+        }
+      });
+
+      // ======================================================================
+      // Live Zero-Data-Loss Update Alert & Safe In-Place Updater
+      // ======================================================================
+      let appVersionInfo = { current_version: '1.2.1', latest_version: '1.2.1', update_available: false, release_notes: [] };
+      const updateAlertBanner = document.getElementById('updateAlertBanner');
+      const updateModal = document.getElementById('updateModal');
+
+      function closeUpdateModal() {
+        updateModal.classList.remove('open');
+      }
+
+      function openUpdateModal() {
+        const info = appVersionInfo || {};
+        document.getElementById('updateModalTitle').textContent = info.release_title || `NebulaDesk v${info.latest_version}`;
+        document.getElementById('updateModalVerLine').textContent = `Current: v${info.current_version}  →  Latest: v${info.latest_version}`;
+        const notesEl = document.getElementById('updateModalNotes');
+        const notes = Array.isArray(info.release_notes) && info.release_notes.length > 0
+          ? info.release_notes
+          : ['Latest improvements, security patches, and AI engine upgrades.'];
+        notesEl.innerHTML = notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+        const dlLink = document.getElementById('updateDownloadExeLink');
+        if (dlLink && info.download_url) dlLink.href = info.download_url;
+        document.getElementById('updateProgressMsg').style.display = 'none';
+        updateModal.classList.add('open');
+      }
+
+      async function checkForAppUpdates(manual = false) {
+        try {
+          const data = await fetch('/api/system/version').then((r) => r.json());
+          if (!data || !data.current_version) return;
+          appVersionInfo = data;
+          const verEl = document.getElementById('settingsAppVer');
+          if (verEl) verEl.textContent = `v${data.current_version}`;
+
+          if (data.update_available) {
+            document.getElementById('updateBannerText').innerHTML =
+              `<strong>New version v${escapeHtml(data.latest_version)} is available!</strong> (You have v${escapeHtml(data.current_version)}) — Update safely without deleting any saved user data.`;
+            updateAlertBanner.classList.add('visible');
+            if (manual) openUpdateModal();
+          } else {
+            updateAlertBanner.classList.remove('visible');
+            if (manual) showToast(`You are on the latest version (v${data.current_version}).`, 'success');
+          }
+        } catch {
+          if (manual) showToast('Could not check for updates right now.', 'error');
+        }
+      }
+
+      async function applySafeUpdateNow() {
+        if (!state.token) {
+          closeUpdateModal();
+          openAuthModal('login');
+          showToast('Please sign in first to run the safe in-place updater.', 'info');
+          return;
+        }
+        const btn = document.getElementById('confirmApplyUpdateBtn');
+        const prog = document.getElementById('updateProgressMsg');
+        btn.disabled = true;
+        btn.textContent = 'Updating safely...';
+        prog.style.display = 'block';
+        prog.textContent = 'Backing up current code, downloading new version, and preserving .env & PostgreSQL user data...';
+        try {
+          const res = await apiFetch('/api/system/apply-update', { method: 'POST' });
+          prog.textContent = res.message || 'Update complete! Reloading...';
+          showToast(res.message || 'Updated safely without losing any data!', 'success');
+          updateAlertBanner.classList.remove('visible');
+          setTimeout(() => window.location.reload(), 1400);
+        } catch (err) {
+          prog.textContent = `Update notice: ${err.message || 'Could not apply automatically. Use Download Installer (.exe) instead.'}`;
+          showToast(err.message || 'Auto-update failed.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Update Now (Keep All Data)';
+        }
+      }
+
+      document.getElementById('bannerWhatsNewBtn').addEventListener('click', openUpdateModal);
+      document.getElementById('bannerUpdateNowBtn').addEventListener('click', openUpdateModal);
+      document.getElementById('bannerDismissBtn').addEventListener('click', () => updateAlertBanner.classList.remove('visible'));
+      document.getElementById('closeUpdateModalBtn').addEventListener('click', closeUpdateModal);
+      updateModal.addEventListener('click', (e) => { if (e.target === updateModal) closeUpdateModal(); });
+      document.getElementById('confirmApplyUpdateBtn').addEventListener('click', applySafeUpdateNow);
+
+      // ======================================================================
+      // Initialization
+      // ======================================================================
+      async function bootstrap() {
+        const params = new URLSearchParams(window.location.search);
+        const paramGoogleToken = params.get('google_token');
+        let signedInViaGoogle = false;
+        if (paramGoogleToken) {
+          state.token = paramGoogleToken;
+          try { localStorage.setItem(STORAGE_TOKEN_KEY, paramGoogleToken); } catch {}
+          signedInViaGoogle = true;
+          try {
+            params.delete('google_token');
+            const cleanQs = params.toString();
+            window.history.replaceState({}, '', `${window.location.pathname}${cleanQs ? '?' + cleanQs : ''}`);
+          } catch {}
+        }
+        const paramMode = params.get('mode');
+        const paramLang = params.get('lang');
+        const paramPrompt = params.get('prompt');
+        const paramAuth = params.get('auth');
+
+        if (paramMode && MODE_META[paramMode]) state.mode = paramMode;
+        if (paramLang && LANGUAGES.includes(paramLang)) state.language = paramLang;
+
+        buildLanguageControls();
+        syncModeAndLanguageUI();
+        syncThinkingEffortUI();
+        renderAuthUI();
+        loadModelsCatalog();
+        checkForAppUpdates(false);
+        setInterval(() => checkForAppUpdates(false), 15 * 60 * 1000);
+
+        try {
+          const health = await fetch('/api/health').then((r) => r.json());
+          if (health.model) {
+            els.modelNameLabel.textContent = health.model;
+          }
+        } catch {
+          // ignore
+        }
+
+        if (state.token) {
+          try {
+            const me = await apiFetch('/api/me');
+            state.user = me.user;
+            if (me.model) {
+              els.modelNameLabel.textContent = me.model;
+            }
+            if (me.usage) {
+              state.usage = me.usage;
+            }
+            renderAuthUI();
+            if (me.usage) updateUsageUI(me.usage);
+            if (signedInViaGoogle) {
+              showToast(`Signed in with Google as ${state.user.display_name || state.user.email}!`, 'success');
+            }
+            await Promise.all([loadSessions(), loadNotebooks()]);
+          } catch {
+            // 401 handler clears auth
+          }
+        } else {
+          renderSessionList();
+          if (paramAuth === 'register' || paramAuth === 'login') {
+            openAuthModal(paramAuth);
+          }
+        }
+
+        if (paramPrompt) {
+          els.messageInput.value = paramPrompt;
+          autoResizeTextarea();
+          if (state.user) {
+            sendMessage(paramPrompt);
+          } else {
+            state.pendingPrompt = paramPrompt;
+            openAuthModal('login');
+          }
+        } else {
+          const savedDraft = sessionStorage.getItem(STORAGE_DRAFT_KEY);
+          if (savedDraft) {
+            els.messageInput.value = savedDraft;
+            autoResizeTextarea();
+          }
+        }
+
+        els.messageInput.focus();
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
