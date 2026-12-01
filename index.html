@@ -668,6 +668,7 @@
       margin-bottom: 8px;
       background: linear-gradient(180deg, #FFFFFF 0%, #CBC6DE 100%);
       -webkit-background-clip: text;
+      background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
@@ -3292,6 +3293,7 @@
     html[data-theme="light"] .welcome-title {
       background: linear-gradient(135deg, #0F172A 0%, #3730A3 56%, #7C3AED 100%);
       -webkit-background-clip: text;
+      background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
@@ -8379,7 +8381,7 @@
 
         // 2. Check first line comment inside code (e.g., "// src/App.tsx" or "# main.py")
         const firstLine = (rawCode.split('\n')[0] || '').trim();
-        const commentFileMatch = firstLine.match(/^(?:\/\/|#|<!--|--|\/\*)\s*(?:file\s*:\s*)?([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})\s*(?:-->|\*\/)?$/i);
+        const commentFileMatch = firstLine.match(/^(?:\/\/|#|\x3c!\x2d\x2d|\x2d\x2d|\/\*)\s*(?:file\s*:\s*)?([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})\s*(?:\x2d\x2d\x3e|\*\/)?$/i);
         if (commentFileMatch) return commentFileMatch[1];
 
         // 3. Fallback filename by language
@@ -8619,8 +8621,13 @@
           return css;
         }).join('\n\n');
 
+        const S_OPEN = '<' + 'script';
+        const S_CLOSE = '</' + 'script>';
+        const ST_OPEN = '<' + 'style>';
+        const ST_CLOSE = '</' + 'style>';
+
         const errorOverlayScript = `
-<script>
+${S_OPEN}>
 window.__showPreviewFallback = function(title, detail) {
   var root = document.getElementById('root') || document.body;
   if (!root) return;
@@ -8633,7 +8640,7 @@ window.__showPreviewFallback = function(title, detail) {
 window.addEventListener('error', function(e) {
   window.__showPreviewFallback('Live Preview Runtime Notice', (e && e.message) ? e.message : 'Script error in generated preview.');
 });
-<\/script>`;
+${S_CLOSE}`;
 
         // Case 1: React / JSX / TSX Frontend Project (compile live with React 18 + Babel Standalone + Router shim)
         if (reactFiles.length > 0) {
@@ -8661,19 +8668,19 @@ window.addEventListener('error', function(e) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NebulaDesk Live React Preview</title>
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"><\/script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"><\/script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"><\/script>
-  <style>
+  ${S_OPEN} crossorigin src="https://unpkg.com/react@18/umd/react.development.js">${S_CLOSE}
+  ${S_OPEN} crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js">${S_CLOSE}
+  ${S_OPEN} src="https://unpkg.com/@babel/standalone/babel.min.js">${S_CLOSE}
+  ${ST_OPEN}
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; }
     ${combinedCss}
-  </style>
+  ${ST_CLOSE}
   ${errorOverlayScript}
 </head>
 <body>
   <div id="root"></div>
-  <script type="text/babel" data-presets="react,typescript">
+  ${S_OPEN} type="text/babel" data-presets="react,typescript">
     window.__PREVIEW_EXPORTS__ = {};
     const { useState, useEffect, useRef, useMemo, useCallback, useReducer, createContext, useContext, Fragment } = React;
     // Lightweight React Router shim so multi-page apps preview interactively
@@ -8717,7 +8724,7 @@ window.addEventListener('error', function(e) {
         window.__showPreviewFallback('Full-Stack Project Ready', 'This generated project has ' + ${files.length} + ' files (including multi-module React/API files).\\nSwitch to the "Files" tab to inspect all files or click "Download Project (.zip)" to run locally.');
       }
     }, 900);
-  <\/script>
+  ${S_CLOSE}
 </body>
 </html>`;
         }
@@ -8725,20 +8732,21 @@ window.addEventListener('error', function(e) {
         // Case 2: Vanilla HTML / CSS / JS Project
         let html = htmlFile.content || '';
         html = html.replace(/<link[^>]+rel=["']stylesheet["'][^>]+href=["'](?!https?:\/\/)[^"']+["'][^>]*>/gi, '');
-        html = html.replace(/<script[^>]+src=["'](?!https?:\/\/)[^"']+["'][^>]*>\s*<\/script>/gi, '');
+        const localScriptTagRegex = new RegExp(S_OPEN + '[^>]+src=["\'](?!https?:\\/\\/)[^"\']+["\'][^>]*>\\s*' + S_CLOSE, 'gi');
+        html = html.replace(localScriptTagRegex, '');
 
-        const headExtras = `${combinedCss ? `<style>\n${combinedCss}\n</style>` : ''}\n${errorOverlayScript}`;
+        const headExtras = `${combinedCss ? `${ST_OPEN}\n${combinedCss}\n${ST_CLOSE}` : ''}\n${errorOverlayScript}`;
         html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${headExtras}\n</head>`) : `${headExtras}\n${html}`;
 
         if (browserJsFiles.length > 0) {
           const combinedJs = browserJsFiles.map((f) => stripModuleSyntaxForPreview(f.content)).join('\n\n');
-          const scriptTag = `<script>\ntry {\n${combinedJs}\n} catch (err) {\n  window.__showPreviewFallback('Live Preview Script Error', String(err && err.message ? err.message : err));\n}\n<\/script>`;
+          const scriptTag = `${S_OPEN}>\ntry {\n${combinedJs}\n} catch (err) {\n  window.__showPreviewFallback('Live Preview Script Error', String(err && err.message ? err.message : err));\n}\n${S_CLOSE}`;
           html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${scriptTag}\n</body>`) : `${html}\n${scriptTag}`;
         }
 
         // Empty-shell detector (never show a mysterious blank white iframe)
         const emptyGuard = `
-<script>
+${S_OPEN}>
 window.addEventListener('load', function() {
   setTimeout(function() {
     var txt = (document.body.innerText || '').trim();
@@ -8748,7 +8756,7 @@ window.addEventListener('load', function() {
     }
   }, 500);
 });
-<\/script>`;
+${S_CLOSE}`;
         html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${emptyGuard}\n</body>`) : `${html}\n${emptyGuard}`;
 
         return html;
