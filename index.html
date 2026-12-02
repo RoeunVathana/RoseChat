@@ -12899,7 +12899,7 @@ ${S_CLOSE}`;
 
         // 3. Smart Context-Aware Follow-Up Chips on the latest assistant message
         if (isLatestAssistant) {
-          const hasCode = (files && files.length > 0) || /```[\s\S]+```/.test(rawContent || '');
+          const hasCode = (extractedFiles && extractedFiles.length > 0) || /```[\s\S]+```/.test(rawContent || '');
           const smartFollowups = hasCode
             ? [
                 { label: '🧪 Add unit tests', prompt: 'Write complete runnable unit tests covering happy paths and edge cases for the code above.' },
