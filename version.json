@@ -1,7 +1,7 @@
 {
   "version": "1.2.2",
   "released_at": "2026-12-02",
-  "title": "NebulaDesk v1.2.2 — Automatic PostgreSQL Schema Initialization",
+  "title": "NebulaDesk v1.2.2 — Automatic Schema Initialization & Refreshed Installer",
   "notes": [
     "Autonomous multi-step AI Agent Engine (Plan -> Tool Call -> Observe -> Verified Report) with 6 sandboxed tools",
     "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents in PostgreSQL",
@@ -9,14 +9,15 @@
     "Custom studio artwork images added to all 19 Students, Images & Videos Hub cards",
     "Windows taskbar app icon fixed (/favicon.ico, 256px PNG, Web App Manifest) & always-visible topbar profile avatar",
     "Removed Admin shortcut from user top bar & resolved all Pyright/HTML/JS IDE diagnostics",
-    "Railway now applies the idempotent PostgreSQL schema before serving traffic and reports schema readiness in health checks"
+    "Railway now applies the idempotent PostgreSQL schema before serving traffic and reports schema readiness in health checks",
+    "Windows download and installer metadata are aligned to v1.2.2 with optional Authenticode signing support"
   ],
-  "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.0.0_x64-setup.exe",
+  "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "2081ecd15bee27ac328f9e836183c8a38182916c170ca15e966e42ba3ac46a8c",
+    "main.py": "6683518fe24b8e842a2122391260284b55df0e7e2a5a2b91c80eae672c16e6b4",
     "index.html": "36999da9f6ca154a38f37e21c8ad6425b28265f649bfc3cb5815d9ad57d80116",
-    "landing.html": "2da08c1dcc99451ad3ac87b246fed5a6f16ccc67f1423ea31b8fdd8f52b29157",
+    "landing.html": "18a66c031d579db440d7832c4810e8121664448b209af7d5014b61ef69d7f4ba",
     "auth.html": "0d2ddbd9e5c94181e33b53f8ad7ed6d35562e4152e4e0bac7007ea8bffc92a54",
     "admin.html": "33ec99005d1fb6596df7a2054456e76d6d89a3c74f9b3d823e08ea714551ea16",
     "schema.sql": "1259346f11132aecad420298d2cefe6dc0e71bc9b9b0838a262f91ea8d6c301a",

@@ -58,6 +58,8 @@ from slowapi.util import get_remote_address
 # ============================================================================
 
 BASE_DIR = Path(__file__).resolve().parent
+INSTALLER_FILENAME = "NebulaDesk_1.2.2_x64-setup.exe"
+LEGACY_INSTALLER_FILENAME = "NebulaDesk_1.0.0_x64-setup.exe"
 load_dotenv(BASE_DIR / ".env")
 
 logging.basicConfig(
@@ -1401,25 +1403,44 @@ async def serve_generated_media(filename: str) -> FileResponse:
     )
 
 
-@app.get("/download/NebulaDesk_1.0.0_x64-setup.exe", include_in_schema=False)
+def resolve_windows_installer() -> Path:
+    """Return the current installer, rebuilding it only when the artifact is absent."""
+    exe_path = BASE_DIR / "dist" / INSTALLER_FILENAME
+    if exe_path.exists():
+        return exe_path
+
+    # Keep old bookmarks working while an older checkout still contains only
+    # the legacy filename.
+    legacy_path = BASE_DIR / "dist" / LEGACY_INSTALLER_FILENAME
+    if legacy_path.exists():
+        return legacy_path
+
+    try:
+        import build_installer
+        return build_installer.build_windows_exe()
+    except Exception as exc:
+        logger.error("Failed to build Windows .exe installer: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Windows installer executable could not be built.",
+        ) from exc
+
+
+@app.get(f"/download/{INSTALLER_FILENAME}", include_in_schema=False)
 async def download_windows_exe() -> FileResponse:
-    """Serve the compiled native Windows GUI Setup executable."""
-    exe_path = BASE_DIR / "dist" / "NebulaDesk_1.0.0_x64-setup.exe"
-    if not exe_path.exists():
-        try:
-            import build_installer
-            exe_path = build_installer.build_windows_exe()
-        except Exception as exc:
-            logger.error("Failed to build Windows .exe installer: %s", exc)
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Windows installer executable could not be built.",
-            ) from exc
+    """Serve the current native Windows GUI Setup executable."""
+    exe_path = resolve_windows_installer()
     return FileResponse(
         path=exe_path,
         media_type="application/octet-stream",
-        filename="NebulaDesk_1.0.0_x64-setup.exe",
+        filename=INSTALLER_FILENAME,
     )
+
+
+@app.get(f"/download/{LEGACY_INSTALLER_FILENAME}", include_in_schema=False)
+async def download_legacy_windows_exe() -> FileResponse:
+    """Serve the current installer for old v1.0.0 download links."""
+    return await download_windows_exe()
 
 
 @app.get("/api/download-installer")
@@ -1430,19 +1451,16 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         target_os = "windows"
 
     if target_os == "windows":
-        exe_path = BASE_DIR / "dist" / "NebulaDesk_1.0.0_x64-setup.exe"
-        if not exe_path.exists():
-            try:
-                import build_installer
-                exe_path = build_installer.build_windows_exe()
-            except Exception as exc:
-                logger.warning("Falling back to ZIP because .exe build failed: %s", exc)
-                exe_path = None
+        try:
+            exe_path = resolve_windows_installer()
+        except HTTPException:
+            logger.warning("Falling back to ZIP because .exe build failed.")
+            exe_path = None
         if exe_path and exe_path.exists():
             return FileResponse(
                 path=exe_path,
                 media_type="application/octet-stream",
-                filename="NebulaDesk_1.0.0_x64-setup.exe",
+                filename=INSTALLER_FILENAME,
             )
 
     win_install_bat = (
@@ -4817,11 +4835,11 @@ def parse_semver_tuple(ver: str) -> tuple[int, ...]:
 def get_local_version_info() -> Dict[str, Any]:
     vpath = BASE_DIR / "version.json"
     default_info = {
-        "version": "1.2.1",
-        "released_at": "2026-12-01",
+        "version": "1.2.2",
+        "released_at": "2026-12-02",
         "title": "NebulaDesk AI Studio",
         "notes": [],
-        "download_url": f"{DEFAULT_UPDATE_REPO_RAW}/dist/NebulaDesk_1.0.0_x64-setup.exe",
+        "download_url": f"{DEFAULT_UPDATE_REPO_RAW}/dist/{INSTALLER_FILENAME}",
         "repo_raw_base": DEFAULT_UPDATE_REPO_RAW,
     }
     if vpath.exists():
@@ -4872,7 +4890,7 @@ def get_admin_published_release(cur: Any) -> Optional[Dict[str, Any]]:
         "version": ver,
         "title": rows.get("latest_release_title") or f"NebulaDesk v{ver}",
         "notes": notes_list,
-        "download_url": rows.get("latest_download_url") or "/download/NebulaDesk_1.0.0_x64-setup.exe",
+        "download_url": rows.get("latest_download_url") or f"/download/{INSTALLER_FILENAME}",
     }
 
 
@@ -4880,7 +4898,7 @@ def get_admin_published_release(cur: Any) -> Optional[Dict[str, Any]]:
 async def get_system_version_status() -> Dict[str, Any]:
     """Compare local installed version against Admin-published release & GitHub manifest."""
     local = get_local_version_info()
-    cur_ver = str(local.get("version") or "1.2.1")
+    cur_ver = str(local.get("version") or "1.2.2")
     raw_base = str(local.get("repo_raw_base") or DEFAULT_UPDATE_REPO_RAW)
 
     remote_manifest = await asyncio.to_thread(fetch_github_version_manifest, raw_base)
@@ -4906,7 +4924,7 @@ async def get_system_version_status() -> Dict[str, Any]:
         "update_available": update_available,
         "release_title": best.get("title") or f"NebulaDesk v{latest_ver}",
         "release_notes": best.get("notes") or [],
-        "download_url": best.get("download_url") or "/download/NebulaDesk_1.0.0_x64-setup.exe",
+        "download_url": best.get("download_url") or f"/download/{INSTALLER_FILENAME}",
         "repo_raw_base": raw_base,
         "sha256": best.get("sha256") if isinstance(best.get("sha256"), dict) else {},
         "install_dir": str(BASE_DIR),
@@ -5031,7 +5049,7 @@ async def admin_publish_update(
     if not re.match(r"^\d+\.\d+(\.\d+)?$", ver):
         raise HTTPException(status_code=400, detail="Version must look like 1.2.0 or 2.0.0.")
 
-    dl_url = (payload.download_url or "").strip() or "/download/NebulaDesk_1.0.0_x64-setup.exe"
+    dl_url = (payload.download_url or "").strip() or f"/download/{INSTALLER_FILENAME}"
     notes_json = json.dumps([n.strip() for n in payload.notes if n.strip()], ensure_ascii=False)
 
     with get_db_cursor() as cur:
@@ -6250,7 +6268,7 @@ def _query_bakong_md5_live(khqr_md5: str, gw: Mapping[str, Any]) -> Dict[str, An
             "Content-Type": "application/json",
             "Accept": "application/json",
             "Authorization": f"Bearer {token}",
-            "User-Agent": "RoseChatAI/1.2.1",
+            "User-Agent": "RoseChatAI/1.2.2",
         },
         method="POST",
     )

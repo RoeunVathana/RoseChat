@@ -1,11 +1,16 @@
 """
-Build standalone Windows GUI installer: dist/NebulaDesk_1.0.0_x64-setup.exe
+Build standalone Windows GUI installer: dist/NebulaDesk_<version>_x64-setup.exe
 Uses Windows built-in .NET C# compiler (csc.exe) with embedded payload ZIP & custom .ico icon.
 """
 
 from __future__ import annotations
 
+import base64
+import os
+import shutil
 import subprocess
+import json
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -15,7 +20,22 @@ DIST_DIR = BASE_DIR / "dist"
 PAYLOAD_ZIP = INSTALLER_DIR / "NebulaDeskPayload.zip"
 CS_SOURCE = INSTALLER_DIR / "NebulaDeskSetup.cs"
 ICON_PATH = BASE_DIR / "nebuladesk.ico"
-OUTPUT_EXE = DIST_DIR / "NebulaDesk_1.0.0_x64-setup.exe"
+VERSION_FILE = BASE_DIR / "version.json"
+
+
+def get_app_version() -> str:
+    try:
+        data = json.loads(VERSION_FILE.read_text(encoding="utf-8"))
+        version = str(data.get("version", "1.2.2")).strip()
+        if version:
+            return version
+    except Exception:
+        pass
+    return "1.2.2"
+
+
+APP_VERSION = get_app_version()
+OUTPUT_EXE = DIST_DIR / f"NebulaDesk_{APP_VERSION}_x64-setup.exe"
 
 CSC_CANDIDATES = [
     Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"),
@@ -39,6 +59,49 @@ PAYLOAD_FILES = [
     "launch-nebuladesk.ps1",
     "launch-nebuladesk.vbs",
 ]
+
+
+def maybe_sign_windows_exe(exe_path: Path) -> bool:
+    """Sign with an optional trusted Authenticode certificate when CI provides one."""
+    encoded_cert = os.getenv("WINDOWS_CODESIGN_PFX_BASE64", "").strip()
+    if not encoded_cert:
+        print("Warning: installer is unsigned; set WINDOWS_CODESIGN_PFX_BASE64 to enable Authenticode signing.")
+        return False
+
+    signtool = os.getenv("SIGNTOOL_PATH", "").strip() or shutil.which("signtool.exe")
+    if not signtool:
+        raise RuntimeError("WINDOWS_CODESIGN_PFX_BASE64 is set but signtool.exe was not found.")
+
+    password = os.getenv("WINDOWS_CODESIGN_PFX_PASSWORD", "")
+    timestamp_url = os.getenv("WINDOWS_CODESIGN_TIMESTAMP_URL", "http://timestamp.digicert.com")
+    cert_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="rosechat-signing-", suffix=".pfx", delete=False) as cert_file:
+            cert_path = Path(cert_file.name)
+            cert_file.write(base64.b64decode(encoded_cert, validate=True))
+        cmd = [
+            signtool,
+            "sign",
+            "/fd",
+            "SHA256",
+            "/f",
+            str(cert_path),
+            "/tr",
+            timestamp_url,
+            "/td",
+            "SHA256",
+        ]
+        if password:
+            cmd.extend(["/p", password])
+        cmd.append(str(exe_path))
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            raise RuntimeError(f"signtool.exe failed:\n{result.stdout}\n{result.stderr}")
+        print(f"Signed installer with Authenticode: {exe_path}")
+        return True
+    finally:
+        if cert_path:
+            cert_path.unlink(missing_ok=True)
 
 
 def build_windows_exe() -> Path:
@@ -83,6 +146,7 @@ def build_windows_exe() -> Path:
     if res.returncode != 0:
         raise RuntimeError(f"csc.exe failed:\n{res.stdout}\n{res.stderr}")
 
+    maybe_sign_windows_exe(OUTPUT_EXE)
     return OUTPUT_EXE
 
 

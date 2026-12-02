@@ -9,7 +9,7 @@ A full-stack, local-first AI chat, multi-language project builder, live web look
 - **Attachments & AI Tools (`+` Menu)**: Upload files, import code folders, attach public URLs (SSRF-protected), paste screenshots (`Ctrl+V`) with palette analysis, live multi-engine web search + direct remote URL inspection, visual SVG/PNG artwork generation, and 60fps HTML5 Canvas animations.
 - **Accounts, Quotas & Settings**: Unified `/auth/login` page with email/password and verified Google OAuth, rolling 5-hour & weekly usage quotas in PostgreSQL, custom instructions, voice dictation, and read-aloud. Phone/Apple sign-in remain disabled until their real providers are configured.
 - **Serverless-ready runtime**: PostgreSQL and Redis connection pools are capped through environment variables, Redis-backed rate limiting is shared across replicas, and `/api/health` reports database, Redis, AI, and serverless status.
-- **3D Interactive Landing Page (`/`) & Native Windows `.exe` Installer**: Three.js interactive 3D voxel developer desk, EN/Khmer toggle, and a native C# Windows setup executable (`dist/NebulaDesk_1.0.0_x64-setup.exe`).
+- **3D Interactive Landing Page (`/`) & Native Windows `.exe` Installer**: Three.js interactive 3D voxel developer desk, EN/Khmer toggle, and a native C# Windows setup executable (`dist/NebulaDesk_1.2.2_x64-setup.exe`).
 
 ## Quick Start
 
@@ -35,4 +35,6 @@ Every pull request and push to `main` runs Python compilation, inline HTML/JavaS
 For automatic production deploys, add these GitHub Actions secrets: `RAILWAY_TOKEN`, `RAILWAY_PROJECT_ID`, and `RAILWAY_SERVICE_ID`. The deploy job runs only after validation passes and only on `main`.
 
 In Railway, attach a Redis service or managed Redis provider and set `REDIS_URL`, `REDIS_REQUIRED=true`, and `SERVERLESS_MODE=true`. Enable Serverless and set the service healthcheck path to `/api/health`. Keep `DB_POOL_MIN_CONN=1` and choose `DB_POOL_MAX_CONN` for the database plan; Redis uses `REDIS_MAX_CONNECTIONS` for its async pool.
+
+The Windows installer is Authenticode-signed when `WINDOWS_CODESIGN_PFX_BASE64`, `WINDOWS_CODESIGN_PFX_PASSWORD`, and `signtool.exe` are available during the build. Without a trusted publisher certificate, Windows SmartScreen may show an “unrecognized app” warning; verify the release SHA-256 before running it.
 

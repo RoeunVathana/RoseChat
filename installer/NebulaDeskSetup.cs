@@ -23,7 +23,7 @@ namespace NebulaDeskSetup
 
     public class InstallerForm : Form
     {
-        private const string APP_VERSION = "1.2.1";
+        private const string APP_VERSION = "1.2.2";
         private readonly string _metaDir;
         private readonly string _metaPathFile;
 

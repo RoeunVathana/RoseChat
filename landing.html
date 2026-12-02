@@ -1801,7 +1801,7 @@
         </div>
         <div class="faq-item">
           <button type="button" class="faq-q"><span>Can I download it right now?</span><span class="faq-plus">+</span></button>
-          <div class="faq-a">Yes — click any Download button on this page to download the runnable package immediately, or click Try the live demo to start chatting right now.</div>
+          <div class="faq-a">Yes — click any Download button on this page to download the runnable package immediately, or click Try the live demo to start chatting right now. Windows may show SmartScreen for builds without a trusted publisher signature; verify the release SHA-256 before running the installer.</div>
         </div>
       </div>
     </div>
@@ -2389,8 +2389,8 @@
         triggerVoxelWave();
         const a = document.createElement('a');
         if (osName === 'windows') {
-          a.href = '/download/NebulaDesk_1.0.0_x64-setup.exe';
-          a.download = 'NebulaDesk_1.0.0_x64-setup.exe';
+          a.href = '/download/NebulaDesk_1.2.2_x64-setup.exe';
+          a.download = 'NebulaDesk_1.2.2_x64-setup.exe';
         } else {
           a.href = `/api/download-installer?os=${encodeURIComponent(osName)}`;
           a.download = `NebulaDesk-${osName}.zip`;
