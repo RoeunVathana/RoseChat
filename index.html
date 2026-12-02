@@ -11966,7 +11966,7 @@ ${S_CLOSE}`;
         }
       });
       els.messageInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           if (!state.isStreaming) sendMessage();
           return;
@@ -13247,7 +13247,7 @@ ${S_CLOSE}`;
                   <span class="agent-avatar-box" style="width: 34px; height: 34px; font-size: 16px; border-radius: 10px; background: ${escapeHtml(activeAgent.accent || '#8B5CF6')}24; border-color: ${escapeHtml(activeAgent.accent || '#8B5CF6')}66;">${escapeHtml(activeAgent.avatar || '🤖')}</span>
                   <div>
                     <div style="font-size: 13.5px; font-weight: 650; color: var(--text-primary);">${escapeHtml(activeAgent.name)}</div>
-                    <div style="font-size: 11.5px; color: var(--text-secondary);">Active Autonomous Specialist &bull; Ctrl+Enter to launch</div>
+                    <div style="font-size: 11.5px; color: var(--text-secondary);">Active Autonomous Specialist &bull; Enter to launch &bull; Shift+Enter for new line</div>
                   </div>
                 </div>
                 <select id="agentRunStepsSelect" class="studio-select" style="height: 34px; font-size: 12.5px; padding: 0 14px;">
@@ -13384,7 +13384,7 @@ ${S_CLOSE}`;
           if (activeAgentAbort) activeAgentAbort.abort();
         });
         goalInput.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             runMission();
           }

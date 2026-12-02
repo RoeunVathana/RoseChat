@@ -11,13 +11,14 @@
     "Removed Admin shortcut from user top bar & resolved all Pyright/HTML/JS IDE diagnostics",
     "Railway now applies the idempotent PostgreSQL schema before serving traffic and reports schema readiness in health checks",
     "Windows download and installer metadata are aligned to v1.2.2 with optional Authenticode signing support",
-    "AI provider quota failures now show an actionable message and do not consume chat usage or credits"
+    "AI provider quota failures now show an actionable message and do not consume chat usage or credits",
+    "Enter sends messages and launches agent missions; Shift+Enter inserts a new line in both composers"
   ],
   "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
     "main.py": "b52c0d067a6f10bb1ead65b00b2207270872590b8e74ea7f50265c9f8698e1a1",
-    "index.html": "36999da9f6ca154a38f37e21c8ad6425b28265f649bfc3cb5815d9ad57d80116",
+    "index.html": "f8944eed5b3d7f6db4c40fc9a0fc7ad1e5c78fe25d954169f2013c0ddc782bb2",
     "landing.html": "18a66c031d579db440d7832c4810e8121664448b209af7d5014b61ef69d7f4ba",
     "auth.html": "0d2ddbd9e5c94181e33b53f8ad7ed6d35562e4152e4e0bac7007ea8bffc92a54",
     "admin.html": "33ec99005d1fb6596df7a2054456e76d6d89a3c74f9b3d823e08ea714551ea16",
