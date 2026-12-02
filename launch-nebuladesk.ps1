@@ -44,8 +44,25 @@ if (-not $serverUp) {
     }
 }
 
-# 3. Open NebulaDesk in native frameless Desktop App Window mode (Chrome / Edge / Brave)
-$appUrl = "http://localhost:8000/app"
+# 3. Choose the best AI endpoint before opening the desktop window.
+# A packaged installer never contains a private provider key. When the local
+# install has no configured provider, open the hosted app so users can use the
+# server-side provider securely. Developers can force local mode with
+# NEBULA_DESK_USE_CLOUD=0.
+$cloudAppUrl = "https://rosechat-production.up.railway.app/app"
+$localHealth = $null
+try {
+    $localHealth = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health" -TimeoutSec 2
+} catch {}
+
+$localAiReady = $localHealth -and ($localHealth.ai_configured -eq $true)
+$localDatabaseReady = $localHealth -and ($localHealth.database -eq "connected")
+$useCloud = $env:NEBULA_DESK_USE_CLOUD -ne "0"
+if ($useCloud -and (-not $localAiReady -or -not $localDatabaseReady)) {
+    $appUrl = $cloudAppUrl
+} else {
+    $appUrl = "http://localhost:8000/app"
+}
 $browserCandidates = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",

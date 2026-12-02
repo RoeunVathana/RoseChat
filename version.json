@@ -12,7 +12,8 @@
     "Railway now applies the idempotent PostgreSQL schema before serving traffic and reports schema readiness in health checks",
     "Windows download and installer metadata are aligned to v1.2.2 with optional Authenticode signing support",
     "AI provider quota failures now show an actionable message and do not consume chat usage or credits",
-    "Enter sends messages and launches agent missions; Shift+Enter inserts a new line in both composers"
+    "Enter sends messages and launches agent missions; Shift+Enter inserts a new line in both composers",
+    "Windows launcher opens the hosted Railway app when local AI configuration is unavailable"
   ],
   "download_url": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main/dist/NebulaDesk_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
