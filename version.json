@@ -1,6 +1,6 @@
 {
   "version": "1.2.2",
-  "released_at": "2026-12-02",
+  "released_at": "2026-12-03",
   "title": "RoseChatAI v1.2.2 — Native RoseChatAI Windows Installer",
   "notes": [
     "Autonomous multi-step AI Agent Engine (Plan -> Act -> Self-Correct -> Verify, up to 8 steps) with 10 hardened sandboxed tools, Khmer bridge, quota enforcement & mission history controls",
