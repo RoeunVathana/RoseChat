@@ -23,7 +23,7 @@
   "sha256": {
     "main.py": "811e74c840dc47ac80ee199127ac8edc9c0306be9f7fc8cd8759a8c7232d1b10",
     "index.html": "23a337c7f8582cca10c3fd0d639989c191cc12490c17bc3a14176c961efbdf56",
-    "landing.html": "4475117d8d70052bcec2067a19a4e635e1c1ea24245c9e36f990eee4b620df84",
+    "landing.html": "bbe4613dd664fa1eba1b961afebd795812cd43b798f22e2656c291c2102a6cee",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
     "admin.html": "0ff7b26fa3addf89dae9b987996c3917647f7db0c36a6dbff62513319bc8b14c",
     "schema.sql": "5e41e8872e55b541b23bfd0ede8395d1b25c1787c88cedfdeda4e69324b619af",
