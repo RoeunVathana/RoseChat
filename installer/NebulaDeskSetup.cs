@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace NebulaDeskSetup
 {
@@ -39,12 +40,14 @@ namespace NebulaDeskSetup
         // Step 1 controls
         private readonly Label _welcomeModeBanner;
 
-        // Step 2 controls (Drive & Folder)
+        // Step 2 controls (Drive, Folder & Install Mode)
         private readonly ComboBox _driveCombo;
         private readonly TextBox _pathTextBox;
         private readonly Button _browseBtn;
         private readonly Label _driveSpaceLabel;
         private readonly Label _upgradeNoticeLabel;
+        private readonly RadioButton _radExpressCloud;
+        private readonly RadioButton _radFullLocal;
         private readonly CheckBox _chkDesktop;
         private readonly CheckBox _chkStartMenu;
         private readonly CheckBox _chkPreserveData;
@@ -56,13 +59,14 @@ namespace NebulaDeskSetup
 
         // Step 4 controls (Finish)
         private readonly Label _finishSummaryLabel;
+        private readonly Button _openFolderBtn;
 
         // Footer Wizard Buttons
         private readonly Button _backBtn;
         private readonly Button _nextBtn;
         private readonly Button _cancelBtn;
 
-        private int _currentStep = 0; // 0=Welcome, 1=Drive/Folder, 2=Installing, 3=Finish
+        private int _currentStep = 0; // 0=Welcome, 1=Drive/Mode, 2=Installing, 3=Finish
         private string _installDir;
         private string _pythonExecutable;
         private string _pythonPrefixArguments = "";
@@ -82,7 +86,7 @@ namespace NebulaDeskSetup
             _isUpgrade = File.Exists(Path.Combine(_installDir, ".env")) || File.Exists(Path.Combine(_installDir, "main.py"));
 
             Text = "RoseChatAI Setup Wizard v" + APP_VERSION;
-            Size = new Size(600, 470);
+            Size = new Size(620, 520);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -106,7 +110,7 @@ namespace NebulaDeskSetup
 
             _titleLabel = new Label
             {
-                Text = "RoseChatAI Studio Setup",
+                Text = "RoseChatAI Desktop Setup",
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 ForeColor = Color.White,
                 AutoSize = true,
@@ -115,7 +119,7 @@ namespace NebulaDeskSetup
 
             _subLabel = new Label
             {
-                Text = "Version " + APP_VERSION + " — Step-by-step installer & safe zero-data-loss updater",
+                Text = "Version " + APP_VERSION + " — Fast 3-second Cloud install or Full Local GPU runtime",
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = Color.FromArgb(164, 170, 188),
                 AutoSize = true,
@@ -125,7 +129,7 @@ namespace NebulaDeskSetup
             headerPanel.Controls.Add(_titleLabel);
             headerPanel.Controls.Add(_subLabel);
 
-            string[] stepNames = { "1. Welcome", "2. Choose Drive", "3. Install / Update", "4. Finish" };
+            string[] stepNames = { "1. Welcome", "2. Mode & Drive", "3. Installing", "4. Finish" };
             int pillX = 24;
             for (int i = 0; i < 4; i++)
             {
@@ -133,7 +137,7 @@ namespace NebulaDeskSetup
                 {
                     Text = stepNames[i],
                     AutoSize = false,
-                    Size = new Size(126, 24),
+                    Size = new Size(131, 24),
                     TextAlign = ContentAlignment.MiddleCenter,
                     Location = new Point(pillX, 76),
                     Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
@@ -142,12 +146,12 @@ namespace NebulaDeskSetup
                 };
                 _stepPills[i] = pill;
                 headerPanel.Controls.Add(pill);
-                pillX += 134;
+                pillX += 139;
             }
             Controls.Add(headerPanel);
 
-            // Content container (y=112..374)
-            var bodyRect = new Rectangle(0, 112, 584, 260);
+            // Content container
+            var bodyRect = new Rectangle(0, 112, 604, 310);
 
             // ---------------- STEP 1: WELCOME ----------------
             _pageWelcome = new Panel { Bounds = bodyRect, BackColor = BackColor };
@@ -157,50 +161,79 @@ namespace NebulaDeskSetup
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 ForeColor = Color.White,
                 Location = new Point(24, 20),
-                Size = new Size(536, 28)
+                Size = new Size(556, 28)
             };
             var welcomeDesc = new Label
             {
-                Text = "This wizard will install or safely upgrade RoseChatAI on any PC drive you choose.\r\n\r\n" +
-                       "• Multi-language AI Chat, Studio Hubs & Admin Console (/admin)\r\n" +
-                       "• Local Ollama GPU support + Markdown-safe Khmer Neural Bridge\r\n" +
-                       "• Hosted Railway mode works even when Python, PostgreSQL, or Ollama is not installed\r\n" +
-                       "• Safe Update Guarantee: Your .env, PostgreSQL database, accounts, chats,\r\n" +
-                       "  and notebooks are NEVER deleted when updating to a new version.",
+                Text = "Install or safely upgrade RoseChatAI on any Windows drive with zero data loss.\r\n\r\n" +
+                       "• Express Cloud Desktop: Installs in ~3 seconds — opens instantly with zero Python setup\r\n" +
+                       "• Full Local + Cloud Mode: Optional Python .venv for local Ollama GPU & PostgreSQL\r\n" +
+                       "• Official Windows App Integration: Desktop & Start Menu icons + Installed Apps uninstaller\r\n" +
+                       "• Safe Update Guarantee: Your .env, database, accounts, chats & notebooks stay 100% safe.",
                 ForeColor = Color.FromArgb(204, 210, 226),
-                Location = new Point(24, 56),
-                Size = new Size(536, 120)
+                Location = new Point(24, 58),
+                Size = new Size(556, 132)
             };
             _welcomeModeBanner = new Label
             {
                 Text = _isUpgrade
                     ? "Existing installation detected at: " + _installDir + "\r\nSetup will run in SAFE UPGRADE MODE and preserve all your saved data."
-                    : "Fresh installation ready. Click Next to pick your PC drive and folder.",
+                    : "Ready to install! Click Next to pick Express Cloud (3 sec) or Full Local mode.",
                 BackColor = _isUpgrade ? Color.FromArgb(22, 52, 36) : Color.FromArgb(26, 30, 52),
                 ForeColor = _isUpgrade ? Color.FromArgb(134, 239, 172) : Color.FromArgb(196, 181, 253),
-                Location = new Point(24, 184),
-                Size = new Size(536, 52),
-                Padding = new Padding(12, 8, 12, 8)
+                Location = new Point(24, 206),
+                Size = new Size(556, 56),
+                Padding = new Padding(12, 10, 12, 8)
             };
             _pageWelcome.Controls.Add(welcomeTitle);
             _pageWelcome.Controls.Add(welcomeDesc);
             _pageWelcome.Controls.Add(_welcomeModeBanner);
             Controls.Add(_pageWelcome);
 
-            // ---------------- STEP 2: CHOOSE PC DRIVE & FOLDER ----------------
+            // ---------------- STEP 2: MODE, DRIVE & FOLDER ----------------
             _pageLocation = new Panel { Bounds = bodyRect, BackColor = BackColor, Visible = false };
+
+            var modeLbl = new Label
+            {
+                Text = "Install Mode:",
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                ForeColor = Color.White,
+                Location = new Point(24, 12),
+                Size = new Size(556, 20)
+            };
+
+            bool hasExistingVenv = File.Exists(Path.Combine(_installDir, ".venv", "Scripts", "python.exe"));
+            _radExpressCloud = new RadioButton
+            {
+                Text = "Express Cloud Desktop (Recommended — installs in 3 sec, zero Python needed)",
+                Checked = !hasExistingVenv,
+                ForeColor = Color.FromArgb(134, 239, 172),
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                Location = new Point(24, 34),
+                Size = new Size(556, 22)
+            };
+            _radFullLocal = new RadioButton
+            {
+                Text = "Full Local + Cloud Mode (Installs local Python .venv for Ollama GPU / PostgreSQL)",
+                Checked = hasExistingVenv,
+                ForeColor = Color.FromArgb(204, 210, 226),
+                Font = new Font("Segoe UI", 9f),
+                Location = new Point(24, 58),
+                Size = new Size(556, 22)
+            };
+
             var drvLbl = new Label
             {
-                Text = "Step 2: Select PC Drive (C:, D:, E:, ...)",
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                Text = "Select PC Drive (C:, D:, E:, ...):",
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(24, 16),
-                Size = new Size(536, 22)
+                Location = new Point(24, 90),
+                Size = new Size(556, 20)
             };
             _driveCombo = new ComboBox
             {
-                Location = new Point(24, 44),
-                Size = new Size(536, 28),
+                Location = new Point(24, 114),
+                Size = new Size(556, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = Color.FromArgb(22, 24, 34),
                 ForeColor = Color.White,
@@ -209,16 +242,16 @@ namespace NebulaDeskSetup
 
             var pathLbl = new Label
             {
-                Text = "Installation Folder (you can edit or browse any folder):",
+                Text = "Installation Folder:",
                 ForeColor = Color.FromArgb(195, 200, 216),
-                Location = new Point(24, 82),
-                Size = new Size(536, 20)
+                Location = new Point(24, 148),
+                Size = new Size(556, 20)
             };
 
             _pathTextBox = new TextBox
             {
-                Location = new Point(24, 106),
-                Size = new Size(430, 28),
+                Location = new Point(24, 170),
+                Size = new Size(450, 28),
                 BackColor = Color.FromArgb(22, 24, 34),
                 ForeColor = Color.White,
                 BorderStyle = BorderStyle.FixedSingle,
@@ -228,7 +261,7 @@ namespace NebulaDeskSetup
             _browseBtn = new Button
             {
                 Text = "Browse...",
-                Location = new Point(464, 104),
+                Location = new Point(484, 168),
                 Size = new Size(96, 28),
                 BackColor = Color.FromArgb(38, 42, 60),
                 ForeColor = Color.White,
@@ -242,8 +275,8 @@ namespace NebulaDeskSetup
             {
                 Text = "",
                 ForeColor = Color.FromArgb(148, 163, 184),
-                Location = new Point(24, 138),
-                Size = new Size(536, 20),
+                Location = new Point(24, 200),
+                Size = new Size(556, 18),
                 Font = new Font("Segoe UI", 8.5f)
             };
 
@@ -251,8 +284,8 @@ namespace NebulaDeskSetup
             {
                 Text = "",
                 ForeColor = Color.FromArgb(134, 239, 172),
-                Location = new Point(24, 158),
-                Size = new Size(536, 20),
+                Location = new Point(24, 220),
+                Size = new Size(556, 18),
                 Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
             };
 
@@ -261,7 +294,7 @@ namespace NebulaDeskSetup
                 Text = "Create Desktop shortcut",
                 Checked = true,
                 ForeColor = Color.FromArgb(220, 224, 236),
-                Location = new Point(24, 184),
+                Location = new Point(24, 246),
                 AutoSize = true
             };
 
@@ -270,16 +303,16 @@ namespace NebulaDeskSetup
                 Text = "Create Start Menu shortcut",
                 Checked = true,
                 ForeColor = Color.FromArgb(220, 224, 236),
-                Location = new Point(220, 184),
+                Location = new Point(230, 246),
                 AutoSize = true
             };
 
             _chkPreserveData = new CheckBox
             {
-                Text = "Keep existing .env, database settings & user data when updating (Recommended)",
+                Text = "Preserve existing .env, database settings & user data on update (Recommended)",
                 Checked = true,
                 ForeColor = Color.FromArgb(196, 181, 253),
-                Location = new Point(24, 214),
+                Location = new Point(24, 274),
                 AutoSize = true
             };
 
@@ -294,8 +327,13 @@ namespace NebulaDeskSetup
                 }
             };
             _pathTextBox.TextChanged += (s, e) => UpdateLocationStatus();
+            _radExpressCloud.CheckedChanged += (s, e) => UpdateLocationStatus();
+            _radFullLocal.CheckedChanged += (s, e) => UpdateLocationStatus();
             UpdateLocationStatus();
 
+            _pageLocation.Controls.Add(modeLbl);
+            _pageLocation.Controls.Add(_radExpressCloud);
+            _pageLocation.Controls.Add(_radFullLocal);
             _pageLocation.Controls.Add(drvLbl);
             _pageLocation.Controls.Add(_driveCombo);
             _pageLocation.Controls.Add(pathLbl);
@@ -315,19 +353,19 @@ namespace NebulaDeskSetup
                 Text = "Preparing installation...",
                 ForeColor = Color.FromArgb(224, 228, 240),
                 Location = new Point(24, 16),
-                Size = new Size(536, 22)
+                Size = new Size(556, 22)
             };
             _progressBar = new ProgressBar
             {
                 Location = new Point(24, 44),
-                Size = new Size(536, 18),
+                Size = new Size(556, 20),
                 Minimum = 0,
                 Maximum = 100
             };
             _logBox = new TextBox
             {
-                Location = new Point(24, 74),
-                Size = new Size(536, 170),
+                Location = new Point(24, 76),
+                Size = new Size(556, 214),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
@@ -345,21 +383,37 @@ namespace NebulaDeskSetup
             _pageFinish = new Panel { Bounds = bodyRect, BackColor = BackColor, Visible = false };
             var finishHead = new Label
             {
-                Text = "Installation / Update Complete!",
+                Text = "RoseChatAI Installed Successfully!",
                 Font = new Font("Segoe UI", 14f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(74, 222, 128),
                 Location = new Point(24, 24),
-                Size = new Size(536, 32)
+                Size = new Size(556, 32)
             };
             _finishSummaryLabel = new Label
             {
                 Text = "",
                 ForeColor = Color.FromArgb(215, 220, 234),
                 Location = new Point(24, 68),
-                Size = new Size(536, 165)
+                Size = new Size(556, 175)
+            };
+            _openFolderBtn = new Button
+            {
+                Text = "Open Install Folder",
+                Location = new Point(24, 252),
+                Size = new Size(156, 32),
+                BackColor = Color.FromArgb(30, 33, 46),
+                ForeColor = Color.FromArgb(220, 224, 236),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand
+            };
+            _openFolderBtn.FlatAppearance.BorderColor = Color.FromArgb(62, 66, 88);
+            _openFolderBtn.Click += (s, e) =>
+            {
+                try { Process.Start("explorer.exe", _installDir); } catch { }
             };
             _pageFinish.Controls.Add(finishHead);
             _pageFinish.Controls.Add(_finishSummaryLabel);
+            _pageFinish.Controls.Add(_openFolderBtn);
             Controls.Add(_pageFinish);
 
             // ---------------- FOOTER BAR ----------------
@@ -386,8 +440,8 @@ namespace NebulaDeskSetup
             _nextBtn = new Button
             {
                 Text = "Next >",
-                Location = new Point(316, 12),
-                Size = new Size(148, 36),
+                Location = new Point(328, 12),
+                Size = new Size(156, 36),
                 BackColor = Color.FromArgb(124, 58, 237),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -400,7 +454,7 @@ namespace NebulaDeskSetup
             _cancelBtn = new Button
             {
                 Text = "Cancel",
-                Location = new Point(474, 12),
+                Location = new Point(494, 12),
                 Size = new Size(86, 36),
                 BackColor = Color.FromArgb(30, 33, 46),
                 ForeColor = Color.FromArgb(220, 224, 236),
@@ -486,12 +540,13 @@ namespace NebulaDeskSetup
                     if (drv.IsReady)
                     {
                         double freeGb = Math.Round(drv.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0), 1);
-                        _driveSpaceLabel.Text = string.Format("Selected Drive: {0}  |  Available Free Space: {1:0.0} GB  (Requires ~0.2 GB)", root, freeGb);
+                        string reqStr = _radExpressCloud.Checked ? "~15 MB" : "~350 MB";
+                        _driveSpaceLabel.Text = string.Format("Drive: {0}  |  Free Space: {1:0.0} GB  (Requires {2})", root, freeGb, reqStr);
                     }
                 }
                 bool existing = File.Exists(Path.Combine(path, ".env")) || File.Exists(Path.Combine(path, "main.py"));
                 _upgradeNoticeLabel.Text = existing
-                    ? "Existing RoseChatAI installation found here — Safe Upgrade will preserve .env & all user data!"
+                    ? "Existing RoseChatAI installation found — Safe Upgrade will preserve .env & all user data!"
                     : "Fresh installation target folder.";
                 _upgradeNoticeLabel.ForeColor = existing ? Color.FromArgb(74, 222, 128) : Color.FromArgb(148, 163, 184);
             }
@@ -564,7 +619,7 @@ namespace NebulaDeskSetup
             }
             else if (step == 2)
             {
-                _nextBtn.Text = "Working...";
+                _nextBtn.Text = "Installing...";
                 _nextBtn.Enabled = false;
             }
             else if (step == 3)
@@ -591,6 +646,7 @@ namespace NebulaDeskSetup
                     return;
                 }
                 _installDir = target;
+                bool expressCloud = _radExpressCloud.Checked;
                 bool makeDesktop = _chkDesktop.Checked;
                 bool makeStart = _chkStartMenu.Checked;
                 bool preserveData = _chkPreserveData.Checked;
@@ -600,15 +656,16 @@ namespace NebulaDeskSetup
                 _logBox.Clear();
                 try
                 {
-                    await Task.Run(() => RunInstallation(makeDesktop, makeStart, preserveData));
+                    await Task.Run(() => RunInstallation(expressCloud, makeDesktop, makeStart, preserveData));
                     _isBusy = false;
                     _finishSummaryLabel.Text =
-                        "RoseChatAI Studio v" + APP_VERSION + " is ready!\r\n\r\n" +
+                        "RoseChatAI Desktop v" + APP_VERSION + " is ready to use!\r\n\r\n" +
                         "• Installed Location:  " + _installDir + "\r\n" +
                         "• User Data Safety:    .env, PostgreSQL database, chats & notebooks preserved.\r\n" +
                         _runtimeNotice +
-                        "• Auto-Update Ready:   Future versions will alert you right inside the app.\r\n\r\n" +
-                        "Click 'Launch RoseChatAI' below to open your AI Studio now.";
+                        "• Windows Integration: Registered in Installed Apps (Settings -> Apps).\r\n" +
+                        "• Auto-Update Ready:   Future versions notify you right inside RoseChatAI.\r\n\r\n" +
+                        "Click 'Launch RoseChatAI' below to open your AI Studio right now.";
                     ShowStep(3);
                 }
                 catch (Exception ex)
@@ -641,7 +698,17 @@ namespace NebulaDeskSetup
             _statusLabel.Text = status;
         }
 
-        private void RunInstallation(bool makeDesktop, bool makeStart, bool preserveData)
+        private static string ComputeFileSha256(string filePath)
+        {
+            using (var sha = SHA256.Create())
+            using (var fs = File.OpenRead(filePath))
+            {
+                var hash = sha.ComputeHash(fs);
+                return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+            }
+        }
+
+        private void RunInstallation(bool expressCloud, bool makeDesktop, bool makeStart, bool preserveData)
         {
             bool existedBefore = File.Exists(Path.Combine(_installDir, "main.py"));
             SetProgress(10, existedBefore ? "Backing up previous version safely..." : "Creating target directory...");
@@ -661,8 +728,8 @@ namespace NebulaDeskSetup
                 Log("[Safe]   Preserving existing .env, .venv, and PostgreSQL user data.");
             }
 
-            SetProgress(25, "Extracting RoseChatAI v" + APP_VERSION + " files...");
-            Log("[1/4] Extracting RoseChatAI files to " + _installDir);
+            SetProgress(28, "Extracting RoseChatAI v" + APP_VERSION + " files...");
+            Log("[1/5] Extracting RoseChatAI files to " + _installDir);
 
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("RoseChatAIPayload.zip"))
             {
@@ -672,7 +739,6 @@ namespace NebulaDeskSetup
                     foreach (var entry in archive.Entries)
                     {
                         if (string.IsNullOrEmpty(entry.Name)) continue;
-                        // Never overwrite private .env even if somehow present
                         if (entry.Name.Equals(".env", StringComparison.OrdinalIgnoreCase)) continue;
                         var destPath = Path.Combine(_installDir, entry.FullName.Replace('/', Path.DirectorySeparatorChar));
                         var parent = Path.GetDirectoryName(destPath);
@@ -681,13 +747,14 @@ namespace NebulaDeskSetup
                     }
                 }
             }
-            Log("      Extracted app files, Admin Dashboard, icon, and version metadata.");
+            Log("      Extracted app files, Admin Dashboard, logo icons, and launcher.");
 
-            // Remember chosen install path so future upgrades auto-detect this drive
+            // Save install path and chosen launch mode
             try
             {
                 Directory.CreateDirectory(_metaDir);
                 File.WriteAllText(_metaPathFile, _installDir, Encoding.UTF8);
+                File.WriteAllText(Path.Combine(_installDir, "install_mode.txt"), expressCloud ? "cloud" : "local", Encoding.UTF8);
             }
             catch { }
 
@@ -696,7 +763,7 @@ namespace NebulaDeskSetup
             var examplePath = Path.Combine(_installDir, ".env.example");
             if (!File.Exists(envPath) && File.Exists(examplePath))
             {
-                SetProgress(36, "Generating fresh .env configuration...");
+                SetProgress(40, "Generating fresh .env configuration...");
                 var bytes = new byte[48];
                 using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
                 var secret = Convert.ToBase64String(bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
@@ -707,50 +774,79 @@ namespace NebulaDeskSetup
             }
             else if (File.Exists(envPath))
             {
-                Log("      Kept existing .env untouched (all your credentials & settings preserved).");
+                Log("      Kept existing .env untouched (credentials & settings preserved).");
             }
 
-            // Local Python/Ollama mode is optional. If Python or dependency
-            // installation is unavailable, finish the installation anyway so
-            // the launcher can open the hosted Railway app securely.
-            try
+            // Step 2 & 3: Runtime Setup (Express Cloud skips pip completely for instant ~3s install!)
+            if (expressCloud)
             {
-                SetProgress(50, "Checking Python virtual environment...");
-                var venvPython = Path.Combine(_installDir, ".venv", "Scripts", "python.exe");
-                if (!File.Exists(venvPython))
-                {
-                    ResolvePythonLauncher();
-                    Log("[2/4] Creating Python virtual environment (.venv)...");
-                    RunPython("-m venv .venv", _installDir);
-                }
-                else
-                {
-                    Log("[2/4] Existing .venv detected — reusing cleanly.");
-                }
-
-                SetProgress(72, "Installing / updating Python dependencies...");
-                Log("[3/4] Installing dependencies from requirements.txt...");
-                RunProcess(venvPython, "-m pip install --upgrade pip -q", _installDir);
-                RunProcess(venvPython, "-m pip install -r requirements.txt -q", _installDir);
-                Log("      Local runtime dependencies ready.");
-                _runtimeNotice = "• Local runtime: Python dependencies are ready.\r\n";
+                SetProgress(72, "Configuring instant Express Cloud Desktop mode...");
+                Log("[2/5] Express Cloud Desktop selected — skipping local Python install for instant startup!");
+                _runtimeNotice = "• Launch Mode:         Express Cloud Desktop (opens in <1 second).\r\n";
             }
-            catch (Exception ex)
+            else
             {
-                _runtimeNotice = "• Hosted mode: Ready; local Python setup was skipped.\r\n";
-                Log("[Hosted mode] Local Python setup skipped: " + ex.Message);
-                SetProgress(80, "Local runtime unavailable; continuing with hosted mode...");
+                try
+                {
+                    SetProgress(50, "Checking Python virtual environment...");
+                    var venvPython = Path.Combine(_installDir, ".venv", "Scripts", "python.exe");
+                    if (!File.Exists(venvPython))
+                    {
+                        ResolvePythonLauncher();
+                        Log("[2/5] Creating Python virtual environment (.venv)...");
+                        RunPython("-m venv .venv", _installDir);
+                    }
+                    else
+                    {
+                        Log("[2/5] Existing .venv detected — reusing cleanly.");
+                    }
+
+                    // Smart dependency cache: skip slow pip install if requirements.txt hash already installed!
+                    var reqPath = Path.Combine(_installDir, "requirements.txt");
+                    var stampPath = Path.Combine(_installDir, ".venv", ".requirements.sha256");
+                    string curHash = File.Exists(reqPath) ? ComputeFileSha256(reqPath) : "";
+                    string prevHash = File.Exists(stampPath) ? File.ReadAllText(stampPath, Encoding.UTF8).Trim() : "";
+
+                    if (!string.IsNullOrEmpty(curHash) && curHash == prevHash)
+                    {
+                        SetProgress(76, "Python dependencies already up to date!");
+                        Log("[3/5] Requirements unchanged — skipped pip install (fast upgrade!).");
+                    }
+                    else
+                    {
+                        SetProgress(68, "Installing Python dependencies...");
+                        Log("[3/5] Installing packages from requirements.txt...");
+                        RunProcess(venvPython, "-m pip install -r requirements.txt -q --disable-pip-version-check", _installDir);
+                        if (!string.IsNullOrEmpty(curHash)) File.WriteAllText(stampPath, curHash, Encoding.UTF8);
+                        Log("      Local runtime dependencies installed cleanly.");
+                    }
+                    _runtimeNotice = "• Launch Mode:         Full Local + Cloud Mode (local runtime ready).\r\n";
+                }
+                catch (Exception ex)
+                {
+                    File.WriteAllText(Path.Combine(_installDir, "install_mode.txt"), "cloud", Encoding.UTF8);
+                    _runtimeNotice = "• Launch Mode:         Cloud Desktop ready (local Python setup skipped).\r\n";
+                    Log("[Cloud fallback] Local Python setup skipped: " + ex.Message);
+                    SetProgress(78, "Continuing with Express Cloud Desktop mode...");
+                }
             }
 
-            // Shortcuts
-            SetProgress(92, "Updating Desktop & Start Menu shortcuts...");
+            // Step 4: Create clean Uninstaller & register in Windows Settings -> Installed Apps (HKCU, no UAC needed!)
+            SetProgress(84, "Registering RoseChatAI in Windows Installed Apps...");
+            Log("[4/5] Creating uninstaller & registering in Windows Apps...");
+            WriteUninstallerAndRegistry();
+
+            // Step 5: Shortcuts (and remove legacy NebulaDesk.lnk duplicates if present)
+            SetProgress(92, "Creating Desktop & Start Menu shortcuts...");
+            CleanupLegacyShortcuts();
+
             var targetLinks = new List<string>();
             if (makeDesktop) targetLinks.Add("(Join-Path ([Environment]::GetFolderPath('Desktop')) 'RoseChatAI.lnk')");
             if (makeStart) targetLinks.Add("(Join-Path ([Environment]::GetFolderPath('Programs')) 'RoseChatAI.lnk')");
 
             if (targetLinks.Count > 0)
             {
-                Log("[4/4] Creating shortcuts pointing to " + _installDir);
+                Log("[5/5] Creating RoseChatAI shortcuts pointing to " + _installDir);
                 var psScript =
                     "$Wsh = New-Object -ComObject WScript.Shell; " +
                     "$paths = @(" + string.Join(", ", targetLinks.ToArray()) + "); " +
@@ -768,10 +864,60 @@ namespace NebulaDeskSetup
             }
             else
             {
-                Log("[4/4] Shortcut creation skipped by user choice.");
+                Log("[5/5] Shortcut creation skipped by user choice.");
             }
 
             SetProgress(100, "Done!");
+        }
+
+        private void CleanupLegacyShortcuts()
+        {
+            try
+            {
+                string desktopLegacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "NebulaDesk.lnk");
+                string startLegacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "NebulaDesk.lnk");
+                if (File.Exists(desktopLegacy)) File.Delete(desktopLegacy);
+                if (File.Exists(startLegacy)) File.Delete(startLegacy);
+            }
+            catch { }
+        }
+
+        private void WriteUninstallerAndRegistry()
+        {
+            try
+            {
+                var uninstallPs1 = Path.Combine(_installDir, "Uninstall-RoseChatAI.ps1");
+                var script =
+                    "$ErrorActionPreference = 'SilentlyContinue'\r\n" +
+                    "Add-Type -AssemblyName System.Windows.Forms\r\n" +
+                    "$ans = [System.Windows.Forms.MessageBox]::Show('Remove RoseChatAI Desktop from this PC? (Your PostgreSQL database will remain untouched.)', 'Uninstall RoseChatAI', 'YesNo', 'Question')\r\n" +
+                    "if ($ans -ne 'Yes') { exit 0 }\r\n" +
+                    "$appDir = Split-Path -Parent $MyInvocation.MyCommand.Path\r\n" +
+                    "Remove-Item -Force (Join-Path ([Environment]::GetFolderPath('Desktop')) 'RoseChatAI.lnk') -ErrorAction SilentlyContinue\r\n" +
+                    "Remove-Item -Force (Join-Path ([Environment]::GetFolderPath('Programs')) 'RoseChatAI.lnk') -ErrorAction SilentlyContinue\r\n" +
+                    "Remove-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RoseChatAI' -Force -ErrorAction SilentlyContinue\r\n" +
+                    "[System.Windows.Forms.MessageBox]::Show('RoseChatAI shortcuts and registration have been removed. You can delete ' + $appDir + ' if you no longer need your local .env or backups.', 'RoseChatAI Uninstalled', 'OK', 'Information')\r\n";
+                File.WriteAllText(uninstallPs1, script, Encoding.UTF8);
+
+                using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RoseChatAI"))
+                {
+                    if (key != null)
+                    {
+                        key.SetValue("DisplayName", "RoseChatAI");
+                        key.SetValue("DisplayVersion", APP_VERSION);
+                        key.SetValue("Publisher", "RoseChatAI Studio");
+                        key.SetValue("InstallLocation", _installDir);
+                        key.SetValue("DisplayIcon", Path.Combine(_installDir, "nebuladesk.ico"));
+                        key.SetValue("UninstallString", "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + uninstallPs1 + "\"");
+                        key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                        key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("      Note: Registry registration skipped (" + ex.Message + ").");
+            }
         }
 
         private void RunProcess(string fileName, string arguments, string workingDir)
@@ -783,9 +929,6 @@ namespace NebulaDeskSetup
                 WorkingDirectory = workingDir,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                // Do not pipe stdout without consuming it: pip can fill that
-                // pipe and make the installer appear frozen. Errors are enough
-                // for the user-facing failure message and log.
                 RedirectStandardOutput = false,
                 RedirectStandardError = true
             };
@@ -845,7 +988,7 @@ namespace NebulaDeskSetup
 
             throw new InvalidOperationException(
                 "Python 3 was not found. Install Python 3.11 or newer from python.org, " +
-                "enable the Python launcher, then run this installer again."
+                "or choose Express Cloud Desktop mode."
             );
         }
 

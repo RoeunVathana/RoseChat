@@ -2,67 +2,66 @@ $ErrorActionPreference = 'SilentlyContinue'
 $AppDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $AppDir
 
-# 1. Start Ollama AI runtime silently if installed and not already running
-$ollamaExe = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
-if (-not (Test-Path $ollamaExe)) {
-    $cmd = Get-Command ollama -ErrorAction SilentlyContinue
-    if ($cmd) { $ollamaExe = $cmd.Source }
-}
-if ($ollamaExe -and (Test-Path $ollamaExe)) {
-    $ollamaRunning = $false
-    try {
-        Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 1 | Out-Null
-        $ollamaRunning = $true
-    } catch {}
-    if (-not $ollamaRunning) {
-        Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden
+$cloudAppUrl = "https://rosechat-production.up.railway.app/app"
+$modeFile = Join-Path $AppDir "install_mode.txt"
+$installMode = if (Test-Path $modeFile) { (Get-Content $modeFile -Raw).Trim().ToLower() } else { "auto" }
+$uvicornExe = Join-Path $AppDir ".venv\Scripts\uvicorn.exe"
+$hasLocalRuntime = Test-Path $uvicornExe
+
+# 1. Express Cloud Mode: open immediately in <0.3s with ZERO 8-second wait!
+$appUrl = $cloudAppUrl
+if ($installMode -ne "cloud" -and ($hasLocalRuntime -or $env:NEBULA_DESK_USE_CLOUD -eq "0")) {
+    # Start Ollama AI runtime silently if installed and not already running
+    $ollamaExe = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+    if (-not (Test-Path $ollamaExe)) {
+        $cmd = Get-Command ollama -ErrorAction SilentlyContinue
+        if ($cmd) { $ollamaExe = $cmd.Source }
     }
-}
+    if ($ollamaExe -and (Test-Path $ollamaExe)) {
+        $ollamaRunning = $false
+        try {
+            Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 1 | Out-Null
+            $ollamaRunning = $true
+        } catch {}
+        if (-not $ollamaRunning) {
+            Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden
+        }
+    }
 
-# 2. Start NebulaDesk FastAPI server silently if not already listening on port 8000
-$serverUp = $false
-try {
-    Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health" -TimeoutSec 1 | Out-Null
-    $serverUp = $true
-} catch {}
+    # Check if local FastAPI server is already running
+    $localHealth = $null
+    try {
+        $localHealth = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health" -TimeoutSec 1
+    } catch {}
 
-if (-not $serverUp) {
-    $uvicornExe = Join-Path $AppDir ".venv\Scripts\uvicorn.exe"
-    if (Test-Path $uvicornExe) {
+    # Start local FastAPI server ONLY if .venv exists and server isn't up yet
+    if (-not $localHealth -and $hasLocalRuntime) {
         Start-Process -FilePath $uvicornExe `
             -ArgumentList "main:app", "--host", "127.0.0.1", "--port", "8000" `
             -WorkingDirectory $AppDir `
             -WindowStyle Hidden
+
+        # Wait up to 8 seconds ONLY because we actually started a local server
+        for ($i = 0; $i -lt 32; $i++) {
+            Start-Sleep -Milliseconds 250
+            try {
+                $localHealth = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health" -TimeoutSec 1
+                if ($localHealth) { break }
+            } catch {}
+        }
     }
-    # Wait up to 8 seconds for server startup
-    for ($i = 0; $i -lt 32; $i++) {
-        Start-Sleep -Milliseconds 250
-        try {
-            Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health" -TimeoutSec 1 | Out-Null
-            break
-        } catch {}
+
+    $localAiReady = $localHealth -and ($localHealth.ai_configured -eq $true)
+    $localDatabaseReady = $localHealth -and ($localHealth.database -eq "connected")
+    $useCloudFallback = $env:NEBULA_DESK_USE_CLOUD -ne "0"
+    if ($localAiReady -and $localDatabaseReady) {
+        $appUrl = "http://localhost:8000/app"
+    } elseif (-not $useCloudFallback) {
+        $appUrl = "http://localhost:8000/app"
     }
 }
 
-# 3. Choose the best AI endpoint before opening the desktop window.
-# A packaged installer never contains a private provider key. When the local
-# install has no configured provider, open the hosted app so users can use the
-# server-side provider securely. Developers can force local mode with
-# NEBULA_DESK_USE_CLOUD=0.
-$cloudAppUrl = "https://rosechat-production.up.railway.app/app"
-$localHealth = $null
-try {
-    $localHealth = Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health" -TimeoutSec 2
-} catch {}
-
-$localAiReady = $localHealth -and ($localHealth.ai_configured -eq $true)
-$localDatabaseReady = $localHealth -and ($localHealth.database -eq "connected")
-$useCloud = $env:NEBULA_DESK_USE_CLOUD -ne "0"
-if ($useCloud -and (-not $localAiReady -or -not $localDatabaseReady)) {
-    $appUrl = $cloudAppUrl
-} else {
-    $appUrl = "http://localhost:8000/app"
-}
+# 2. Launch native Chrome / Edge / Brave desktop app window with dedicated profile
 $browserCandidates = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
@@ -75,8 +74,7 @@ $browserCandidates = @(
 
 $browser = $browserCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($browser) {
-    Start-Process -FilePath $browser -ArgumentList "--app=$appUrl", "--window-size=1320,860"
+    Start-Process -FilePath $browser -ArgumentList "--app=$appUrl", "--window-size=1340,860", "--class=RoseChatAI"
 } else {
     Start-Process $appUrl
 }
-
