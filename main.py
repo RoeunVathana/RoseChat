@@ -333,9 +333,21 @@ def resolve_model_execution(
 
     selected_model = configured_model
     if profile_key not in MODEL_PROFILES:
-        # Treat unrecognized non-empty value as a direct model override (e.g. another Ollama tag)
+        # Treat unrecognized non-empty value as a direct model override (e.g. another Ollama/cloud tag)
         selected_model = raw_profile if raw_profile else configured_model
         profile_key = "auto"
+    else:
+        # Smart multi-tier public AI routing (Fast model vs Flagship Coding/Architect model)
+        try:
+            ai_cfg = get_ai_config()
+            fast_m = ai_cfg.get("fast_model") or configured_model
+            code_m = ai_cfg.get("code_model") or configured_model
+            if profile_key == "everyday":
+                selected_model = fast_m
+            elif profile_key in {"deeper", "ultra"} or mode in {"project", "debug"} or active_tool in {"review", "security", "sql", "tests", "research"}:
+                selected_model = code_m
+        except Exception:
+            selected_model = configured_model
 
     # Smart auto-routing: adapt depth/token budget to prompt complexity
     effective_effort = effort_key
@@ -965,18 +977,161 @@ async def redis_health() -> str:
 # AI Client (Official OpenAI Async SDK)
 # ============================================================================
 
+PUBLIC_AI_PROVIDERS: Dict[str, Dict[str, Any]] = {
+    "openai": {
+        "id": "openai",
+        "name": "OpenAI GPT",
+        "badge": "Cloud GPT",
+        "base_url": "https://api.openai.com/v1",
+        "default_model": "gpt-4o-mini",
+        "fast_model": "gpt-4o-mini",
+        "code_model": "gpt-4o",
+        "desc": "Official OpenAI GPT-4o & GPT-4o-mini for fast public chat & coding",
+    },
+    "anthropic": {
+        "id": "anthropic",
+        "name": "Anthropic Claude",
+        "badge": "Claude Code",
+        "base_url": "https://api.anthropic.com/v1/",
+        "default_model": "claude-sonnet-4-5",
+        "fast_model": "claude-3-5-haiku-latest",
+        "code_model": "claude-sonnet-4-5",
+        "desc": "Official Anthropic Claude (OpenAI-compatible endpoint) for flagship coding & writing",
+    },
+    "gemini": {
+        "id": "gemini",
+        "name": "Google Gemini",
+        "badge": "Gemini 2.5",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "default_model": "gemini-2.5-flash",
+        "fast_model": "gemini-2.5-flash",
+        "code_model": "gemini-2.5-pro",
+        "desc": "Official Google Gemini 2.5 Flash & Pro with massive context & fast streaming",
+    },
+    "openrouter": {
+        "id": "openrouter",
+        "name": "OpenRouter (All-in-One)",
+        "badge": "GPT + Claude",
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "openai/gpt-4o-mini",
+        "fast_model": "openai/gpt-4o-mini",
+        "code_model": "anthropic/claude-sonnet-4",
+        "desc": "Access GPT-4o, Claude Sonnet, Gemini Pro & DeepSeek with a single API key",
+    },
+    "deepseek": {
+        "id": "deepseek",
+        "name": "DeepSeek Cloud",
+        "badge": "Reasoning",
+        "base_url": "https://api.deepseek.com/v1",
+        "default_model": "deepseek-chat",
+        "fast_model": "deepseek-chat",
+        "code_model": "deepseek-reasoner",
+        "desc": "Ultra-affordable high-IQ coding & deep chain-of-thought reasoning",
+    },
+    "groq": {
+        "id": "groq",
+        "name": "Groq Ultra-Fast",
+        "badge": "500+ tok/s",
+        "base_url": "https://api.groq.com/openai/v1",
+        "default_model": "llama-3.3-70b-versatile",
+        "fast_model": "llama-3.1-8b-instant",
+        "code_model": "llama-3.3-70b-versatile",
+        "desc": "Instant-speed public Llama 3.3 70B inference",
+    },
+    "ollama": {
+        "id": "ollama",
+        "name": "Local Ollama GPU",
+        "badge": "Private & Free",
+        "base_url": "http://127.0.0.1:11434/v1",
+        "default_model": "qwen2.5-coder:7b",
+        "fast_model": "qwen2.5-coder:7b",
+        "code_model": "qwen2.5-coder:7b",
+        "desc": "100% private local GPU inference (auto-starts Ollama automatically)",
+    },
+}
+
+
+def _read_ai_db_overrides() -> Dict[str, str]:
+    """Read optional live AI provider/routing overrides stored in PostgreSQL admin_settings."""
+    if db_pool is None:
+        return {}
+    keys = (
+        "ai_provider_preset",
+        "ai_primary_base_url",
+        "ai_primary_api_key",
+        "ai_primary_model",
+        "ai_fast_model",
+        "ai_code_model",
+        "ai_fallback_base_url",
+        "ai_fallback_api_key",
+        "ai_fallback_model",
+    )
+    try:
+        with get_db_cursor() as cur:
+            cur.execute("SELECT key, value FROM admin_settings WHERE key = ANY(%s)", (list(keys),))
+            return {str(r["key"]): str(r["value"] or "").strip() for r in cur.fetchall()}
+    except Exception:
+        return {}
+
+
+def _detect_provider_preset(base_url: str) -> str:
+    b = (base_url or "").lower()
+    if "11434" in b or "localhost" in b or "127.0.0.1" in b:
+        return "ollama"
+    if "openrouter.ai" in b:
+        return "openrouter"
+    if "anthropic.com" in b:
+        return "anthropic"
+    if "generativelanguage.googleapis.com" in b:
+        return "gemini"
+    if "deepseek.com" in b:
+        return "deepseek"
+    if "groq.com" in b:
+        return "groq"
+    return "openai"
+
+
 def get_ai_config() -> Dict[str, str]:
-    """Read AI provider settings fresh from .env so saving .env takes effect without restart."""
-    # Keep platform-provided environment variables authoritative in production.
-    # A local .env may fill in development-only defaults, but must never overwrite
-    # Railway/Docker/Kubernetes secrets such as OPENAI_API_KEY.
+    """Read AI provider, multi-tier smart routing, and fallback settings from .env + live admin_settings."""
     load_dotenv(BASE_DIR / ".env", override=False)
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
-    base_url = os.getenv("OPENAI_BASE_URL", "").strip() or "https://api.openai.com/v1"
+    ov = _read_ai_db_overrides()
+
+    api_key = ov.get("ai_primary_api_key") or os.getenv("OPENAI_API_KEY", "").strip()
+    model = ov.get("ai_primary_model") or (os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini")
+    base_url = ov.get("ai_primary_base_url") or (os.getenv("OPENAI_BASE_URL", "").strip() or "https://api.openai.com/v1")
     if not os.getenv("OPENAI_BASE_URL", "").strip():
         os.environ.pop("OPENAI_BASE_URL", None)
-    return {"api_key": api_key, "model": model, "base_url": base_url}
+
+    fast_model = ov.get("ai_fast_model") or os.getenv("OPENAI_FAST_MODEL", "").strip() or model
+    code_model = ov.get("ai_code_model") or os.getenv("OPENAI_CODE_MODEL", "").strip() or model
+    fallback_base_url = ov.get("ai_fallback_base_url") or os.getenv("FALLBACK_OPENAI_BASE_URL", "").strip()
+    fallback_api_key = ov.get("ai_fallback_api_key") or os.getenv("FALLBACK_OPENAI_API_KEY", "").strip()
+    fallback_model = ov.get("ai_fallback_model") or os.getenv("FALLBACK_OPENAI_MODEL", "").strip()
+    provider_preset = ov.get("ai_provider_preset") or _detect_provider_preset(base_url)
+
+    return {
+        "provider_preset": provider_preset,
+        "api_key": api_key,
+        "model": model,
+        "fast_model": fast_model,
+        "code_model": code_model,
+        "base_url": base_url,
+        "fallback_base_url": fallback_base_url,
+        "fallback_api_key": fallback_api_key,
+        "fallback_model": fallback_model,
+    }
+
+
+def get_fallback_ai_client() -> Optional[tuple[AsyncOpenAI, str]]:
+    """Return an optional secondary cloud/local fallback AI client if configured."""
+    cfg = get_ai_config()
+    fb_url = cfg.get("fallback_base_url", "").strip()
+    fb_model = cfg.get("fallback_model", "").strip()
+    fb_key = cfg.get("fallback_api_key", "").strip() or ("ollama" if "11434" in fb_url else "")
+    if not fb_url or not fb_model or not fb_key:
+        return None
+    resolved_fb_url = _ensure_local_ollama_running(fb_url)
+    return AsyncOpenAI(api_key=fb_key, base_url=resolved_fb_url), fb_model
 
 
 def _ensure_local_ollama_running(base_url: str) -> str:
@@ -3889,6 +4044,74 @@ async def _run_ultra_verification_pass(
     return enriched
 
 
+async def _open_chat_stream_with_failover(
+    ai_client: AsyncOpenAI,
+    active_model: str,
+    messages: Sequence[Any],
+    temperature: float,
+    max_tokens: int,
+) -> Any:
+    """Open an async chat completion stream, automatically failing over to fallback provider if configured."""
+    try:
+        return await ai_client.chat.completions.create(
+            model=active_model,
+            messages=list(messages),
+            temperature=temperature,
+            max_tokens=max_tokens,
+            stream=True,
+        )
+    except (APIConnectionError, RateLimitError, APIError) as primary_exc:
+        fb = get_fallback_ai_client()
+        if fb is None:
+            raise primary_exc
+        fb_client, fb_model = fb
+        logger.warning("Primary AI provider failed (%s); auto-failing over to fallback model '%s'.", primary_exc, fb_model)
+        return await fb_client.chat.completions.create(
+            model=fb_model,
+            messages=list(messages),
+            temperature=temperature,
+            max_tokens=max_tokens,
+            stream=True,
+        )
+
+
+class SandboxCodeRunRequest(BaseModel):
+    code: str = Field(..., min_length=1, max_length=16000)
+    language: str = Field(default="python", max_length=24)
+
+
+@app.post("/api/code/run")
+@limiter.limit(CHAT_RATE_LIMIT)
+async def run_sandboxed_code_endpoint(
+    request: Request,
+    payload: SandboxCodeRunRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Execute Python snippets inside RoseChatAI's hardened pure-stdlib sandbox (Code Interpreter)."""
+    _ = (request, current_user)
+    lang = (payload.language or "python").strip().lower()
+    if lang not in {"python", "py", "python3"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Server sandbox currently runs Python code blocks (got '{lang}'). HTML/JS can be run via Live Preview.",
+        )
+    t0 = datetime.now(timezone.utc)
+    output = await asyncio.to_thread(_run_sandboxed_python, payload.code)
+    duration_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
+    ok = not (
+        output.startswith("Sandbox blocked")
+        or output.startswith("Python execution timed out")
+        or output.startswith("Error:")
+        or "Traceback (most recent call last):" in output
+    )
+    return {
+        "ok": ok,
+        "language": "python",
+        "output": output[:5000],
+        "duration_ms": duration_ms,
+    }
+
+
 @app.post("/api/chat")
 @limiter.limit(CHAT_RATE_LIMIT)
 async def chat_stream(
@@ -4479,12 +4702,12 @@ async def chat_stream(
                     active_msgs = await _run_ultra_verification_pass(ai_client, active_model, active_msgs)
                     yield sse_event({"type": "progress", "step": 2, "total": 2, "label": "Streaming verified final answer..."})
 
-                stream = await ai_client.chat.completions.create(
-                    model=active_model,
-                    messages=active_msgs,
-                    temperature=exec_plan["temperature"],
-                    max_tokens=exec_plan["max_tokens"],
-                    stream=True,
+                stream = await _open_chat_stream_with_failover(
+                    ai_client,
+                    active_model,
+                    active_msgs,
+                    float(exec_plan["temperature"]),
+                    int(exec_plan["max_tokens"]),
                 )
 
                 if wants_khmer_output:
@@ -5000,6 +5223,27 @@ async def admin_delete_user(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _mask_secret(secret: str) -> str:
+    s = (secret or "").strip()
+    if not s:
+        return ""
+    if len(s) <= 8:
+        return "••••"
+    return f"{s[:4]}••••{s[-4:]}"
+
+
+class AdminProviderConfigRequest(BaseModel):
+    provider_preset: str = Field(default="openai", max_length=40)
+    base_url: str = Field(..., min_length=4, max_length=300)
+    api_key: Optional[str] = Field(default=None, max_length=500)
+    model: str = Field(..., min_length=1, max_length=160)
+    fast_model: Optional[str] = Field(default="", max_length=160)
+    code_model: Optional[str] = Field(default="", max_length=160)
+    fallback_base_url: Optional[str] = Field(default="", max_length=300)
+    fallback_api_key: Optional[str] = Field(default=None, max_length=500)
+    fallback_model: Optional[str] = Field(default="", max_length=160)
+
+
 @app.get("/api/admin/models")
 async def admin_list_models(
     _admin: Dict[str, Any] = Depends(get_admin_user),
@@ -5007,17 +5251,124 @@ async def admin_list_models(
     cfg = get_ai_config()
     ollama_info = await asyncio.to_thread(fetch_ollama_tags_detailed)
     return {
+        "provider_preset": cfg["provider_preset"],
         "active_model": cfg["model"],
+        "fast_model": cfg["fast_model"],
+        "code_model": cfg["code_model"],
         "base_url": cfg["base_url"],
+        "has_api_key": bool(cfg["api_key"] and cfg["api_key"] != "sk-your-openai-api-key-here"),
+        "api_key_preview": _mask_secret(cfg["api_key"]),
+        "fallback_base_url": cfg["fallback_base_url"],
+        "fallback_model": cfg["fallback_model"],
+        "has_fallback_api_key": bool(cfg["fallback_api_key"]),
+        "fallback_api_key_preview": _mask_secret(cfg["fallback_api_key"]),
+        "providers": list(PUBLIC_AI_PROVIDERS.values()),
         "ollama_online": ollama_info["online"],
         "installed_models": ollama_info["models"],
         "recommended_models": [
             {"name": "qwen2.5-coder:7b", "desc": "Fast coding, HTML/CSS/JS, Python & SQL (4.7 GB)"},
+            {"name": "deepseek-r1:8b", "desc": "Strong chain-of-thought reasoning on 8GB GPU (4.9 GB)"},
             {"name": "qwen2.5:7b", "desc": "Balanced general chat & multilingual reasoning (4.7 GB)"},
             {"name": "llama3.2:3b", "desc": "Ultra-fast lightweight assistant (2.0 GB)"},
-            {"name": "deepseek-r1:7b", "desc": "Deep step-by-step reasoning model (4.7 GB)"},
         ],
     }
+
+
+@app.post("/api/admin/models/provider")
+async def admin_save_provider_config(
+    payload: AdminProviderConfigRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Save Public Cloud / Local AI provider, Fast & Coding model routing, and Fallback provider live."""
+    preset = payload.provider_preset.strip().lower()
+    base_url = payload.base_url.strip()
+    model = payload.model.strip()
+    fast_model = (payload.fast_model or "").strip() or model
+    code_model = (payload.code_model or "").strip() or model
+    fb_url = (payload.fallback_base_url or "").strip()
+    fb_model = (payload.fallback_model or "").strip()
+
+    kv: Dict[str, str] = {
+        "ai_provider_preset": preset,
+        "ai_primary_base_url": base_url,
+        "ai_primary_model": model,
+        "ai_fast_model": fast_model,
+        "ai_code_model": code_model,
+        "ai_fallback_base_url": fb_url,
+        "ai_fallback_model": fb_model,
+    }
+    if payload.api_key is not None and payload.api_key.strip():
+        kv["ai_primary_api_key"] = payload.api_key.strip()
+    elif preset == "ollama" and not get_ai_config().get("api_key"):
+        kv["ai_primary_api_key"] = "ollama"
+    if payload.fallback_api_key is not None and payload.fallback_api_key.strip():
+        kv["ai_fallback_api_key"] = payload.fallback_api_key.strip()
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        for k, v in kv.items():
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k, v),
+            )
+
+    # Also mirror non-empty primary config to local .env when developing locally
+    if not os.getenv("VERCEL") and APP_ENV != "production":
+        env_updates: Dict[str, str] = {
+            "OPENAI_BASE_URL": base_url,
+            "OPENAI_MODEL": model,
+            "OPENAI_FAST_MODEL": fast_model,
+            "OPENAI_CODE_MODEL": code_model,
+        }
+        if "ai_primary_api_key" in kv:
+            env_updates["OPENAI_API_KEY"] = kv["ai_primary_api_key"]
+        try:
+            update_env_file_vars(env_updates)
+        except Exception:
+            pass
+
+    cfg = get_ai_config()
+    return {
+        "message": f"Saved {PUBLIC_AI_PROVIDERS.get(preset, {}).get('name', preset)} ({cfg['model']}) + smart routing!",
+        "active_model": cfg["model"],
+        "fast_model": cfg["fast_model"],
+        "code_model": cfg["code_model"],
+        "base_url": cfg["base_url"],
+    }
+
+
+@app.post("/api/admin/models/test")
+async def admin_test_ai_provider(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Run a live 1-turn ping test against the currently configured Primary AI provider."""
+    try:
+        client, model = get_ai_client()
+        t0 = datetime.now(timezone.utc)
+        resp = await client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": "Reply with OK"}],
+            max_tokens=8,
+            temperature=0.0,
+            stream=False,
+        )
+        ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
+        reply = (resp.choices[0].message.content or "").strip() if resp.choices else "OK"
+        return {
+            "ok": True,
+            "model": model,
+            "latency_ms": ms,
+            "message": f"Connected to {model} in {ms}ms (reply: '{reply[:40]}').",
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "message": f"Provider test failed: {exc}",
+        }
 
 
 @app.post("/api/admin/models/select")
@@ -5025,10 +5376,29 @@ async def admin_select_model(
     payload: AdminSelectModelRequest,
     _admin: Dict[str, Any] = Depends(get_admin_user),
 ) -> Dict[str, Any]:
-    updates = {"OPENAI_MODEL": payload.model.strip()}
-    if payload.base_url is not None:
+    model_val = payload.model.strip()
+    updates = {"OPENAI_MODEL": model_val}
+    kv: Dict[str, str] = {"ai_primary_model": model_val, "ai_fast_model": model_val, "ai_code_model": model_val}
+    if payload.base_url is not None and payload.base_url.strip():
         updates["OPENAI_BASE_URL"] = payload.base_url.strip()
-    update_env_file_vars(updates)
+        kv["ai_primary_base_url"] = payload.base_url.strip()
+        kv["ai_provider_preset"] = _detect_provider_preset(payload.base_url.strip())
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        for k, v in kv.items():
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k, v),
+            )
+    if not os.getenv("VERCEL") and APP_ENV != "production":
+        try:
+            update_env_file_vars(updates)
+        except Exception:
+            pass
     cfg = get_ai_config()
     return {"message": f"Active AI model switched to {cfg['model']}.", "active_model": cfg["model"], "base_url": cfg["base_url"]}
 

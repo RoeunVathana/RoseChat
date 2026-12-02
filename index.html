@@ -7543,6 +7543,104 @@
       color: #6D28D9;
     }
 
+    .code-copy-btn.code-run-btn {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #6EE7B7;
+      font-weight: 600;
+    }
+
+    .code-copy-btn.code-run-btn:hover {
+      background: rgba(16, 185, 129, 0.28);
+      color: #FFFFFF;
+    }
+
+    .code-run-output {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(7, 8, 14, 0.92);
+      padding: 10px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #E2E8F0;
+    }
+
+    .code-run-output.err {
+      border-top-color: rgba(239, 68, 68, 0.42);
+      background: rgba(34, 12, 16, 0.92);
+    }
+
+    .code-run-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #86EFAC;
+    }
+
+    .code-run-output.err .code-run-head {
+      color: #FCA5A5;
+    }
+
+    .code-run-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    .code-fix-btn {
+      padding: 3px 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(245, 158, 11, 0.16);
+      color: #FDE68A;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .code-fix-btn:hover {
+      background: rgba(245, 158, 11, 0.30);
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .code-copy-btn.code-run-btn {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(5, 150, 105, 0.35);
+      color: #047857;
+    }
+
+    html[data-theme="light"] .code-run-output {
+      background: #F8FAFC;
+      border-top-color: rgba(15, 23, 42, 0.10);
+      color: #0F172A;
+    }
+
+    html[data-theme="light"] .code-run-output.err {
+      background: #FEF2F2;
+      border-top-color: rgba(220, 38, 38, 0.25);
+    }
+
+    html[data-theme="light"] .code-run-head {
+      color: #047857;
+    }
+
+    html[data-theme="light"] .code-run-output.err .code-run-head {
+      color: #DC2626;
+    }
+
+    html[data-theme="light"] .code-fix-btn {
+      background: rgba(245, 158, 11, 0.14);
+      color: #B45309;
+    }
+
     @media (max-width: 640px) {
       .quick-guide-grid {
         grid-template-columns: 1fr;
@@ -11092,6 +11190,61 @@
           const actionsGroup = document.createElement('div');
           actionsGroup.className = 'code-header-actions';
 
+          // One-click Live Sandbox Runner for Python code blocks (ChatGPT Code Interpreter + Claude Code style)
+          if (!isStreaming && /^(python|py|python3)$/i.test(langName || '') && rawCode.trim().length > 0) {
+            const runBtn = document.createElement('button');
+            runBtn.type = 'button';
+            runBtn.className = 'code-copy-btn code-run-btn';
+            runBtn.title = 'Run this Python code in the live sandbox';
+            runBtn.innerHTML = '<span>&#9654; Run</span>';
+            runBtn.addEventListener('click', async () => {
+              if (!state.token) {
+                openAuthModal('login');
+                showToast('Sign in to run Python code in the live sandbox.', 'info');
+                return;
+              }
+              runBtn.disabled = true;
+              runBtn.innerHTML = '<span>Running...</span>';
+              let outBox = wrapper.querySelector('.code-run-output');
+              if (!outBox) {
+                outBox = document.createElement('div');
+                outBox.className = 'code-run-output';
+                wrapper.appendChild(outBox);
+              }
+              outBox.classList.remove('err');
+              outBox.innerHTML = '<div class="code-run-head"><span>Executing in hardened Python sandbox...</span></div>';
+              try {
+                const res = await apiFetch('/api/code/run', {
+                  method: 'POST',
+                  body: JSON.stringify({ code: rawCode, language: 'python' }),
+                });
+                outBox.classList.toggle('err', !res.ok);
+                outBox.innerHTML = `
+                  <div class="code-run-head">
+                    <span>${res.ok ? '&#9989; Output' : '&#9888;&#65039; Sandbox Error'} &bull; ${Number(res.duration_ms || 0)}ms</span>
+                    ${!res.ok ? '<button type="button" class="code-fix-btn">&#128295; Fix with AI</button>' : ''}
+                  </div>
+                  <pre class="code-run-pre"></pre>
+                `;
+                outBox.querySelector('.code-run-pre').textContent = res.output || '(no output)';
+                const fixBtn = outBox.querySelector('.code-fix-btn');
+                if (fixBtn) {
+                  fixBtn.addEventListener('click', () => {
+                    sendMessage(`Fix this Python error from my previous code block:\n\n\`\`\`\n${(res.output || '').slice(0, 1200)}\n\`\`\``);
+                  });
+                }
+              } catch (err) {
+                outBox.classList.add('err');
+                outBox.innerHTML = `<div class="code-run-head"><span>&#9888;&#65039; Execution Failed</span></div><pre class="code-run-pre"></pre>`;
+                outBox.querySelector('.code-run-pre').textContent = err.message || 'Could not run code.';
+              } finally {
+                runBtn.disabled = false;
+                runBtn.innerHTML = '<span>&#9654; Run</span>';
+              }
+            });
+            actionsGroup.appendChild(runBtn);
+          }
+
           // One-click Download individual file button
           if (!isTreeOrPlain) {
             const dlBtn = document.createElement('button');
@@ -11915,14 +12068,52 @@ ${S_CLOSE}`;
           }
         });
         actionsBar.appendChild(copyAnsBtn);
+
+        const saveNoteBtn = document.createElement('button');
+        saveNoteBtn.type = 'button';
+        saveNoteBtn.className = 'msg-util-btn';
+        saveNoteBtn.innerHTML = '<span>&#128211; Save to Notebook</span>';
+        saveNoteBtn.addEventListener('click', async () => {
+          if (!state.token) {
+            openAuthModal('login');
+            showToast('Sign in to save answers to Notebooks.', 'info');
+            return;
+          }
+          saveNoteBtn.disabled = true;
+          try {
+            const title = (els.activeChatTitle.textContent || 'Saved AI Answer').slice(0, 80);
+            await apiFetch('/api/notebooks', {
+              method: 'POST',
+              body: JSON.stringify({ title, content: rawContent }),
+            });
+            await loadNotebooks();
+            showToast('Saved answer to Notebooks!', 'success');
+          } catch (err) {
+            showToast(err.message || 'Could not save to Notebook.', 'error');
+          } finally {
+            saveNoteBtn.disabled = false;
+          }
+        });
+        actionsBar.appendChild(saveNoteBtn);
         footerEl.appendChild(actionsBar);
 
-        // 3. Clickable Follow-Up Question Chips on the latest assistant message
+        // 3. Smart Context-Aware Follow-Up Chips on the latest assistant message
         if (isLatestAssistant) {
-          const meta = MODE_META[state.mode] || MODE_META.chat;
+          const hasCode = (files && files.length > 0) || /```[\s\S]+```/.test(rawContent || '');
+          const smartFollowups = hasCode
+            ? [
+                { label: '🧪 Add unit tests', prompt: 'Write complete runnable unit tests covering happy paths and edge cases for the code above.' },
+                { label: '🛡️ Security & bug check', prompt: 'Audit the code above for bugs, edge cases, and security issues, and show any hardened fixes.' },
+                { label: '⚡ Optimize & simplify', prompt: 'Optimize the code above for cleaner architecture and better performance.' },
+              ]
+            : [
+                { label: '📋 Summarize key points', prompt: 'Summarize the key points above in 5 crisp bullet points with action items.' },
+                { label: '🌏 Translate to Khmer', prompt: 'Translate the answer above into natural, clear Khmer.' },
+                { label: '💡 Practical example', prompt: 'Give a concrete step-by-step real-world example of this.' },
+              ];
           const followupRow = document.createElement('div');
           followupRow.className = 'followup-row';
-          for (const item of meta.followups) {
+          for (const item of smartFollowups) {
             const chip = document.createElement('button');
             chip.type = 'button';
             chip.className = 'followup-chip';

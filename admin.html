@@ -1208,6 +1208,46 @@
       background: #FFFFFF;
       border-color: rgba(15, 23, 42, 0.09);
     }
+
+    .provider-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .provider-preset-card {
+      padding: 12px 13px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.025);
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--text);
+      transition: all var(--transition);
+    }
+
+    .provider-preset-card:hover {
+      border-color: rgba(167, 139, 250, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .provider-preset-card.active {
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.22), rgba(236, 72, 153, 0.12));
+      border-color: rgba(192, 132, 252, 0.65);
+      box-shadow: 0 8px 22px rgba(124, 58, 237, 0.22);
+    }
+
+    html[data-theme="light"] .provider-preset-card {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.09);
+    }
+
+    html[data-theme="light"] .provider-preset-card.active {
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.10), #FFFFFF);
+      border-color: #7C3AED;
+    }
   </style>
 </head>
 <body>
@@ -1648,26 +1688,98 @@
 
       async function loadModels() {
         const d = await api('/api/admin/models');
+        const providers = d.providers || [];
+        let selectedPreset = d.provider_preset || 'ollama';
+
         adminContent.innerHTML = `
           <div class="section-wrap">
+            <div class="admin-hero-banner">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge badge-purple">Active: ${esc(d.active_model)}</span>
+                  <span class="badge ${d.ollama_online ? 'badge-green' : 'badge-amber'}">Local Ollama ${d.ollama_online ? 'Running' : 'Offline'}</span>
+                  ${d.fallback_model ? `<span class="badge badge-green">Failover: ${esc(d.fallback_model)}</span>` : ''}
+                </div>
+                <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">Public Cloud AI &amp; Local GPU Engine</div>
+                <div style="font-size:13px;color:var(--text-sec);margin-top:3px;">Connect OpenAI GPT, Anthropic Claude, Google Gemini, OpenRouter, DeepSeek, Groq, or Local Ollama with smart Fast/Coding routing &amp; automatic failover.</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button id="testAiProviderBtn" type="button" class="btn btn-sm">&#9889; Test AI Connection</button>
+                <button id="saveProviderTopBtn" type="button" class="btn btn-sm btn-primary">Save Provider &amp; Routing</button>
+              </div>
+            </div>
+
+            <div id="aiProviderTestBox" style="display:none;padding:11px 14px;border-radius:12px;font-size:13px;"></div>
+
             <div class="card">
               <div class="card-head">
                 <div>
-                  <div class="card-title">Active AI Provider &amp; Model</div>
-                  <div class="card-sub">Switch models live in .env — takes effect immediately on the next chat</div>
+                  <div class="card-title">1. Choose Public Cloud AI or Local Engine Preset</div>
+                  <div class="card-sub">Click any provider to prefill its official endpoint, fast chat model, and flagship coding/architect model</div>
                 </div>
-                <span class="badge ${d.ollama_online ? 'badge-green' : 'badge-amber'}">Ollama ${d.ollama_online ? 'Running' : 'Offline'}</span>
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;">
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">Active Model Name</label>
-                  <input id="activeModelInput" class="input" value="${esc(d.active_model)}" />
+              <div class="provider-preset-grid" id="providerPresetGrid">
+                ${providers.map((p) => `
+                  <button type="button" class="provider-preset-card${p.id === selectedPreset ? ' active' : ''}" data-preset-id="${esc(p.id)}">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+                      <strong style="font-size:13.5px;">${esc(p.name)}</strong>
+                      <span class="badge badge-purple" style="font-size:10px;padding:2px 7px;">${esc(p.badge)}</span>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--text-sec);line-height:1.4;">${esc(p.desc)}</div>
+                  </button>
+                `).join('')}
+              </div>
+
+              <div class="pay-config-section">
+                <div class="pay-config-heading"><span>2. Primary Provider Credentials &amp; Smart Tier Routing</span></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Provider Base URL</label>
+                    <input id="activeBaseUrlInput" class="input" value="${esc(d.base_url)}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">
+                      API Key ${d.has_api_key ? `<span style="color:#4ADE80;">(Saved: ${esc(d.api_key_preview || '••••')})</span>` : '<span style="color:#FBBF24;">(Required for Cloud)</span>'}
+                    </label>
+                    <input id="providerApiKeyInput" type="password" class="input" placeholder="${d.has_api_key ? 'Leave blank to keep saved API key' : 'Paste API key (or ollama for local)'}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Default Chat Model (Auto)</label>
+                    <input id="activeModelInput" class="input" value="${esc(d.active_model)}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Fast Model (Everyday Speed)</label>
+                    <input id="fastModelInput" class="input" value="${esc(d.fast_model || d.active_model)}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Coding / Architect Model (Project, Debug &amp; Ultra)</label>
+                    <input id="codeModelInput" class="input" value="${esc(d.code_model || d.active_model)}" style="width:100%;" />
+                  </div>
                 </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:5px;">Provider Base URL</label>
-                  <input id="activeBaseUrlInput" class="input" value="${esc(d.base_url)}" />
+              </div>
+
+              <div class="pay-config-section">
+                <div class="pay-config-heading"><span>3. Automatic Failover Provider (Optional — Zero Downtime)</span></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Fallback Base URL</label>
+                    <input id="fbBaseUrlInput" class="input" value="${esc(d.fallback_base_url || '')}" placeholder="e.g. http://127.0.0.1:11434/v1 or https://api.groq.com/openai/v1" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Fallback Model</label>
+                    <input id="fbModelInput" class="input" value="${esc(d.fallback_model || '')}" placeholder="e.g. qwen2.5-coder:7b or llama-3.3-70b-versatile" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">
+                      Fallback API Key ${d.has_fallback_api_key ? `<span style="color:#4ADE80;">(Saved: ${esc(d.fallback_api_key_preview || '••••')})</span>` : ''}
+                    </label>
+                    <input id="fbApiKeyInput" type="password" class="input" placeholder="Leave blank to keep or use local Ollama" style="width:100%;" />
+                  </div>
                 </div>
-                <button id="saveModelBtn" type="button" class="btn btn-primary">Apply Model</button>
+              </div>
+
+              <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+                <button id="saveModelBtn" type="button" class="btn btn-primary">Save Provider &amp; Smart Routing</button>
               </div>
             </div>
 
@@ -1675,10 +1787,10 @@
               <div class="card-head">
                 <div>
                   <div class="card-title">Installed Local Ollama Models</div>
-                  <div class="card-sub">Select any installed model as active or delete unused models</div>
+                  <div class="card-sub">Select any installed local GPU model as active or pull stronger open-source models</div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <input id="pullModelInput" class="input" style="width:220px;height:36px;" placeholder="e.g. llama3.2:3b" />
+                  <input id="pullModelInput" class="input" style="width:220px;height:36px;" placeholder="e.g. deepseek-r1:8b" />
                   <button id="pullModelBtn" type="button" class="btn btn-primary">Pull Model</button>
                 </div>
               </div>
@@ -1706,7 +1818,7 @@
             </div>
 
             <div class="card">
-              <div class="card-title" style="margin-bottom:10px;">Recommended Local Models</div>
+              <div class="card-title" style="margin-bottom:10px;">Recommended Local GPU Models</div>
               <div class="kpi-grid">
                 ${d.recommended_models.map((r) => `
                   <div style="padding:14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
@@ -1720,13 +1832,72 @@
           </div>
         `;
 
-        document.getElementById('saveModelBtn').addEventListener('click', async () => {
+        adminContent.querySelectorAll('[data-preset-id]').forEach((card) => {
+          card.addEventListener('click', () => {
+            const p = providers.find((x) => x.id === card.dataset.presetId);
+            if (!p) return;
+            selectedPreset = p.id;
+            adminContent.querySelectorAll('[data-preset-id]').forEach((c) => c.classList.toggle('active', c === card));
+            document.getElementById('activeBaseUrlInput').value = p.base_url;
+            document.getElementById('activeModelInput').value = p.default_model;
+            document.getElementById('fastModelInput').value = p.fast_model;
+            document.getElementById('codeModelInput').value = p.code_model;
+            toast(`Selected ${p.name} preset — paste your API key (if cloud) and click Save.`);
+          });
+        });
+
+        const saveProviderAction = async () => {
           const model = document.getElementById('activeModelInput').value.trim();
           const base_url = document.getElementById('activeBaseUrlInput').value.trim();
-          if (!model) return;
-          const res = await api('/api/admin/models/select', { method: 'POST', body: JSON.stringify({ model, base_url }) });
-          toast(res.message);
-          loadModels();
+          if (!model || !base_url) {
+            toast('Model name and Base URL are required.');
+            return;
+          }
+          try {
+            const res = await api('/api/admin/models/provider', {
+              method: 'POST',
+              body: JSON.stringify({
+                provider_preset: selectedPreset,
+                base_url,
+                api_key: document.getElementById('providerApiKeyInput').value.trim() || null,
+                model,
+                fast_model: document.getElementById('fastModelInput').value.trim(),
+                code_model: document.getElementById('codeModelInput').value.trim(),
+                fallback_base_url: document.getElementById('fbBaseUrlInput').value.trim(),
+                fallback_model: document.getElementById('fbModelInput').value.trim(),
+                fallback_api_key: document.getElementById('fbApiKeyInput').value.trim() || null,
+              }),
+            });
+            toast(res.message);
+            loadModels();
+          } catch (err) { toast(err.message); }
+        };
+
+        document.getElementById('saveModelBtn').addEventListener('click', saveProviderAction);
+        document.getElementById('saveProviderTopBtn').addEventListener('click', saveProviderAction);
+
+        document.getElementById('testAiProviderBtn').addEventListener('click', async () => {
+          const btn = document.getElementById('testAiProviderBtn');
+          const box = document.getElementById('aiProviderTestBox');
+          btn.disabled = true;
+          btn.textContent = 'Testing AI...';
+          try {
+            const res = await api('/api/admin/models/test', { method: 'POST' });
+            box.style.display = 'block';
+            box.style.background = res.ok ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)';
+            box.style.border = res.ok ? '1px solid rgba(34,197,94,0.38)' : '1px solid rgba(239,68,68,0.38)';
+            box.textContent = res.message;
+            toast(res.message);
+          } catch (err) {
+            box.style.display = 'block';
+            box.style.background = 'rgba(239,68,68,0.14)';
+            box.style.border = '1px solid rgba(239,68,68,0.38)';
+            box.textContent = err.message;
+            toast(err.message);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '⚡ Test AI Connection';
+          }
         });
 
         async function doPull(name) {
@@ -1742,7 +1913,7 @@
         document.getElementById('pullModelBtn').addEventListener('click', () => doPull(document.getElementById('pullModelInput').value.trim()));
         adminContent.querySelectorAll('[data-quick-pull]').forEach((b) => b.addEventListener('click', () => doPull(b.dataset.quickPull)));
         adminContent.querySelectorAll('[data-use-model]').forEach((b) => b.addEventListener('click', async () => {
-          const res = await api('/api/admin/models/select', { method: 'POST', body: JSON.stringify({ model: b.dataset.useModel }) });
+          const res = await api('/api/admin/models/select', { method: 'POST', body: JSON.stringify({ model: b.dataset.useModel, base_url: 'http://127.0.0.1:11434/v1' }) });
           toast(res.message);
           loadModels();
         }));
