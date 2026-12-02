@@ -7641,6 +7641,131 @@
       color: #B45309;
     }
 
+    .ai-boosters-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .ai-booster-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      background: rgba(124, 58, 237, 0.14);
+      border: 1px solid rgba(167, 139, 250, 0.30);
+      color: #DDD6FE;
+    }
+
+    html[data-theme="light"] .ai-booster-pill {
+      background: rgba(124, 58, 237, 0.08);
+      border-color: rgba(124, 58, 237, 0.22);
+      color: #6D28D9;
+    }
+
+    .code-copy-btn.code-run-btn {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #6EE7B7;
+      font-weight: 600;
+    }
+
+    .code-copy-btn.code-run-btn:hover {
+      background: rgba(16, 185, 129, 0.28);
+      color: #FFFFFF;
+    }
+
+    .code-run-output {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(7, 8, 14, 0.92);
+      padding: 10px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #E2E8F0;
+    }
+
+    .code-run-output.err {
+      border-top-color: rgba(239, 68, 68, 0.42);
+      background: rgba(34, 12, 16, 0.92);
+    }
+
+    .code-run-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #86EFAC;
+    }
+
+    .code-run-output.err .code-run-head {
+      color: #FCA5A5;
+    }
+
+    .code-run-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    .code-fix-btn {
+      padding: 3px 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(245, 158, 11, 0.16);
+      color: #FDE68A;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .code-fix-btn:hover {
+      background: rgba(245, 158, 11, 0.30);
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .code-copy-btn.code-run-btn {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(5, 150, 105, 0.35);
+      color: #047857;
+    }
+
+    html[data-theme="light"] .code-run-output {
+      background: #F8FAFC;
+      border-top-color: rgba(15, 23, 42, 0.10);
+      color: #0F172A;
+    }
+
+    html[data-theme="light"] .code-run-output.err {
+      background: #FEF2F2;
+      border-top-color: rgba(220, 38, 38, 0.25);
+    }
+
+    html[data-theme="light"] .code-run-head {
+      color: #047857;
+    }
+
+    html[data-theme="light"] .code-run-output.err .code-run-head {
+      color: #DC2626;
+    }
+
+    html[data-theme="light"] .code-fix-btn {
+      background: rgba(245, 158, 11, 0.14);
+      color: #B45309;
+    }
+
     @media (max-width: 640px) {
       .quick-guide-grid {
         grid-template-columns: 1fr;
@@ -8255,8 +8380,9 @@
           </div>
         </div>
         <div class="credits-box">
-          <span id="modalCreditsPill" class="credits-pill">0 credits</span>
-          <button id="addCreditsBtn" type="button" class="btn-add-credits">+ 50 Credits</button>
+          <span id="modalCreditsPill" class="credits-pill" title="Extra credits never expire and activate automatically when your 5-hour or weekly plan limit is reached">0 credits</span>
+          <button id="addCreditsBtn" type="button" class="btn-add-credits" title="Buy 50 Extra Credits ($5)">+ 50 Credits</button>
+          <button id="addCredits200Btn" type="button" class="btn-add-credits" title="Buy 200 Extra Credits ($15 — Best Value)">+ 200 Credits</button>
         </div>
       </div>
 
@@ -9794,6 +9920,9 @@
         if (els.plansModal.classList.contains('open')) {
           renderPlansModal();
         }
+        if (els.settingsModal && els.settingsModal.classList.contains('open') && activeSettingsTab === 'usage') {
+          renderSettingsTab('usage');
+        }
       }
 
       async function loadUsage() {
@@ -10187,8 +10316,9 @@
         }
       }
 
-      async function addDemoCredits() {
-        openProtectedCheckout('credits', 'credits_50');
+      async function addDemoCredits(packKey = 'credits_50') {
+        const key = typeof packKey === 'string' && (packKey === 'credits_50' || packKey === 'credits_200') ? packKey : 'credits_50';
+        openProtectedCheckout('credits', key);
       }
 
       // ======================================================================
@@ -12714,7 +12844,11 @@ ${S_CLOSE}`;
         state.planScope = 'business';
         renderPlansModal();
       });
-      els.addCreditsBtn.addEventListener('click', addDemoCredits);
+      els.addCreditsBtn.addEventListener('click', () => addDemoCredits('credits_50'));
+      const addCredits200Btn = document.getElementById('addCredits200Btn');
+      if (addCredits200Btn) {
+        addCredits200Btn.addEventListener('click', () => addDemoCredits('credits_200'));
+      }
 
       // Settings Modal Listeners
       els.closeSettingsModalBtn.addEventListener('click', closeSettingsModal);

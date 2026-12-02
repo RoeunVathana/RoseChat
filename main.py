@@ -518,6 +518,84 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
     }
 
 
+def _reserve_usage_or_credit(
+    cur: Any,
+    user_id: str,
+    cost_units: int,
+    effort_key: str,
+    session_id: Optional[str] = None,
+) -> tuple[bool, Optional[int], Dict[str, Any]]:
+    """
+    Atomically check rolling 5-hour/weekly plan limits and deduct 1 extra credit if over limit.
+    Uses row-level atomic UPDATE (`WHERE credits > 0`) + `rowcount` check so concurrent requests
+    can never overdraft credits, spend below 0, or bypass limits for free.
+    """
+    current_usage = compute_user_usage(cur, user_id)
+    over_limit = (
+        current_usage["five_hour_used"] + cost_units > current_usage["five_hour_limit"]
+        or current_usage["weekly_used"] + cost_units > current_usage["weekly_limit"]
+    )
+    used_credit = False
+    if over_limit:
+        cur.execute(
+            """
+            UPDATE users
+               SET credits = COALESCE(credits, 0) - 1
+             WHERE id = %s AND COALESCE(credits, 0) > 0
+            RETURNING credits
+            """,
+            (user_id,),
+        )
+        deducted = cur.fetchone()
+        if not deducted:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Plan usage limit reached. Open Manage usage to upgrade your plan or add credits.",
+            )
+        used_credit = True
+
+    cur.execute(
+        """
+        INSERT INTO usage_events (user_id, session_id, thinking_effort, cost_units, used_credit)
+        VALUES (%s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (user_id, session_id, effort_key, cost_units, used_credit),
+    )
+    row = cur.fetchone()
+    usage_event_id = int(row["id"]) if row else None
+    updated_usage = compute_user_usage(cur, user_id)
+    return used_credit, usage_event_id, updated_usage
+
+
+def _refund_usage_or_credit(
+    usage_event_id: Optional[int],
+    user_id: str,
+    used_credit: bool,
+) -> None:
+    """Idempotently undo a reserved usage event and refund 1 credit (only if the event actually existed)."""
+    if usage_event_id is None:
+        return
+    try:
+        with get_db_cursor() as cur:
+            cur.execute(
+                """
+                DELETE FROM usage_events
+                 WHERE id = %s AND user_id = %s
+                RETURNING id
+                """,
+                (usage_event_id, user_id),
+            )
+            deleted = cur.fetchone()
+            if deleted and used_credit:
+                cur.execute(
+                    "UPDATE users SET credits = GREATEST(0, COALESCE(credits, 0) + 1) WHERE id = %s",
+                    (user_id,),
+                )
+    except Exception as refund_exc:
+        logger.error("Failed to refund usage/credit after provider failure: %s", refund_exc)
+
+
 def _safe_eval_math_ast(expr: str) -> Optional[float]:
     """Safely evaluate a pure arithmetic/math expression via Python AST (zero eval/exec)."""
     import ast
@@ -2897,7 +2975,7 @@ async def add_credits(
         cur.execute(
             """
             UPDATE users
-               SET credits = credits + %s
+               SET credits = GREATEST(0, COALESCE(credits, 0) + %s)
              WHERE id = %s
             """,
             (payload.amount, current_user["id"]),
@@ -4188,7 +4266,7 @@ async def chat_stream(
     usage_event_id: Optional[int] = None
 
     with get_db_cursor() as cur:
-        # Check live plan quota (5-hour & weekly rolling windows) or fallback to credits
+        # Check live plan quota (5-hour & weekly rolling windows) or atomically deduct 1 credit
         current_usage = compute_user_usage(cur, user_id)
         over_limit = (
             current_usage["five_hour_used"] + cost_units > current_usage["five_hour_limit"]
@@ -4196,21 +4274,21 @@ async def chat_stream(
         )
         used_credit = False
         if over_limit:
-            if current_usage["credits"] > 0:
-                cur.execute(
-                    """
-                    UPDATE users
-                       SET credits = credits - 1
-                     WHERE id = %s AND credits > 0
-                    """,
-                    (user_id,),
-                )
-                used_credit = True
-            else:
+            cur.execute(
+                """
+                UPDATE users
+                   SET credits = COALESCE(credits, 0) - 1
+                 WHERE id = %s AND COALESCE(credits, 0) > 0
+                RETURNING credits
+                """,
+                (user_id,),
+            )
+            if not cur.fetchone():
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     detail="Plan usage limit reached. Open Manage usage to upgrade your plan or add credits.",
                 )
+            used_credit = True
 
         if session_uuid is None:
             initial_title = derive_session_title(payload.message)
@@ -4320,25 +4398,8 @@ async def chat_stream(
     session_meta = serialize_session(session_row)
 
     def refund_failed_generation_charge() -> None:
-        """Undo usage reserved before an upstream provider failure."""
-        if usage_event_id is None:
-            return
-        try:
-            with get_db_cursor() as cur:
-                cur.execute(
-                    """
-                    DELETE FROM usage_events
-                     WHERE id = %s AND user_id = %s AND session_id = %s
-                    """,
-                    (usage_event_id, user_id, session_uuid),
-                )
-                if cur.rowcount and used_credit:
-                    cur.execute(
-                        "UPDATE users SET credits = credits + 1 WHERE id = %s",
-                        (user_id,),
-                    )
-        except Exception as refund_exc:
-            logger.error("Failed to refund usage after provider failure: %s", refund_exc)
+        """Undo usage/credit reserved before an upstream provider failure (idempotent)."""
+        _refund_usage_or_credit(usage_event_id, str(user_id), used_credit)
 
     # Check if this is a direct "translate to khmer" request OR a Khmer-language conversation
     khmer_bridge_on = bool(admin_flags.get("feature_khmer_bridge", True))
@@ -6820,6 +6881,13 @@ async def run_ai_process(
     exec_plan = resolve_model_execution(payload.model_profile, "medium", payload.content, "chat", configured_model)
     active_model = str(exec_plan.get("model") or configured_model)
 
+    # Atomically reserve plan quota or 1 extra credit before calling upstream AI
+    proc_user_id = str(current_user["id"])
+    with get_db_cursor() as cur:
+        used_credit, usage_event_id, usage = _reserve_usage_or_credit(
+            cur, proc_user_id, cost_units=1, effort_key="medium", session_id=None
+        )
+
     sys_prompt = proc_cfg["system"]
     if payload.target_language and payload.target_language.strip():
         sys_prompt += f"\nTarget language: {payload.target_language.strip()}."
@@ -6835,17 +6903,8 @@ async def run_ai_process(
         )
         output_text = (completion.choices[0].message.content or "").strip() if completion.choices else ""
     except Exception as exc:
+        _refund_usage_or_credit(usage_event_id, proc_user_id, used_credit)
         raise HTTPException(status_code=502, detail=f"AI process failed: {exc}") from exc
-
-    with get_db_cursor() as cur:
-        cur.execute(
-            """
-            INSERT INTO usage_events (user_id, thinking_effort, cost_units, used_credit)
-            VALUES (%s, 'medium', 1, FALSE)
-            """,
-            (current_user["id"],),
-        )
-        usage = compute_user_usage(cur, current_user["id"])
 
     return {
         "process": proc_key,
@@ -7044,56 +7103,14 @@ async def run_autonomous_ai_agent(
     active_model = str(exec_plan.get("model") or configured_model)
     agent_cost_units = 2
 
-    # Enforce live plan quota / credit fallback before launching multi-step mission
-    usage_event_id: Optional[int] = None
-    used_credit = False
-    updated_usage: Optional[Dict[str, Any]] = None
+    # Atomically enforce live plan quota / credit fallback before launching multi-step mission
     with get_db_cursor() as cur:
-        current_usage = compute_user_usage(cur, user_id)
-        over_limit = (
-            current_usage["five_hour_used"] + agent_cost_units > current_usage["five_hour_limit"]
-            or current_usage["weekly_used"] + agent_cost_units > current_usage["weekly_limit"]
+        used_credit, usage_event_id, updated_usage = _reserve_usage_or_credit(
+            cur, user_id, cost_units=agent_cost_units, effort_key="high", session_id=None
         )
-        if over_limit:
-            if current_usage["credits"] > 0:
-                cur.execute(
-                    "UPDATE users SET credits = credits - 1 WHERE id = %s AND credits > 0",
-                    (user_id,),
-                )
-                used_credit = True
-            else:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail="Plan usage limit reached. Open Manage usage to upgrade your plan or add credits.",
-                )
-        cur.execute(
-            """
-            INSERT INTO usage_events (user_id, thinking_effort, cost_units, used_credit)
-            VALUES (%s, 'high', %s, %s)
-            RETURNING id
-            """,
-            (user_id, agent_cost_units, used_credit),
-        )
-        ue_row = cur.fetchone()
-        usage_event_id = int(ue_row["id"]) if ue_row else None
-        updated_usage = compute_user_usage(cur, user_id)
 
     def refund_agent_usage() -> None:
-        if usage_event_id is None:
-            return
-        try:
-            with get_db_cursor() as cur:
-                cur.execute(
-                    "DELETE FROM usage_events WHERE id = %s AND user_id = %s",
-                    (usage_event_id, user_id),
-                )
-                if cur.rowcount and used_credit:
-                    cur.execute(
-                        "UPDATE users SET credits = credits + 1 WHERE id = %s",
-                        (user_id,),
-                    )
-        except Exception as refund_exc:
-            logger.error("Failed to refund agent usage after error: %s", refund_exc)
+        _refund_usage_or_credit(usage_event_id, user_id, used_credit)
 
     # Khmer Bilingual Bridge for Autonomous AI Agents
     khmer_bridge_on = bool(admin_flags.get("feature_khmer_bridge", True))
@@ -7918,8 +7935,12 @@ def _apply_paid_order_benefits(cur: Any, order_row: Mapping[str, Any]) -> Dict[s
     tkey = str(order_row["target_key"])
     if ttype == "credits":
         pack = CREDIT_PACKS.get(tkey)
-        amt = int(pack["credits"]) if pack else 50
-        cur.execute("UPDATE users SET credits = credits + %s WHERE id = %s", (amt, uid))
+        amt = int(pack["credits"]) if pack else 0
+        if amt > 0:
+            cur.execute(
+                "UPDATE users SET credits = GREATEST(0, COALESCE(credits, 0) + %s) WHERE id = %s",
+                (amt, uid),
+            )
     else:
         plan = PLANS.get(tkey)
         if plan:
@@ -8395,13 +8416,18 @@ async def poll_bakong_payment_status(
                                payer_reference = %s,
                                verified_at = NOW(),
                                admin_note = 'Auto-verified via NBC Bakong Open API'
-                         WHERE id = %s
+                         WHERE id = %s AND status != 'paid'
                         RETURNING *
                         """,
                         (tx_hash, order_uuid),
                     )
                     paid_row = cur.fetchone()
-                    usage = _apply_paid_order_benefits(cur, paid_row) if paid_row else compute_user_usage(cur, current_user["id"])
+                    if paid_row:
+                        usage = _apply_paid_order_benefits(cur, paid_row)
+                    else:
+                        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+                        paid_row = cur.fetchone() or order
+                        usage = compute_user_usage(cur, current_user["id"])
                 return {
                     "status": "paid",
                     "paid": True,
@@ -8459,13 +8485,18 @@ async def verify_or_submit_bakong_payment(
                                payer_reference = %s,
                                verified_at = NOW(),
                                admin_note = 'Auto-verified via NBC Bakong Open API'
-                         WHERE id = %s
+                         WHERE id = %s AND status != 'paid'
                         RETURNING *
                         """,
                         (tx_hash, order_uuid),
                     )
                     paid_row = cur.fetchone()
-                    usage = _apply_paid_order_benefits(cur, paid_row) if paid_row else compute_user_usage(cur, current_user["id"])
+                    if paid_row:
+                        usage = _apply_paid_order_benefits(cur, paid_row)
+                    else:
+                        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+                        paid_row = cur.fetchone() or order
+                        usage = compute_user_usage(cur, current_user["id"])
                 return {
                     "status": "paid",
                     "message": f"KHQR Bakong payment confirmed! Activated {order['target_label']}.",
@@ -8475,7 +8506,7 @@ async def verify_or_submit_bakong_payment(
         except Exception as bk_exc:
             logger.warning("Bakong live API check note: %s", bk_exc)
 
-    # Record payer's Bakong receipt reference for secure merchant/admin verification (never unverified unlock!)
+    # Record payer's Bakong receipt reference for secure merchant/admin verification (never overwrite already-paid!)
     ref_text = (payload.payer_reference or "").strip() or f"KHQR Scan Ref {order['order_ref']}"
     with get_db_cursor() as cur:
         cur.execute(
@@ -8484,12 +8515,22 @@ async def verify_or_submit_bakong_payment(
                SET payment_method = 'khqr_bakong',
                    payer_reference = %s,
                    status = 'submitted'
-             WHERE id = %s
+             WHERE id = %s AND status != 'paid'
             RETURNING *
             """,
             (ref_text[:160], order_uuid),
         )
         sub_row = cur.fetchone()
+        if not sub_row:
+            cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+            already = cur.fetchone() or order
+            usage = compute_user_usage(cur, current_user["id"])
+            return {
+                "status": "paid",
+                "message": f"Payment already verified! Activated {already['target_label']}.",
+                "order": _serialize_payment_order(already),
+                "usage": usage,
+            }
 
     return {
         "status": "submitted",
@@ -8619,7 +8660,7 @@ async def admin_verify_order_via_bakong(
                        payer_reference = %s,
                        verified_at = NOW(),
                        admin_note = 'Verified live via NBC Bakong Open API (Admin)'
-                 WHERE id = %s
+                 WHERE id = %s AND status != 'paid'
                 RETURNING *
                 """,
                 (tx_hash, order_uuid),
@@ -8627,9 +8668,12 @@ async def admin_verify_order_via_bakong(
             updated = cur.fetchone()
             if updated:
                 _apply_paid_order_benefits(cur, updated)
+            else:
+                cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+                updated = cur.fetchone()
         return {
             "paid": True,
-            "message": f"Bakong confirmed payment for {order['order_ref']} (Hash: {tx_hash})! Plan unlocked.",
+            "message": f"Bakong confirmed payment for {order['order_ref']} (Hash: {tx_hash})! Unlocked {order['target_label']}.",
             "order": _serialize_payment_order(updated) if updated else _serialize_payment_order(order),
         }
 
@@ -8654,7 +8698,7 @@ async def admin_decide_payment(
 
     with get_db_cursor() as cur:
         ensure_payments_schema(cur)
-        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+        cur.execute("SELECT * FROM payment_orders WHERE id = %s FOR UPDATE", (order_uuid,))
         order = cur.fetchone()
         if not order:
             raise HTTPException(status_code=404, detail="Payment order not found.")
@@ -8668,7 +8712,7 @@ async def admin_decide_payment(
                    SET status = 'paid',
                        admin_note = %s,
                        verified_at = NOW()
-                 WHERE id = %s
+                 WHERE id = %s AND status != 'paid'
                 RETURNING *
                 """,
                 (payload.admin_note.strip() or "Approved by Admin", order_uuid),
@@ -8687,7 +8731,7 @@ async def admin_decide_payment(
                SET status = 'rejected',
                    admin_note = %s,
                    verified_at = NOW()
-             WHERE id = %s
+             WHERE id = %s AND status != 'paid'
             RETURNING *
             """,
             (payload.admin_note.strip() or "Rejected by Admin", order_uuid),
