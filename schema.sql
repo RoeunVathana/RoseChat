@@ -219,5 +219,13 @@ CREATE INDEX IF NOT EXISTS idx_payment_orders_user_created
 CREATE INDEX IF NOT EXISTS idx_payment_orders_status_created
     ON payment_orders (status, created_at DESC);
 
+-- Safe in-place migration for databases created before Stripe Checkout support.
+-- The CREATE TABLE definition above only applies to new databases; existing
+-- Railway databases need these columns added before the unique index is built.
+ALTER TABLE payment_orders
+    ADD COLUMN IF NOT EXISTS stripe_session_id VARCHAR(255) NOT NULL DEFAULT '';
+ALTER TABLE payment_orders
+    ADD COLUMN IF NOT EXISTS stripe_payment_intent_id VARCHAR(255) NOT NULL DEFAULT '';
+
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_orders_stripe_session_id
     ON payment_orders (stripe_session_id) WHERE stripe_session_id <> '';

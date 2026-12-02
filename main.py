@@ -568,6 +568,9 @@ def ensure_database_schema() -> bool:
             # avatar_url is an application migration that is not required by
             # the original standalone schema file.
             ensure_admin_schema(cur)
+            # Keep application-level payment migrations in startup as well as
+            # request paths so an existing database is ready before healthcheck.
+            ensure_payments_schema(cur)
 
         _database_schema_ready = True
         logger.info("PostgreSQL schema verified and ready.")
