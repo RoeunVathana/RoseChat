@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NebulaDesk — One desk for all your AI coding agents</title>
+  <title>RoseChatAI — Download Desktop AI Studio &amp; Coding Agents</title>
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
   <link rel="icon" type="image/png" sizes="256x256" href="/nebuladesk-icon.png?v=2" />
   <link rel="manifest" href="/manifest.json" />
@@ -1160,6 +1160,262 @@
       background: var(--bg-subtle);
     }
 
+    /* ======================================================================
+       Flagship RoseChatAI Install Website Design System (Light + Dark Parity)
+       ====================================================================== */
+    :root {
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --rose-cta: linear-gradient(135deg, #F43F5E 0%, #9333EA 52%, #4F46E5 100%);
+      --rose-cta-hover: linear-gradient(135deg, #FB7185 0%, #A855F7 50%, #6366F1 100%);
+      --rose-specular: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    body {
+      background:
+        radial-gradient(960px 540px at 14% -4%, rgba(244, 63, 94, 0.085) 0%, transparent 64%),
+        radial-gradient(980px 560px at 88% 2%, rgba(124, 58, 237, 0.10) 0%, transparent 66%),
+        linear-gradient(180deg, #FCFDFF 0%, #F5F7FD 100%);
+    }
+
+    html[data-theme="dark"] body {
+      background:
+        radial-gradient(980px 540px at 14% -4%, rgba(244, 63, 94, 0.13) 0%, transparent 64%),
+        radial-gradient(980px 560px at 88% 2%, rgba(124, 58, 237, 0.16) 0%, transparent 66%),
+        linear-gradient(180deg, #090910 0%, #0E1019 100%);
+    }
+
+    .scroll-progress-bar {
+      background: linear-gradient(90deg, #F43F5E 0%, #9333EA 52%, #3B82F6 100%);
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.65);
+    }
+
+    /* Frosted Sticky Navbar */
+    .navbar {
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+    }
+
+    .navbar.scrolled {
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.07);
+    }
+
+    html[data-theme="dark"] .navbar.scrolled {
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.42);
+    }
+
+    .nav-links a {
+      padding: 6px 11px;
+      border-radius: 999px;
+      transition: background 180ms ease, color 180ms ease;
+    }
+
+    .nav-links a:hover {
+      background: rgba(124, 58, 237, 0.09);
+      color: var(--text);
+    }
+
+    /* Flagship Primary & Outline Buttons */
+    .btn-blue-pill,
+    .btn-outline-pill,
+    .pill-control {
+      transition:
+        transform 180ms var(--ease-spring),
+        background 180ms ease,
+        border-color 180ms ease,
+        box-shadow 220ms var(--ease-spring),
+        color 160ms ease;
+    }
+
+    .btn-blue-pill:active,
+    .btn-outline-pill:active,
+    .pill-control:active {
+      transform: scale(0.96);
+    }
+
+    .btn-blue-pill {
+      background: var(--rose-cta);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      font-weight: 600;
+      letter-spacing: 0.005em;
+      box-shadow:
+        0 8px 24px rgba(147, 51, 234, 0.34),
+        0 3px 10px rgba(244, 63, 94, 0.24),
+        var(--rose-specular);
+    }
+
+    .btn-blue-pill:hover {
+      background: var(--rose-cta-hover);
+      transform: translateY(-2px);
+      box-shadow:
+        0 14px 34px rgba(147, 51, 234, 0.46),
+        0 4px 14px rgba(244, 63, 94, 0.34),
+        var(--rose-specular);
+    }
+
+    .btn-outline-pill {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .btn-outline-pill:hover {
+      background: #F5F3FF;
+      border-color: rgba(147, 51, 234, 0.40);
+      color: #5B21B6;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(124, 58, 237, 0.14);
+    }
+
+    html[data-theme="dark"] .btn-outline-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #F4F5F8;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    html[data-theme="dark"] .btn-outline-pill:hover {
+      background: rgba(147, 51, 234, 0.18);
+      border-color: rgba(168, 85, 247, 0.48);
+      color: #FFFFFF;
+      box-shadow: 0 10px 26px rgba(124, 58, 237, 0.26);
+    }
+
+    /* Hero Release Badge, Gradient Headline & 3D Stage Frame */
+    .hero-release-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #9F1239;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.11) 0%, rgba(124, 58, 237, 0.11) 100%);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      box-shadow: 0 4px 16px rgba(244, 63, 94, 0.09);
+    }
+
+    html[data-theme="dark"] .hero-release-pill {
+      color: #FDA4AF;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.18) 0%, rgba(124, 58, 237, 0.18) 100%);
+      border-color: rgba(251, 113, 133, 0.34);
+    }
+
+    .hero-title {
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+
+    .hero-title .accent-blue {
+      background: linear-gradient(135deg, #F43F5E 0%, #9333EA 52%, #3B82F6 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-install-specs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .hero-spec-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid var(--border);
+      font-weight: 500;
+    }
+
+    html[data-theme="dark"] .hero-spec-chip {
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .voxel-scene-wrap {
+      border-radius: 26px;
+      border: 1px solid rgba(147, 51, 234, 0.16);
+      background:
+        radial-gradient(420px 300px at 50% 45%, rgba(244, 63, 94, 0.11) 0%, rgba(124, 58, 237, 0.09) 48%, transparent 78%),
+        rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      overflow: hidden;
+    }
+
+    html[data-theme="dark"] .voxel-scene-wrap {
+      border-color: rgba(168, 85, 247, 0.24);
+      background:
+        radial-gradient(420px 300px at 50% 45%, rgba(244, 63, 94, 0.16) 0%, rgba(124, 58, 237, 0.15) 48%, transparent 78%),
+        rgba(20, 22, 32, 0.72);
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    /* 5-Step Setup Cards, FAQ & Spotlight Download CTA */
+    .five-step-row {
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      transition: transform 200ms var(--ease-spring), border-color 200ms ease, box-shadow 220ms var(--ease-spring);
+    }
+
+    .five-step-row:hover {
+      transform: translateY(-2px);
+      border-color: rgba(147, 51, 234, 0.34);
+      box-shadow: 0 14px 32px rgba(124, 58, 237, 0.11);
+    }
+
+    .five-step-badge {
+      background: var(--rose-cta);
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(147, 51, 234, 0.32), var(--rose-specular);
+    }
+
+    .faq-item {
+      border-radius: 16px;
+      transition: border-color 180ms ease, box-shadow 200ms ease;
+    }
+
+    .faq-item.open {
+      border-color: rgba(147, 51, 234, 0.34);
+      box-shadow: 0 12px 30px rgba(124, 58, 237, 0.10);
+    }
+
+    .sit-down-cta {
+      position: relative;
+      overflow: hidden;
+      border-radius: 28px;
+      border: 1px solid rgba(147, 51, 234, 0.22);
+      background:
+        radial-gradient(560px 260px at 14% 0%, rgba(244, 63, 94, 0.12) 0%, transparent 66%),
+        radial-gradient(560px 260px at 88% 100%, rgba(124, 58, 237, 0.14) 0%, transparent 66%),
+        var(--bg-card);
+      box-shadow: 0 24px 64px rgba(124, 58, 237, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    html[data-theme="dark"] .sit-down-cta {
+      border-color: rgba(168, 85, 247, 0.30);
+      background:
+        radial-gradient(560px 260px at 14% 0%, rgba(244, 63, 94, 0.18) 0%, transparent 66%),
+        radial-gradient(560px 260px at 88% 100%, rgba(124, 58, 237, 0.22) 0%, transparent 66%),
+        rgba(20, 22, 32, 0.92);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .floating-bottom-bar {
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid rgba(147, 51, 234, 0.24);
+      box-shadow: 0 20px 56px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+
     @media (max-width: 1024px) {
       .container {
         padding: 0 20px;
@@ -1368,12 +1624,16 @@
   <section class="hero">
     <div class="container hero-grid">
       <div class="hero-copy">
+        <div class="hero-release-pill">
+          <img src="/nebuladesk-icon.png?v=2" alt="" style="width: 18px; height: 18px; border-radius: 5px; display: block;" />
+          <span>RoseChatAI v1.2.2 &bull; Free Gold Plan &bull; Windows x64 Installer</span>
+        </div>
         <h1 class="hero-title" data-i18n-html="hero_title">
           One desk for<br />
           all your <span class="accent-blue">AI<br />coding agents</span>.
         </h1>
         <p class="hero-subtitle" data-i18n="hero_sub">
-          NebulaDesk runs on your own computer. Agents build styled projects in any language, save to PostgreSQL, and show live proof.
+          RoseChatAI runs on your own computer or in the cloud. Agents build styled projects in any language, save to PostgreSQL, and show live proof.
         </p>
 
         <div class="hero-actions">
@@ -1382,21 +1642,27 @@
               <rect x="3" y="3" width="8" height="8" rx="1.2" /><rect x="13" y="3" width="8" height="8" rx="1.2" />
               <rect x="3" y="13" width="8" height="8" rx="1.2" /><rect x="13" y="13" width="8" height="8" rx="1.2" />
             </svg>
-            <span data-i18n="hero_download">Download for Windows</span>
+            <span data-i18n="hero_download">Download RoseChatAI (.exe)</span>
           </button>
 
-          <a href="#live-demo" class="btn-outline-pill">
+          <a href="/" class="btn-outline-pill">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 3l2.4 6.2L21 12l-6.6 2.8L12 21l-2.4-6.2L3 12l6.6-2.8L12 3z" />
             </svg>
-            <span data-i18n="hero_demo">Try the live demo</span>
+            <span data-i18n="hero_demo">Open Web Studio</span>
           </a>
+        </div>
+
+        <div class="hero-install-specs">
+          <span class="hero-spec-chip">RoseChatAI_1.2.2_x64-setup.exe</span>
+          <span class="hero-spec-chip">Windows 10 / 11 + macOS + Linux</span>
+          <span class="hero-spec-chip">Zero-Data-Loss Safe Upgrade</span>
         </div>
 
         <div class="hero-meta">
           <span><span class="live-dot"></span> <strong id="liveModelText">qwen2.5-coder:7b Live</strong></span>
           <span>&bull;</span>
-          <span>Click Download to see the desk react!</span>
+          <span>Click Download to grab RoseChatAI &amp; see the desk react!</span>
         </div>
       </div>
 
@@ -1568,7 +1834,7 @@
               <span style="background: #F59E0B;"></span>
               <span style="background: #22C55E;"></span>
             </div>
-            <span id="showcaseBarTitle">NebulaDesk Studio — Build Project</span>
+            <span id="showcaseBarTitle">RoseChatAI Studio — Build Project</span>
             <span style="color: #86EFAC; font-weight: 600;">● Live</span>
           </div>
           <div id="showcaseBody" class="app-frame-body"></div>
@@ -1596,7 +1862,7 @@
           <button type="button" class="sync-step-item" data-sync="1">
             <span class="sync-num">2</span>
             <div>
-              <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">NebulaDesk follows you</h4>
+              <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">RoseChatAI follows you</h4>
               <p style="font-size: 13.8px; color: var(--text-secondary);">Every session, message, custom instruction, and quota stays stored in PostgreSQL and instantly searchable across devices.</p>
             </div>
           </button>
@@ -1671,7 +1937,7 @@
         <div id="themePreviewCard" class="theme-preview-card tilt-3d-card">
           <div class="theme-preview-grid">
             <div id="tpSidebar" class="tp-sidebar">
-              <strong style="font-size: 13px;">NebulaDesk</strong>
+              <strong style="font-size: 13px;">RoseChatAI</strong>
               <div style="opacity: 0.7; margin-top: 6px;">+ New Chat</div>
               <div style="opacity: 0.9; font-weight: 600;">● Portfolio App</div>
               <div style="opacity: 0.65;">○ FastAPI Auth</div>
@@ -1741,15 +2007,15 @@
           <div class="five-step-row">
             <span class="five-step-badge">1</span>
             <div>
-              <h4>Download NebulaDesk</h4>
-              <p>Click Download for Windows, macOS, or Linux to grab the complete local installer package.</p>
+              <h4>Download RoseChatAI Installer</h4>
+              <p>Click Download for Windows (`RoseChatAI_1.2.2_x64-setup.exe`), macOS, or Linux to grab the official setup package.</p>
             </div>
           </div>
           <div class="five-step-row">
             <span class="five-step-badge">2</span>
             <div>
-              <h4>Run Install-NebulaDesk.bat</h4>
-              <p>Automatically sets up Python `.venv`, installs dependencies, and places the NebulaDesk icon on your Desktop.</p>
+              <h4>Run RoseChatAI Setup Wizard</h4>
+              <p>Choose any PC drive (`C:\`, `D:\`, etc.). Setup installs RoseChatAI cleanly and places the RoseChatAI icon on your Desktop &amp; Start Menu.</p>
             </div>
           </div>
           <div class="five-step-row">
@@ -1785,7 +2051,7 @@
       <div class="faq-list">
         <div class="faq-item open">
           <button type="button" class="faq-q"><span>Which AI models does it work with?</span><span class="faq-plus">+</span></button>
-          <div class="faq-a">NebulaDesk runs locally with Ollama (preconfigured for <strong>qwen2.5-coder:7b</strong> on your GPU) and also supports OpenAI, Google Gemini, Groq, and OpenRouter via `.env`.</div>
+          <div class="faq-a">RoseChatAI runs locally with Ollama (preconfigured for <strong>qwen2.5-coder:7b</strong> on your GPU) and also supports OpenAI, Google Gemini, Groq, and OpenRouter via `.env`.</div>
         </div>
         <div class="faq-item">
           <button type="button" class="faq-q"><span>Do I need paid API keys?</span><span class="faq-plus">+</span></button>
@@ -1811,21 +2077,22 @@
   <section class="band">
     <div class="container reveal">
       <div class="sit-down-cta">
-        <h2>Sit down at your desk.</h2>
-        <p>NebulaDesk is ready for Windows, macOS, and Linux. Download the local desktop installer or launch your live AI studio right now.</p>
+        <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width: 58px; height: 58px; border-radius: 16px; display: block; margin: 0 auto 16px; box-shadow: 0 12px 28px rgba(225, 29, 72, 0.30);" />
+        <h2>Install RoseChatAI on your desktop.</h2>
+        <p>RoseChatAI v1.2.2 is ready for Windows, macOS, and Linux. Download the native installer (`RoseChatAI_1.2.2_x64-setup.exe`) or launch the live web studio right now.</p>
         <div class="cta-download-row">
           <button id="ctaDownloadWinBtn" type="button" class="btn-blue-pill">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
               <rect x="3" y="3" width="8" height="8" rx="1.2" /><rect x="13" y="3" width="8" height="8" rx="1.2" />
               <rect x="3" y="13" width="8" height="8" rx="1.2" /><rect x="13" y="13" width="8" height="8" rx="1.2" />
             </svg>
-            <span>Download for Windows</span>
+            <span>Download RoseChatAI for Windows</span>
           </button>
           <button id="ctaDownloadMacBtn" type="button" class="btn-outline-pill">Download for macOS</button>
-          <a href="#live-demo" class="btn-outline-pill">Open Live App &rarr;</a>
+          <a href="/" class="btn-outline-pill">Open Live Studio &rarr;</a>
         </div>
-        <div style="font-size: 12.5px; color: var(--text-muted);">
-          Other downloads: <a href="/api/download-installer?os=linux" style="color: var(--blue); text-decoration: underline;">Linux (.zip)</a>
+        <div style="font-size: 12.5px; color: var(--text-muted); margin-top: 6px;">
+          Other downloads: <a href="/api/download-installer?os=linux" style="color: var(--purple); font-weight: 600; text-decoration: underline;">Linux (.zip)</a> &bull; Free Gold Plan included
         </div>
       </div>
     </div>
@@ -1833,44 +2100,34 @@
 
   <footer>
     <div class="container footer-inner">
-      <div class="brand" style="font-size: 14px;">
-        <span class="brand-mark" style="width: 22px; height: 22px; border-radius: 6px;">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-            <rect x="3" y="3" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
-            <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" opacity="0.65" />
-          </svg>
-        </span>
-        <span>NebulaDesk &bull; A clean local workspace for your AI coding agents.</span>
+      <div class="brand" style="font-size: 14px; display: inline-flex; align-items: center; gap: 9px;">
+        <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width: 24px; height: 24px; border-radius: 7px; display: block;" />
+        <span><strong>RoseChatAI</strong> &bull; A clean desktop &amp; cloud workspace for your AI coding agents.</span>
       </div>
       <div><a href="#features">Features</a> &bull; <a href="#privacy">Privacy</a> &bull; <a href="#questions">Questions</a></div>
     </div>
   </footer>
 
-  <!-- Floating Sticky Bottom Bar (Video Frames 00:00-00:04) -->
+  <!-- Floating Sticky Bottom Bar -->
   <div id="floatingBottomBar" class="floating-bottom-bar" aria-label="Quick download bar">
-    <span class="brand-mark" style="width: 30px; height: 30px; border-radius: 8px;">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-        <rect x="3" y="3" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
-        <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" opacity="0.65" />
-      </svg>
-    </span>
+    <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width: 32px; height: 32px; border-radius: 9px; display: block; flex-shrink: 0; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);" />
     <div class="fb-meta">
-      <strong>NebulaDesk</strong>
-      <span>Free local app for Windows, macOS and Linux</span>
+      <strong>RoseChatAI v1.2.2</strong>
+      <span>Free desktop app for Windows, macOS &amp; Linux</span>
     </div>
-    <button id="fbCreateAcctBtn" type="button" class="btn-outline-pill" style="height: 34px;">Create account</button>
-    <button id="fbDownloadBtn" type="button" class="btn-blue-pill" style="height: 34px;">Download</button>
+    <button id="fbCreateAcctBtn" type="button" class="btn-outline-pill" style="height: 36px;">Create account</button>
+    <button id="fbDownloadBtn" type="button" class="btn-blue-pill" style="height: 36px;">Download .exe</button>
   </div>
 
-  <!-- 2-Column Create Account Modal (Exact Video Frame 00:10-00:11, Wired to Real /api/register!) -->
-  <div id="createAccountModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Create NebulaDesk account">
+  <!-- 2-Column Create Account Modal -->
+  <div id="createAccountModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Create RoseChatAI account">
     <div class="account-split-modal">
       <button id="closeAcctModalBtn" type="button" class="modal-x-btn" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
       </button>
 
       <div>
-        <h2 style="font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 10px;">Create your NebulaDesk account</h2>
+        <h2 style="font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 10px;">Create your RoseChatAI account</h2>
         <p style="font-size: 14px; color: #A6ACBC;">One account unlocks PostgreSQL conversation memory, project ZIP exports, custom instructions, and usage tracking.</p>
 
         <div class="acct-perks">
@@ -1940,7 +2197,7 @@
           nav_create: 'Create account',
           nav_download: 'Download',
           hero_title: 'One desk for<br />all your <span class="accent-blue">AI<br />coding agents</span>.',
-          hero_sub: 'NebulaDesk runs on your own computer. Agents build styled projects in any language, save to PostgreSQL, and show live proof.',
+          hero_sub: 'RoseChatAI runs on your own computer or in the cloud. Agents build styled projects in any language, save to PostgreSQL, and show live proof.',
           hero_download: 'Download for Windows',
           hero_demo: 'Try the live demo',
         },
@@ -1954,7 +2211,7 @@
           nav_create: 'បង្កើតគណនី',
           nav_download: 'ទាញយក',
           hero_title: 'តុមួយសម្រាប់ <span class="accent-blue">AI coding<br />agent</span> ទាំងអស់របស់អ្នក។',
-          hero_sub: 'NebulaDesk ដំណើរការលើកុំព្យូទ័ររបស់អ្នក។ Agent ធ្វើការលើគម្រោងរបស់អ្នក បង្កើតកូដស្អាត និងបង្ហាញលទ្ធផលផ្ទាល់។',
+          hero_sub: 'RoseChatAI ដំណើរការលើកុំព្យូទ័ររបស់អ្នក និងលើ Cloud។ Agent ធ្វើការលើគម្រោងរបស់អ្នក បង្កើតកូដស្អាត និងបង្ហាញលទ្ធផលផ្ទាល់។',
           hero_download: 'ទាញយកសម្រាប់ Windows',
           hero_demo: 'សាកល្បងផ្ទាល់',
         },
@@ -2460,7 +2717,7 @@
       // ======================================================================
       const SHOWCASE_PANELS = [
         {
-          title: 'NebulaDesk Studio — Build Project',
+          title: 'RoseChatAI Studio — Build Project',
           html: `
             <div class="mock-chat-bubble-u">Build an animated portfolio landing page with dark glassmorphic cards and responsive nav.</div>
             <div class="mock-chat-bubble-a">
@@ -2470,7 +2727,7 @@
           `,
         },
         {
-          title: 'NebulaDesk Studio — Live Preview & Proof',
+          title: 'RoseChatAI Studio — Live Preview & Proof',
           html: `
             <div class="mock-chat-bubble-a">
               <strong style="color:#86EFAC;">&#9654; Live Preview Running</strong> — All HTML, CSS, and JS files bundled in a safe iframe right inside chat.
@@ -2482,7 +2739,7 @@
           `,
         },
         {
-          title: 'NebulaDesk Studio — 17+ Programming Languages',
+          title: 'RoseChatAI Studio — 17+ Programming Languages',
           html: `
             <div class="mock-chat-bubble-u">Scaffold a FastAPI + PostgreSQL backend with JWT login and rate limiting.</div>
             <div class="mock-chat-bubble-a">
@@ -2632,7 +2889,7 @@
           localStorage.setItem('nebulachat_jwt_token', data.access_token);
           closeAcctModal();
           document.getElementById('landingRegisterForm').reset();
-          window.alert('Account created successfully! You can now download and sign in on NebulaDesk.');
+          window.alert('Account created successfully! You can now download and sign in on RoseChatAI.');
         } catch (err) {
           landingAuthErr.textContent = err.message;
           landingAuthErr.style.display = 'block';
