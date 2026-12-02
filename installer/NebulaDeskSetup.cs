@@ -64,6 +64,8 @@ namespace NebulaDeskSetup
 
         private int _currentStep = 0; // 0=Welcome, 1=Drive/Folder, 2=Installing, 3=Finish
         private string _installDir;
+        private string _pythonExecutable;
+        private string _pythonPrefixArguments = "";
         private bool _isUpgrade = false;
         private bool _isBusy = false;
 
@@ -700,8 +702,9 @@ namespace NebulaDeskSetup
             var venvPython = Path.Combine(_installDir, ".venv", "Scripts", "python.exe");
             if (!File.Exists(venvPython))
             {
+                ResolvePythonLauncher();
                 Log("[2/4] Creating Python virtual environment (.venv)...");
-                RunProcess("python", "-m venv .venv", _installDir);
+                RunPython("-m venv .venv", _installDir);
             }
             else
             {
@@ -755,11 +758,15 @@ namespace NebulaDeskSetup
                 WorkingDirectory = workingDir,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                RedirectStandardOutput = true,
+                // Do not pipe stdout without consuming it: pip can fill that
+                // pipe and make the installer appear frozen. Errors are enough
+                // for the user-facing failure message and log.
+                RedirectStandardOutput = false,
                 RedirectStandardError = true
             };
             using (var proc = Process.Start(psi))
             {
+                if (proc == null) throw new InvalidOperationException("Could not start " + fileName + ".");
                 var err = proc.StandardError.ReadToEnd();
                 proc.WaitForExit();
                 if (proc.ExitCode != 0)
@@ -769,6 +776,58 @@ namespace NebulaDeskSetup
                     );
                 }
             }
+        }
+
+        private void ResolvePythonLauncher()
+        {
+            var candidates = new[]
+            {
+                new { FileName = "python.exe", Prefix = "" },
+                new { FileName = "py.exe", Prefix = "-3 " }
+            };
+
+            foreach (var candidate in candidates)
+            {
+                try
+                {
+                    var psi = new ProcessStartInfo
+                    {
+                        FileName = candidate.FileName,
+                        Arguments = candidate.Prefix + "--version",
+                        WorkingDirectory = _installDir,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    };
+                    using (var proc = Process.Start(psi))
+                    {
+                        if (proc == null) continue;
+                        proc.StandardOutput.ReadToEnd();
+                        proc.StandardError.ReadToEnd();
+                        proc.WaitForExit();
+                        if (proc.ExitCode == 0)
+                        {
+                            _pythonExecutable = candidate.FileName;
+                            _pythonPrefixArguments = candidate.Prefix;
+                            Log("      Python launcher detected: " + candidate.FileName);
+                            return;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            throw new InvalidOperationException(
+                "Python 3 was not found. Install Python 3.11 or newer from python.org, " +
+                "enable the Python launcher, then run this installer again."
+            );
+        }
+
+        private void RunPython(string arguments, string workingDir)
+        {
+            if (string.IsNullOrEmpty(_pythonExecutable)) ResolvePythonLauncher();
+            RunProcess(_pythonExecutable, _pythonPrefixArguments + arguments, workingDir);
         }
 
         private void LaunchApp()
