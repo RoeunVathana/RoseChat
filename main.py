@@ -43,6 +43,7 @@ import psycopg2
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from openai import APIError, APIConnectionError, AsyncOpenAI, AuthenticationError, RateLimitError
@@ -1234,9 +1235,37 @@ PUBLIC_AI_PROVIDERS: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# Admin settings change infrequently compared with chat traffic. A short
+# process-local cache removes two PostgreSQL reads from most chat requests,
+# while the explicit invalidation below keeps dashboard changes immediate.
+ADMIN_SETTINGS_CACHE_TTL_SECONDS = max(
+    1.0,
+    float(os.getenv("ADMIN_SETTINGS_CACHE_TTL_SECONDS", "5")),
+)
+_admin_settings_cache_lock = threading.Lock()
+_ai_overrides_cache: Optional[tuple[float, Dict[str, str]]] = None
+_feature_flags_cache: Optional[tuple[float, Dict[str, Any]]] = None
+
+
+def invalidate_admin_settings_cache() -> None:
+    """Invalidate settings read caches after an administrator update."""
+    global _ai_overrides_cache, _feature_flags_cache
+    with _admin_settings_cache_lock:
+        _ai_overrides_cache = None
+        _feature_flags_cache = None
+
 
 def _read_ai_db_overrides() -> Dict[str, str]:
     """Read optional live AI provider/routing overrides stored in PostgreSQL admin_settings."""
+    global _ai_overrides_cache
+    now = time.monotonic()
+    with _admin_settings_cache_lock:
+        if (
+            _ai_overrides_cache is not None
+            and now - _ai_overrides_cache[0] < ADMIN_SETTINGS_CACHE_TTL_SECONDS
+        ):
+            return dict(_ai_overrides_cache[1])
+
     if db_pool is None:
         return {}
     keys = (
@@ -1253,7 +1282,10 @@ def _read_ai_db_overrides() -> Dict[str, str]:
     try:
         with get_db_cursor() as cur:
             cur.execute("SELECT key, value FROM admin_settings WHERE key = ANY(%s)", (list(keys),))
-            return {str(r["key"]): str(r["value"] or "").strip() for r in cur.fetchall()}
+            values = {str(r["key"]): str(r["value"] or "").strip() for r in cur.fetchall()}
+        with _admin_settings_cache_lock:
+            _ai_overrides_cache = (time.monotonic(), values)
+        return dict(values)
     except Exception:
         return {}
 
@@ -1964,6 +1996,7 @@ def serialize_support_article(row: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def get_admin_feature_flags(cur: Optional[Any] = None) -> Dict[str, Any]:
+    global _feature_flags_cache
     flags = dict(DEFAULT_ADMIN_FEATURES)
     try:
         if cur is not None:
@@ -1971,6 +2004,13 @@ def get_admin_feature_flags(cur: Optional[Any] = None) -> Dict[str, Any]:
             cur.execute("SELECT key, value FROM admin_settings")
             rows = cur.fetchall()
         else:
+            now = time.monotonic()
+            with _admin_settings_cache_lock:
+                if (
+                    _feature_flags_cache is not None
+                    and now - _feature_flags_cache[0] < ADMIN_SETTINGS_CACHE_TTL_SECONDS
+                ):
+                    return dict(_feature_flags_cache[1])
             with get_db_cursor() as local_cur:
                 ensure_admin_schema(local_cur)
                 local_cur.execute("SELECT key, value FROM admin_settings")
@@ -1983,6 +2023,9 @@ def get_admin_feature_flags(cur: Optional[Any] = None) -> Dict[str, Any]:
                     flags[k] = str(v).strip().lower() in {"1", "true", "yes", "on"}
                 else:
                     flags[k] = str(v or "")
+        if cur is None:
+            with _admin_settings_cache_lock:
+                _feature_flags_cache = (time.monotonic(), dict(flags))
     except Exception as exc:
         logger.warning("Could not load admin_settings: %s", exc)
         # Do not fail open on registration or optional feature gates when the
@@ -2412,6 +2455,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# The primary Studio page is a large self-contained HTML document. Compressing
+# responses above 1 KiB substantially reduces first-load and repeat-navigation
+# transfer time without changing the page or API contracts. Starlette skips
+# compression for clients that do not advertise gzip support.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
+
 
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
@@ -2470,7 +2519,11 @@ async def serve_landing() -> FileResponse:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="landing.html not found in application directory.",
         )
-    return FileResponse(landing_path, media_type="text/html; charset=utf-8")
+    return FileResponse(
+        landing_path,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300, must-revalidate"},
+    )
 
 
 @app.get("/admin", include_in_schema=False)
@@ -2482,7 +2535,11 @@ async def serve_admin_dashboard() -> FileResponse:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="admin.html not found in application directory.",
         )
-    return FileResponse(admin_path, media_type="text/html; charset=utf-8")
+    return FileResponse(
+        admin_path,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300, must-revalidate"},
+    )
 
 
 @app.get("/auth/login", include_in_schema=False)
@@ -2496,7 +2553,11 @@ async def serve_auth_page() -> FileResponse:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="auth.html not found in application directory.",
         )
-    return FileResponse(auth_path, media_type="text/html; charset=utf-8")
+    return FileResponse(
+        auth_path,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300, must-revalidate"},
+    )
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -5121,6 +5182,47 @@ async def chat_stream(
             """,
             (session_uuid,),
         )
+        # The model context builder keeps the first user goal plus the most
+        # recent turns. Read only that bounded window from PostgreSQL instead
+        # of transferring an entire lifetime conversation on every message.
+        # This keeps latency and memory stable for long-running sessions while
+        # preserving the exact context-selection behavior of the builder.
+        if MAX_CONTEXT_MESSAGES > 0:
+            recent_limit = max(1, MAX_CONTEXT_MESSAGES - 1)
+            cur.execute(
+                """
+                SELECT role, content
+                  FROM (
+                    (
+                        SELECT id, role, content, created_at
+                          FROM chat_messages
+                         WHERE session_id = %s
+                         ORDER BY created_at ASC, id ASC
+                         LIMIT 1
+                    )
+                    UNION
+                    (
+                        SELECT id, role, content, created_at
+                          FROM chat_messages
+                         WHERE session_id = %s
+                         ORDER BY created_at DESC, id DESC
+                         LIMIT %s
+                    )
+                  ) AS selected_messages
+                 ORDER BY created_at ASC, id ASC
+                """,
+                (session_uuid, session_uuid, recent_limit),
+            )
+        else:
+            cur.execute(
+                """
+                SELECT role, content
+                  FROM chat_messages
+                 WHERE session_id = %s
+                 ORDER BY created_at ASC, id ASC
+                """,
+                (session_uuid,),
+            )
         history_rows = cur.fetchall()
 
         # Record real usage event in PostgreSQL
@@ -6397,6 +6499,7 @@ async def admin_save_provider_config(
                 """,
                 (k, v),
             )
+    invalidate_admin_settings_cache()
 
     # Also mirror non-empty primary config to local .env when developing locally
     if not os.getenv("VERCEL") and APP_ENV != "production":
@@ -6476,6 +6579,7 @@ async def admin_select_model(
                 """,
                 (k, v),
             )
+    invalidate_admin_settings_cache()
     if not os.getenv("VERCEL") and APP_ENV != "production":
         try:
             update_env_file_vars(updates)
@@ -6599,6 +6703,7 @@ async def admin_update_config(
                     """,
                     (k, v),
                 )
+        invalidate_admin_settings_cache()
 
     return await admin_get_config(_admin)
 

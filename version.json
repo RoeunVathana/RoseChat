@@ -3,6 +3,7 @@
   "released_at": "2026-12-03",
   "title": "RoseChatAI v1.2.2 — Native RoseChatAI Windows Installer",
   "notes": [
+    "Performance improvements: gzip-compressed large responses, bounded chat-history reads, and short-lived cached admin settings with immediate invalidation",
     "Autonomous multi-step AI Agent Engine (Plan -> Act -> Self-Correct -> Verify, up to 8 steps) with 10 hardened sandboxed tools, Khmer bridge, quota enforcement & mission history controls",
     "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents in PostgreSQL",
     "Auto-New Chat when switching sidebar functions (AI Agents, Students, Images, Videos, Library, Customise)",
@@ -23,7 +24,7 @@
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "1d2cba26572c914e8509e198fda928f18f18da66abfcef080463102d0708bac7",
+    "main.py": "02f67b670303054979707befbea355ba3c4e19c3148b545b5ab0662a62b9b0d2",
     "index.html": "4a3752e35d490bddc399adebdaa47a4006b3e4816f1c30690f39f4e50a1a5f64",
     "landing.html": "57ff22a976aac57a772d143c7939d98511c373be18cfe9b63ac0fb4932321ec5",
     "auth.html": "0d2ddbd9e5c94181e33b53f8ad7ed6d35562e4152e4e0bac7007ea8bffc92a54",
