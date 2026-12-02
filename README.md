@@ -44,3 +44,13 @@ The Windows installer is Authenticode-signed when `WINDOWS_CODESIGN_PFX_BASE64`,
 
 Create a Google OAuth 2.0 **Web application** client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials). Add `https://rosechat-production.up.railway.app/api/auth/google/callback` as an Authorized redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as Railway Variables. Leave `GOOGLE_REDIRECT_URI` empty to use the public Railway URL automatically, or set it to the same exact HTTPS callback URL. Never commit or paste the client secret into source files.
 
+### Visa / Mastercard payments
+
+Paid checkout uses Stripe-hosted Checkout. The browser redirects users to Stripe to enter card details, so full card numbers and CVC values never reach RoseChat or PostgreSQL. Set these as Railway Variables (keep all secrets server-side):
+
+- `STRIPE_SECRET_KEY`: use `sk_test_...` while testing, then `sk_live_...` for real payments.
+- `STRIPE_WEBHOOK_SECRET`: the signing secret for `https://rosechat-production.up.railway.app/api/payments/stripe-webhook`.
+- `APP_BASE_URL`: the exact public HTTPS origin used for success/cancel redirects.
+
+Create a Stripe webhook endpoint for `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Plans are unlocked only after a signed Stripe event or a server-side Stripe session verification confirms payment; the browser cannot mark an order paid.
+

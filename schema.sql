@@ -204,6 +204,8 @@ CREATE TABLE IF NOT EXISTS payment_orders (
     khqr_md5        VARCHAR(64)   NOT NULL DEFAULT '',
     card_brand      VARCHAR(32)   NOT NULL DEFAULT '',
     card_last4      VARCHAR(8)    NOT NULL DEFAULT '',
+    stripe_session_id VARCHAR(255) NOT NULL DEFAULT '',
+    stripe_payment_intent_id VARCHAR(255) NOT NULL DEFAULT '',
     payer_reference VARCHAR(160)  NOT NULL DEFAULT '',
     status          VARCHAR(24)   NOT NULL DEFAULT 'pending',
     admin_note      TEXT          NOT NULL DEFAULT '',
@@ -216,3 +218,6 @@ CREATE INDEX IF NOT EXISTS idx_payment_orders_user_created
 
 CREATE INDEX IF NOT EXISTS idx_payment_orders_status_created
     ON payment_orders (status, created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_orders_stripe_session_id
+    ON payment_orders (stripe_session_id) WHERE stripe_session_id <> '';

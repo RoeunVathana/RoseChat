@@ -7902,36 +7902,21 @@
 
       <!-- Panel 2: Visa / Mastercard -->
       <div id="payVisaPanel" class="pay-card-form" style="display: none;">
-        <div>
-          <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Cardholder Name</label>
-          <input id="visaNameInput" type="text" class="form-input" placeholder="e.g., SOK DARA" autocomplete="cc-name" />
-        </div>
-        <div>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <label style="font-size: 12px; color: var(--text-secondary);">Card Number (Visa / Mastercard)</label>
-            <span id="visaBrandBadge" style="font-size: 11px; font-weight: 700; color: #60A5FA;">VISA / MC</span>
-          </div>
-          <input id="visaNumberInput" type="text" inputmode="numeric" maxlength="23" class="form-input" placeholder="4532 0151 1283 0366" autocomplete="cc-number" />
-        </div>
-        <div class="pay-card-row">
-          <div>
-            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Expiry (MM/YY)</label>
-            <input id="visaExpiryInput" type="text" maxlength="5" class="form-input" placeholder="08/28" autocomplete="cc-exp" />
-          </div>
-          <div>
-            <label style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">CVC / CVV</label>
-            <input id="visaCvcInput" type="password" inputmode="numeric" maxlength="4" class="form-input" placeholder="123" autocomplete="cc-csc" />
+        <div style="padding: 14px 15px; border: 1px solid rgba(99, 102, 241, 0.32); border-radius: 14px; background: rgba(99, 102, 241, 0.08);">
+          <div style="font-size: 14px; font-weight: 750; color: var(--text-primary);">Secure card checkout</div>
+          <div style="font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); margin-top: 6px;">
+            You will enter your Visa or Mastercard details on Stripe's secure payment page. RoseChat never receives or stores your full card number or CVC.
           </div>
         </div>
         <button id="submitVisaBtn" type="button" class="btn-primary-sm" style="height: 40px; width: 100%; margin-top: 4px;">
-          &#128274; Pay Securely with Visa / Mastercard
+          &#128274; Continue to secure card checkout
         </button>
       </div>
 
       <div id="payStatusBox" style="display: none; padding: 11px 13px; border-radius: 12px; font-size: 12.5px; line-height: 1.5;"></div>
 
       <div class="pay-shield-note">
-        &#128737; <strong>Payment Protection Active:</strong> Paid plans cannot be unlocked without a verified KHQR Bakong or Visa/Mastercard settlement. Full card numbers &amp; CVC are never stored.
+        &#128737; <strong>Payment Protection Active:</strong> Paid plans unlock only after verified KHQR Bakong or Stripe settlement. Full card numbers and CVC never enter RoseChat.
       </div>
     </div>
   </div>
@@ -9407,20 +9392,6 @@
         showToast('Copied EMVCo KHQR Bakong payload!', 'success');
       });
 
-      document.getElementById('visaNumberInput').addEventListener('input', (e) => {
-        const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
-        e.target.value = digits.replace(/(.{4})/g, '$1 ').trim();
-        const badge = document.getElementById('visaBrandBadge');
-        if (digits.startsWith('4')) badge.textContent = 'VISA ✓';
-        else if (/^(5[1-5]|2[2-7])/.test(digits)) badge.textContent = 'MASTERCARD ✓';
-        else badge.textContent = 'VISA / MC';
-      });
-
-      document.getElementById('visaExpiryInput').addEventListener('input', (e) => {
-        const d = e.target.value.replace(/\D/g, '').slice(0, 4);
-        e.target.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
-      });
-
       document.getElementById('verifyBakongBtn').addEventListener('click', async () => {
         if (!activePayOrder) return;
         const btn = document.getElementById('verifyBakongBtn');
@@ -9449,34 +9420,26 @@
       document.getElementById('submitVisaBtn').addEventListener('click', async () => {
         if (!activePayOrder) return;
         const btn = document.getElementById('submitVisaBtn');
-        const cardholder_name = document.getElementById('visaNameInput').value.trim();
-        const card_number = document.getElementById('visaNumberInput').value.trim();
-        const expiry = document.getElementById('visaExpiryInput').value.trim();
-        const cvc = document.getElementById('visaCvcInput').value.trim();
-        if (!cardholder_name || !card_number || !expiry || !cvc) {
-          showToast('Please fill in all Visa / Mastercard fields.', 'error');
-          return;
-        }
         btn.disabled = true;
-        btn.textContent = 'Validating card securely...';
+        btn.textContent = 'Opening secure Stripe checkout...';
         try {
-          const res = await apiFetch('/api/payments/submit-card', {
+          const res = await apiFetch('/api/payments/stripe-checkout', {
             method: 'POST',
-            body: JSON.stringify({ order_id: activePayOrder.id, cardholder_name, card_number, expiry, cvc }),
+            body: JSON.stringify({ order_id: activePayOrder.id }),
           });
-          if (res.usage) updateUsageUI(res.usage);
-          document.getElementById('visaNumberInput').value = '';
-          document.getElementById('visaCvcInput').value = '';
-          showPayStatus(res.message || 'Card submitted!', res.status === 'paid');
-          showToast(res.message || 'Card payment submitted!', res.status === 'paid' ? 'success' : 'info');
           if (res.status === 'paid') {
-            setTimeout(() => { closeProtectedCheckout(); renderPlansModal(); }, 1600);
+            if (res.usage) updateUsageUI(res.usage);
+            showPayStatus(res.message || 'Payment confirmed and plan activated.', true);
+            showToast(res.message || 'Payment confirmed!', 'success');
+            setTimeout(() => { closeProtectedCheckout(); renderPlansModal(); }, 1200);
+          } else if (res.checkout_url) {
+            window.location.assign(res.checkout_url);
           }
         } catch (err) {
-          showToast(err.message || 'Card validation failed.', 'error');
+          showToast(err.message || 'Could not open secure card checkout.', 'error');
         } finally {
           btn.disabled = false;
-          btn.innerHTML = '&#128274; Pay Securely with Visa / Mastercard';
+          btn.innerHTML = '&#128274; Continue to secure card checkout';
         }
       });
 
@@ -13732,6 +13695,35 @@ ${S_CLOSE}`;
       // ======================================================================
       // Initialization
       // ======================================================================
+      async function handleStripeReturn(params) {
+        const paymentResult = params.get('payment');
+        if (!paymentResult) return;
+        if (paymentResult === 'cancelled') {
+          showToast('Stripe checkout was cancelled. No payment was taken.', 'info');
+          window.history.replaceState({}, '', window.location.pathname);
+          return;
+        }
+        const sessionId = params.get('session_id');
+        if (paymentResult !== 'success' || !sessionId) return;
+        if (!state.token) {
+          showToast('Sign in again to verify your payment and activate the plan.', 'info');
+          return;
+        }
+        try {
+          const result = await apiFetch(`/api/payments/stripe-session-status?session_id=${encodeURIComponent(sessionId)}`);
+          if (result.paid) {
+            if (result.usage) updateUsageUI(result.usage);
+            showToast(result.message || 'Payment confirmed and plan activated!', 'success');
+          } else {
+            showToast(result.message || 'Payment is processing; activation will follow Stripe confirmation.', 'info');
+          }
+        } catch (err) {
+          showToast(err.message || 'Could not verify the Stripe payment yet.', 'error');
+        } finally {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+      }
+
       async function bootstrap() {
         const params = new URLSearchParams(window.location.search);
         let signedInViaGoogle = false;
@@ -13798,6 +13790,8 @@ ${S_CLOSE}`;
             openAuthModal(paramAuth);
           }
         }
+
+        await handleStripeReturn(params);
 
         if (paramPrompt) {
           els.messageInput.value = paramPrompt;

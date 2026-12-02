@@ -39,7 +39,7 @@ import bcrypt
 import jwt
 import psycopg2
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -6027,12 +6027,12 @@ class CreatePaymentOrderRequest(BaseModel):
     payment_method: str = Field(default="khqr_bakong")  # "khqr_bakong" or "visa_card"
 
 
-class SubmitCardPaymentRequest(BaseModel):
+class CreateStripeCheckoutRequest(BaseModel):
     order_id: str = Field(..., min_length=10, max_length=64)
-    cardholder_name: str = Field(..., min_length=2, max_length=120)
-    card_number: str = Field(..., min_length=13, max_length=24)
-    expiry: str = Field(..., min_length=4, max_length=7)
-    cvc: str = Field(..., min_length=3, max_length=4)
+
+
+class StripeSessionStatusRequest(BaseModel):
+    session_id: str = Field(..., min_length=8, max_length=255)
 
 
 class SubmitBakongReceiptRequest(BaseModel):
@@ -6087,6 +6087,8 @@ def ensure_payments_schema(cur: Any) -> None:
             khqr_md5        VARCHAR(64)   NOT NULL DEFAULT '',
             card_brand      VARCHAR(32)   NOT NULL DEFAULT '',
             card_last4      VARCHAR(8)    NOT NULL DEFAULT '',
+            stripe_session_id VARCHAR(255) NOT NULL DEFAULT '',
+            stripe_payment_intent_id VARCHAR(255) NOT NULL DEFAULT '',
             payer_reference VARCHAR(160)  NOT NULL DEFAULT '',
             status          VARCHAR(24)   NOT NULL DEFAULT 'pending',
             admin_note      TEXT          NOT NULL DEFAULT '',
@@ -6098,6 +6100,13 @@ def ensure_payments_schema(cur: Any) -> None:
         CREATE INDEX IF NOT EXISTS idx_payment_orders_status_created
             ON payment_orders (status, created_at DESC);
         """
+    )
+    # Safe in-place migration for databases created before Stripe Checkout support.
+    cur.execute("ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS stripe_session_id VARCHAR(255) NOT NULL DEFAULT ''")
+    cur.execute("ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS stripe_payment_intent_id VARCHAR(255) NOT NULL DEFAULT ''")
+    cur.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_orders_stripe_session_id "
+        "ON payment_orders (stripe_session_id) WHERE stripe_session_id <> ''"
     )
 
 
@@ -6162,6 +6171,9 @@ def get_payment_gateway_config(include_secrets: bool = False) -> Dict[str, Any]:
     except ValueError:
         env_rate = 4100
 
+    stripe_secret = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    stripe_webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+
     cfg: Dict[str, Any] = {
         "bakong_account_id": os.getenv("BAKONG_ACCOUNT_ID", "rosechatai@aba").strip() or "rosechatai@aba",
         "bakong_merchant_name": os.getenv("BAKONG_MERCHANT_NAME", "RoseChatAI").strip() or "RoseChatAI",
@@ -6181,7 +6193,9 @@ def get_payment_gateway_config(include_secrets: bool = False) -> Dict[str, Any]:
         "registration_fee": env_fee,
         "registration_currency": (os.getenv("REGISTRATION_CURRENCY", "USD").strip().upper() or "USD"),
         "password_reset_otp_expires_minutes": env_otp_exp,
-        "stripe_configured": bool(os.getenv("STRIPE_SECRET_KEY", "").strip()),
+        "stripe_configured": bool(stripe_secret),
+        "stripe_webhook_configured": bool(stripe_webhook_secret),
+        "stripe_mode": "test" if stripe_secret.startswith("sk_test_") else ("live" if stripe_secret else "unconfigured"),
     }
 
     setting_keys = (
@@ -6249,6 +6263,79 @@ def get_payment_gateway_config(include_secrets: bool = False) -> Dict[str, Any]:
     if not include_secrets:
         cfg.pop("bakong_api_token", None)
     return cfg
+
+
+def _public_app_url(request: Optional[Request] = None) -> str:
+    """Return the HTTPS origin used by Stripe for success and cancel redirects."""
+    configured = (os.getenv("APP_BASE_URL", "").strip() or os.getenv("PUBLIC_APP_URL", "").strip()).rstrip("/")
+    if configured:
+        return configured
+    if request is not None:
+        forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
+        forwarded_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+        scheme = forwarded_proto or request.url.scheme
+        host = forwarded_host or request.url.netloc
+        if host:
+            return f"{scheme}://{host}".rstrip("/")
+    return ""
+
+
+def _stripe_api_request(method: str, path: str, params: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Call Stripe's API without accepting or handling raw card data in RoseChat."""
+    secret = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    if not secret:
+        raise RuntimeError("Stripe Checkout is not configured. Set STRIPE_SECRET_KEY in Railway Variables.")
+
+    url = f"https://api.stripe.com{path}"
+    data = None
+    if params is not None:
+        items = list(params.items()) if isinstance(params, Mapping) else list(params)
+        data = urllib.parse.urlencode(items, doseq=True).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "Authorization": f"Bearer {secret}",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+            "User-Agent": "RoseChatAI/1.3.0",
+        },
+        method=method.upper(),
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return json.loads(raw or "{}")
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")[:500]
+        try:
+            detail = json.loads(raw).get("error", {}).get("message") or raw
+        except Exception:
+            detail = raw or str(exc.reason)
+        raise RuntimeError(f"Stripe API returned HTTP {exc.code}: {detail}") from exc
+
+
+def _verify_stripe_signature(payload: bytes, signature_header: str, secret: str) -> bool:
+    """Verify Stripe-Signature using the raw webhook body and a constant-time compare."""
+    timestamp = ""
+    signatures: List[str] = []
+    for item in (signature_header or "").split(","):
+        key, _, value = item.strip().partition("=")
+        if key == "t":
+            timestamp = value
+        elif key == "v1" and value:
+            signatures.append(value)
+    if not timestamp or not signatures:
+        return False
+    try:
+        signed_at = int(timestamp)
+    except ValueError:
+        return False
+    if abs(datetime.now(timezone.utc).timestamp() - signed_at) > 300:
+        return False
+    signed_payload = f"{timestamp}.".encode("utf-8") + payload
+    expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expected, candidate) for candidate in signatures)
 
 
 def build_bakong_khqr_payload(
@@ -6396,12 +6483,57 @@ def _serialize_payment_order(row: Mapping[str, Any]) -> Dict[str, Any]:
         "khqr_md5": row["khqr_md5"],
         "card_brand": row["card_brand"],
         "card_last4": row["card_last4"],
+        "stripe_session_id": row.get("stripe_session_id", ""),
         "payer_reference": row["payer_reference"],
         "status": row["status"],
         "admin_note": row["admin_note"],
         "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
         "verified_at": row["verified_at"].isoformat() if row.get("verified_at") else None,
     }
+
+
+def _mark_stripe_order_paid(order_uuid: uuid.UUID, session: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    """Fulfill a Stripe Checkout order exactly once after Stripe confirms payment."""
+    session_id = str(session.get("id") or "").strip()
+    if not session_id:
+        return None
+    payment_intent = session.get("payment_intent")
+    if isinstance(payment_intent, Mapping):
+        payment_intent = payment_intent.get("id")
+    payment_intent_id = str(payment_intent or "").strip()
+
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND stripe_session_id = %s FOR UPDATE",
+            (order_uuid, session_id),
+        )
+        order = cur.fetchone()
+        if not order:
+            return None
+        if order["status"] == "paid":
+            return {"order": _serialize_payment_order(order), "usage": compute_user_usage(cur, str(order["user_id"]))}
+
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET payment_method = 'visa_card',
+                   status = 'paid',
+                   stripe_payment_intent_id = %s,
+                   payer_reference = %s,
+                   verified_at = NOW(),
+                   admin_note = 'Verified by Stripe Checkout webhook'
+             WHERE id = %s
+            RETURNING *
+            """,
+            (payment_intent_id, f"Stripe Checkout {order['order_ref']}", order_uuid),
+        )
+        paid_order = cur.fetchone()
+        usage = _apply_paid_order_benefits(cur, paid_order) if paid_order else compute_user_usage(cur, str(order["user_id"]))
+        return {
+            "order": _serialize_payment_order(paid_order) if paid_order else _serialize_payment_order(order),
+            "usage": usage,
+        }
 
 
 @app.get("/api/payments/orders")
@@ -6514,39 +6646,20 @@ async def create_payment_order(
     }
 
 
-@app.post("/api/payments/submit-card")
-async def submit_visa_card_payment(
-    payload: SubmitCardPaymentRequest,
+@app.post("/api/payments/stripe-checkout", status_code=status.HTTP_201_CREATED)
+async def create_stripe_checkout(
+    payload: CreateStripeCheckoutRequest,
+    request: Request,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    """Validate Visa/Mastercard securely (Luhn + expiry + CVC, PCI-safe masked storage)."""
-    digits = re.sub(r"\D", "", payload.card_number)
-    if not _luhn_check(digits):
-        raise HTTPException(status_code=400, detail="Invalid Visa / Mastercard number (failed security check).")
-
-    brand = _detect_card_brand(digits)
-    if brand not in {"Visa", "Mastercard"}:
-        raise HTTPException(status_code=400, detail="Only Visa and Mastercard cards are accepted.")
-
-    exp_clean = payload.expiry.replace(" ", "")
-    m_exp = re.match(r"^(0[1-9]|1[0-2])/?(\d{2}|\d{4})$", exp_clean)
-    if not m_exp:
-        raise HTTPException(status_code=400, detail="Invalid expiry date. Use MM/YY format.")
-    exp_month = int(m_exp.group(1))
-    exp_year = int(m_exp.group(2))
-    if exp_year < 100:
-        exp_year += 2000
-    now = datetime.now(timezone.utc)
-    if (exp_year, exp_month) < (now.year, now.month):
-        raise HTTPException(status_code=400, detail="This card is expired.")
-
-    if not re.fullmatch(r"\d{3,4}", payload.cvc.strip()):
-        raise HTTPException(status_code=400, detail="Invalid 3 or 4 digit CVC security code.")
+    """Create a Stripe-hosted card checkout; raw PAN/CVC never enters this application."""
+    if not os.getenv("STRIPE_SECRET_KEY", "").strip():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Visa card checkout is not configured yet. Set STRIPE_SECRET_KEY in Railway Variables.",
+        )
 
     order_uuid = parse_uuid(payload.order_id)
-    last4 = digits[-4:]
-    payer_ref = f"{brand} •••• {last4} ({payload.cardholder_name.strip()[:40]})"
-
     with get_db_cursor() as cur:
         ensure_payments_schema(cur)
         cur.execute(
@@ -6554,39 +6667,185 @@ async def submit_visa_card_payment(
             (order_uuid, current_user["id"]),
         )
         order = cur.fetchone()
-        if not order:
-            raise HTTPException(status_code=404, detail="Payment order not found.")
-        if order["status"] == "paid":
-            usage = compute_user_usage(cur, current_user["id"])
-            return {"status": "paid", "message": "Order already paid and activated!", "order": _serialize_payment_order(order), "usage": usage}
+    if not order:
+        raise HTTPException(status_code=404, detail="Payment order not found.")
+    if order["status"] == "paid":
+        return {"status": "paid", "message": "Order already paid and activated.", "order": _serialize_payment_order(order)}
 
-        # Record PCI-safe masked card authorization for merchant verification (never stores full PAN or CVC!)
+    base_url = _public_app_url(request)
+    if not base_url:
+        raise HTTPException(status_code=503, detail="APP_BASE_URL is required for secure Stripe redirects.")
+
+    # Reuse an active session when possible so repeated clicks cannot create duplicate charges.
+    existing_session_id = str(order.get("stripe_session_id") or "").strip()
+    if existing_session_id:
+        try:
+            existing = await asyncio.to_thread(
+                _stripe_api_request,
+                "GET",
+                f"/v1/checkout/sessions/{urllib.parse.quote(existing_session_id, safe='')}",
+            )
+            if existing.get("payment_status") == "paid":
+                paid = _mark_stripe_order_paid(order_uuid, existing)
+                if paid:
+                    return {"status": "paid", "message": "Payment confirmed and plan activated.", **paid}
+            if existing.get("status") != "expired" and existing.get("url"):
+                return {
+                    "status": "pending",
+                    "checkout_url": existing["url"],
+                    "session_id": existing_session_id,
+                    "order": _serialize_payment_order(order),
+                }
+        except Exception as exc:
+            logger.info("Existing Stripe Checkout session could not be reused: %s", exc)
+
+    amount_cents = int(round(float(order["amount_usd"] or 0) * 100))
+    if amount_cents <= 0:
+        raise HTTPException(status_code=400, detail="This payment order has an invalid amount.")
+    checkout_params: List[tuple[str, Any]] = [
+        ("mode", "payment"),
+        ("payment_method_types[0]", "card"),
+        ("line_items[0][price_data][currency]", "usd"),
+        ("line_items[0][price_data][unit_amount]", str(amount_cents)),
+        ("line_items[0][price_data][product_data][name]", str(order["target_label"])),
+        ("line_items[0][quantity]", "1"),
+        ("success_url", f"{base_url}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}"),
+        ("cancel_url", f"{base_url}/?payment=cancelled&order_id={urllib.parse.quote(str(order_uuid))}"),
+        ("client_reference_id", str(order["order_ref"])),
+        ("metadata[order_id]", str(order_uuid)),
+        ("metadata[order_ref]", str(order["order_ref"])),
+        ("metadata[user_id]", str(current_user["id"])),
+        ("metadata[target_type]", str(order["target_type"])),
+        ("metadata[target_key]", str(order["target_key"])),
+        ("locale", "auto"),
+    ]
+    email = str(current_user.get("email") or "").strip()
+    if email:
+        checkout_params.append(("customer_email", email))
+
+    try:
+        session = await asyncio.to_thread(_stripe_api_request, "POST", "/v1/checkout/sessions", checkout_params)
+    except Exception as exc:
+        logger.exception("Stripe Checkout session creation failed")
+        raise HTTPException(status_code=502, detail="Could not open secure Visa checkout. Please try again.") from exc
+
+    session_id = str(session.get("id") or "").strip()
+    checkout_url = str(session.get("url") or "").strip()
+    if not session_id or not checkout_url:
+        raise HTTPException(status_code=502, detail="Stripe returned an incomplete checkout session.")
+
+    with get_db_cursor() as cur:
         cur.execute(
             """
             UPDATE payment_orders
                SET payment_method = 'visa_card',
-                   card_brand = %s,
-                   card_last4 = %s,
-                   payer_reference = %s,
-                   status = 'submitted'
-             WHERE id = %s
+                   stripe_session_id = %s,
+                   status = 'pending',
+                   admin_note = 'Stripe Checkout session created'
+             WHERE id = %s AND user_id = %s
             RETURNING *
             """,
-            (brand, last4, payer_ref, order_uuid),
+            (session_id, order_uuid, current_user["id"]),
         )
         updated = cur.fetchone()
 
-    if not updated:
-        raise HTTPException(status_code=500, detail="Could not update card payment order.")
+    return {
+        "status": "pending",
+        "checkout_url": checkout_url,
+        "session_id": session_id,
+        "order": _serialize_payment_order(updated or order),
+    }
+
+
+@app.get("/api/payments/stripe-session-status")
+async def stripe_session_status(
+    session_id: str = Query(..., min_length=8, max_length=255),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Confirm the return page without trusting the browser to mark an order paid."""
+    session_id = session_id.strip()
+    if not session_id.startswith("cs_"):
+        raise HTTPException(status_code=400, detail="Invalid Stripe Checkout session.")
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE stripe_session_id = %s AND user_id = %s",
+            (session_id, current_user["id"]),
+        )
+        order = cur.fetchone()
+    if not order:
+        raise HTTPException(status_code=404, detail="Payment order not found.")
+    if order["status"] == "paid":
+        return {"status": "paid", "paid": True, "message": "Payment confirmed and plan activated.", "order": _serialize_payment_order(order)}
+
+    try:
+        session = await asyncio.to_thread(
+            _stripe_api_request,
+            "GET",
+            f"/v1/checkout/sessions/{urllib.parse.quote(session_id, safe='')}",
+        )
+    except Exception as exc:
+        logger.warning("Stripe return status check failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Could not verify the Stripe payment yet.") from exc
+
+    if session.get("payment_status") == "paid":
+        fulfilled = _mark_stripe_order_paid(uuid.UUID(str(order["id"])), session)
+        if fulfilled:
+            return {
+                "status": "paid",
+                "paid": True,
+                "message": "Payment confirmed and plan activated.",
+                **fulfilled,
+            }
 
     return {
-        "status": "submitted",
-        "message": (
-            f"{brand} card ending in {last4} validated and submitted (Ref: {updated['order_ref']}). "
-            "Your paid plan will unlock immediately once payment settlement is confirmed by the Admin Dashboard."
-        ),
-        "order": _serialize_payment_order(updated),
+        "status": str(order["status"]),
+        "paid": False,
+        "message": "Payment is still processing. We will activate the plan after Stripe confirms settlement.",
+        "order": _serialize_payment_order(order),
     }
+
+
+@app.post("/api/payments/stripe-webhook")
+async def stripe_webhook(request: Request) -> JSONResponse:
+    """Fulfill Stripe payments from signed server-to-server events."""
+    secret = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+    body = await request.body()
+    signature = request.headers.get("stripe-signature", "")
+    if not secret:
+        return JSONResponse({"received": False, "error": "Stripe webhook is not configured."}, status_code=503)
+    if not _verify_stripe_signature(body, signature, secret):
+        return JSONResponse({"received": False, "error": "Invalid Stripe webhook signature."}, status_code=400)
+    try:
+        event = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JSONResponse({"received": False, "error": "Invalid webhook payload."}, status_code=400)
+
+    event_type = str(event.get("type") or "")
+    if event_type in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
+        session = ((event.get("data") or {}).get("object") or {})
+        if session.get("payment_status") == "paid" or event_type.endswith("async_payment_succeeded"):
+            metadata = session.get("metadata") or {}
+            order_id = str(metadata.get("order_id") or "").strip()
+            if order_id:
+                try:
+                    fulfilled = _mark_stripe_order_paid(uuid.UUID(order_id), session)
+                    if not fulfilled:
+                        logger.warning("Stripe webhook did not match an order: %s", order_id)
+                except (ValueError, TypeError):
+                    logger.warning("Stripe webhook contained an invalid order id")
+    return JSONResponse({"received": True})
+
+
+@app.post("/api/payments/submit-card")
+async def submit_visa_card_payment(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Reject the legacy raw-card route so old clients cannot send PAN/CVC to RoseChat."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Direct card entry is disabled. Use the secure Stripe Checkout button.",
+    )
 
 
 @app.post("/api/payments/poll-bakong")

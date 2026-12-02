@@ -1886,6 +1886,7 @@ u<html lang="en">
           return '<span class="badge badge-purple">Pending Scan</span>';
         };
         const bakongLive = Boolean(gw.bakong_api_enabled && gw.has_bakong_api_token);
+        const stripeLive = Boolean(gw.stripe_configured && gw.stripe_webhook_configured);
         adminContent.innerHTML = `
           <div class="section-wrap">
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:4px;">
@@ -1905,6 +1906,12 @@ u<html lang="en">
                 <div style="font-size:12px;color:var(--text-sec);">NBC Bakong Open API</div>
                 <div style="margin-top:6px;">
                   <span class="badge ${bakongLive ? 'badge-green' : 'badge-amber'}">${bakongLive ? '● Live Auto-Verify ON' : '○ Disabled / No Token'}</span>
+                </div>
+              </div>
+              <div class="card" style="padding:14px 16px;">
+                <div style="font-size:12px;color:var(--text-sec);">Stripe Visa / Mastercard</div>
+                <div style="margin-top:6px;">
+                  <span class="badge ${stripeLive ? 'badge-green' : 'badge-amber'}">${stripeLive ? `● Checkout ${esc(gw.stripe_mode || 'live')} + webhook ON` : '○ Configure Railway keys'}</span>
                 </div>
               </div>
             </div>
@@ -2025,7 +2032,7 @@ u<html lang="en">
               <div class="card-head">
                 <div>
                   <div class="card-title">Payment Verification Queue (${orders.length})</div>
-                  <div class="card-sub">Check live via NBC Bakong Open API or approve/reject manually — approved orders unlock instantly</div>
+                  <div class="card-sub">Stripe orders unlock from signed webhooks; Bakong orders can be checked live or approved manually</div>
                 </div>
                 <button id="refreshPaymentsBtn" type="button" class="btn btn-sm">Refresh Queue</button>
               </div>
