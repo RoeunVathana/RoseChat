@@ -68,6 +68,7 @@ namespace NebulaDeskSetup
         private string _pythonPrefixArguments = "";
         private bool _isUpgrade = false;
         private bool _isBusy = false;
+        private string _runtimeNotice = "";
 
         public InstallerForm()
         {
@@ -163,6 +164,7 @@ namespace NebulaDeskSetup
                 Text = "This wizard will install or safely upgrade NebulaDesk on any PC drive you choose.\r\n\r\n" +
                        "• Multi-language AI Chat, Studio Hubs & Admin Console (/admin)\r\n" +
                        "• Local Ollama GPU support + Markdown-safe Khmer Neural Bridge\r\n" +
+                        "• Hosted Railway mode works even when Python, PostgreSQL, or Ollama is not installed\r\n" +
                        "• Safe Update Guarantee: Your .env, PostgreSQL database, accounts, chats,\r\n" +
                        "  and notebooks are NEVER deleted when updating to a new version.",
                 ForeColor = Color.FromArgb(204, 210, 226),
@@ -594,6 +596,7 @@ namespace NebulaDeskSetup
                         "NebulaDesk AI Studio v" + APP_VERSION + " is ready!\r\n\r\n" +
                         "• Installed Location:  " + _installDir + "\r\n" +
                         "• User Data Safety:    .env, PostgreSQL database, chats & notebooks preserved.\r\n" +
+                        _runtimeNotice +
                         "• Auto-Update Ready:   Future versions will alert you right inside the app.\r\n\r\n" +
                         "Click 'Launch NebulaDesk' below to open your AI Studio now.";
                     ShowStep(3);
@@ -697,25 +700,37 @@ namespace NebulaDeskSetup
                 Log("      Kept existing .env untouched (all your credentials & settings preserved).");
             }
 
-            // Setup or reuse Python .venv
-            SetProgress(50, "Checking Python virtual environment...");
-            var venvPython = Path.Combine(_installDir, ".venv", "Scripts", "python.exe");
-            if (!File.Exists(venvPython))
+            // Local Python/Ollama mode is optional. If Python or dependency
+            // installation is unavailable, finish the installation anyway so
+            // the launcher can open the hosted Railway app securely.
+            try
             {
-                ResolvePythonLauncher();
-                Log("[2/4] Creating Python virtual environment (.venv)...");
-                RunPython("-m venv .venv", _installDir);
-            }
-            else
-            {
-                Log("[2/4] Existing .venv detected — reusing cleanly.");
-            }
+                SetProgress(50, "Checking Python virtual environment...");
+                var venvPython = Path.Combine(_installDir, ".venv", "Scripts", "python.exe");
+                if (!File.Exists(venvPython))
+                {
+                    ResolvePythonLauncher();
+                    Log("[2/4] Creating Python virtual environment (.venv)...");
+                    RunPython("-m venv .venv", _installDir);
+                }
+                else
+                {
+                    Log("[2/4] Existing .venv detected — reusing cleanly.");
+                }
 
-            SetProgress(72, "Installing / updating Python dependencies...");
-            Log("[3/4] Installing dependencies from requirements.txt...");
-            RunProcess(venvPython, "-m pip install --upgrade pip -q", _installDir);
-            RunProcess(venvPython, "-m pip install -r requirements.txt -q", _installDir);
-            Log("      Dependencies ready.");
+                SetProgress(72, "Installing / updating Python dependencies...");
+                Log("[3/4] Installing dependencies from requirements.txt...");
+                RunProcess(venvPython, "-m pip install --upgrade pip -q", _installDir);
+                RunProcess(venvPython, "-m pip install -r requirements.txt -q", _installDir);
+                Log("      Local runtime dependencies ready.");
+                _runtimeNotice = "• Local runtime: Python dependencies are ready.\r\n";
+            }
+            catch (Exception ex)
+            {
+                _runtimeNotice = "• Hosted mode: Ready; local Python setup was skipped.\r\n";
+                Log("[Hosted mode] Local Python setup skipped: " + ex.Message);
+                SetProgress(80, "Local runtime unavailable; continuing with hosted mode...");
+            }
 
             // Shortcuts
             SetProgress(92, "Updating Desktop & Start Menu shortcuts...");

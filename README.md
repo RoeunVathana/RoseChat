@@ -11,6 +11,7 @@ A full-stack, local-first AI chat, multi-language project builder, live web look
 - **Serverless-ready runtime**: PostgreSQL and Redis connection pools are capped through environment variables, Redis-backed rate limiting is shared across replicas, and `/api/health` reports database, Redis, AI, and serverless status.
 - **3D Interactive Landing Page (`/`) & Native Windows `.exe` Installer**: Three.js interactive 3D voxel developer desk, EN/Khmer toggle, and a native C# Windows setup executable (`dist/NebulaDesk_1.2.2_x64-setup.exe`).
 - **Hosted first-run fallback**: The Windows launcher opens the hosted Railway app when local PostgreSQL or AI configuration is unavailable; private provider keys remain server-side and developers can force local mode with `NEBULA_DESK_USE_CLOUD=0`.
+- **Hosted-first installation**: The Windows wizard can finish without Python, PostgreSQL, or Ollama; those tools are optional for local mode, while the hosted Railway app remains available immediately.
 
 ## Quick Start
 
