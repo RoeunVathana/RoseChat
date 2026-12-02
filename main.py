@@ -5503,7 +5503,7 @@ class CreateAgentRequest(BaseModel):
     accent: str = Field(default="#7C3AED", max_length=24)
     system_prompt: str = Field(default="", max_length=4000)
     tools: List[str] = Field(default_factory=lambda: ["web_search", "run_python"])
-    max_steps: int = Field(default=5, ge=1, le=6)
+    max_steps: int = Field(default=5, ge=1, le=8)
 
 
 class UpdateAgentRequest(BaseModel):
@@ -5513,13 +5513,13 @@ class UpdateAgentRequest(BaseModel):
     accent: Optional[str] = Field(default=None, max_length=24)
     system_prompt: Optional[str] = Field(default=None, max_length=4000)
     tools: Optional[List[str]] = None
-    max_steps: Optional[int] = Field(default=None, ge=1, le=6)
+    max_steps: Optional[int] = Field(default=None, ge=1, le=8)
 
 
 class AgentRunRequest(BaseModel):
     agent_id: str = Field(default="builtin_coder", max_length=80)
     goal: str = Field(..., min_length=2, max_length=6000)
-    max_steps: Optional[int] = Field(default=None, ge=1, le=6)
+    max_steps: Optional[int] = Field(default=None, ge=1, le=8)
     model_profile: Optional[str] = Field(default="auto")
 
 
@@ -5589,7 +5589,7 @@ def _serialize_custom_agent(row: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def _run_sandboxed_python(code: str) -> str:
-    """Execute safe Python code in a short-lived isolated subprocess for agent verification."""
+    """Execute safe Python code in a hardened, secret-free isolated subprocess for agent verification."""
     import ast as _ast
     import subprocess as _sub
     import sys as _sys
@@ -5598,16 +5598,26 @@ def _run_sandboxed_python(code: str) -> str:
     code_str = (code or "").strip()
     if not code_str:
         return "Error: Empty Python code."
-    if len(code_str) > 8000:
-        return "Error: Code exceeds 8,000-character sandbox limit."
+    if len(code_str) > 10000:
+        return "Error: Code exceeds 10,000-character sandbox limit."
 
-    # AST safety guard: block destructive system/network/file escapes
-    blocked_modules = {
-        "os", "sys", "subprocess", "shutil", "socket", "http", "urllib",
-        "requests", "pathlib", "ctypes", "importlib", "multiprocessing",
-        "threading", "signal", "webbrowser", "winreg", "pty",
+    # Strict allowlist of pure-computation standard library modules (blocks os, sys, socket, psycopg2, etc.)
+    allowed_modules = {
+        "math", "cmath", "statistics", "json", "re", "datetime", "decimal",
+        "fractions", "collections", "itertools", "functools", "random", "string",
+        "csv", "io", "hashlib", "base64", "heapq", "bisect", "operator",
+        "textwrap", "uuid", "copy", "dataclasses", "typing", "enum", "time", "calendar",
     }
-    blocked_calls = {"eval", "exec", "compile", "__import__", "open", "input"}
+    blocked_calls = {
+        "eval", "exec", "compile", "__import__", "open", "input",
+        "getattr", "setattr", "delattr", "globals", "locals", "vars", "breakpoint", "help",
+    }
+    blocked_dunders = {
+        "__class__", "__base__", "__bases__", "__subclasses__", "__mro__",
+        "__builtins__", "__globals__", "__code__", "__closure__", "__import__",
+        "__loader__", "__spec__", "__dict__", "__getattribute__", "__reduce__",
+        "__reduce_ex__", "__init_subclass__",
+    }
     try:
         tree = _ast.parse(code_str)
     except SyntaxError as exc:
@@ -5617,38 +5627,56 @@ def _run_sandboxed_python(code: str) -> str:
         if isinstance(node, _ast.Import):
             for alias in node.names:
                 root_mod = alias.name.split(".")[0]
-                if root_mod in blocked_modules:
-                    return f"Sandbox blocked import '{root_mod}'. Allowed: math, statistics, json, re, datetime, decimal, collections, itertools, random."
+                if root_mod not in allowed_modules:
+                    return (
+                        f"Sandbox blocked import '{root_mod}'. Allowed pure modules: "
+                        "math, statistics, json, re, datetime, decimal, collections, itertools, random, csv, hashlib."
+                    )
         elif isinstance(node, _ast.ImportFrom):
             root_mod = (node.module or "").split(".")[0]
-            if root_mod in blocked_modules:
+            if root_mod not in allowed_modules:
                 return f"Sandbox blocked import from '{root_mod}'."
+        elif isinstance(node, _ast.Attribute):
+            if node.attr in blocked_dunders:
+                return f"Sandbox blocked unsafe attribute '{node.attr}'."
+        elif isinstance(node, _ast.Name):
+            if node.id in blocked_dunders or node.id == "__builtins__":
+                return f"Sandbox blocked unsafe identifier '{node.id}'."
         elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
             if node.func.id in blocked_calls:
                 return f"Sandbox blocked call '{node.func.id}()'."
 
-    with _tmp.TemporaryDirectory(prefix="nebula_agent_py_") as tdir:
+    # Scrubbed environment: NEVER pass .env secrets (DB password, JWT, Stripe, Bakong, API keys) to child process
+    safe_env: Dict[str, str] = {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+    for keep_var in ("SYSTEMROOT", "WINDIR", "PATH"):
+        if os.environ.get(keep_var):
+            safe_env[keep_var] = os.environ[keep_var]
+
+    with _tmp.TemporaryDirectory(prefix="rosechat_agent_py_") as tdir:
         script_file = Path(tdir) / "agent_script.py"
         script_file.write_text(code_str, encoding="utf-8")
         try:
             proc = _sub.run(
                 [_sys.executable, "-I", str(script_file)],
                 cwd=tdir,
+                env=safe_env,
                 capture_output=True,
                 text=True,
-                timeout=8,
+                timeout=10,
             )
         except _sub.TimeoutExpired:
-            return "Error: Python execution timed out after 8 seconds."
+            return "Error: Python execution timed out after 10 seconds."
         out = (proc.stdout or "").strip()
         err = (proc.stderr or "").strip()
         parts: List[str] = []
         if out:
-            parts.append(f"STDOUT:\n{out[:3500]}")
+            parts.append(f"STDOUT:\n{out[:3800]}")
         if err:
-            parts.append(f"STDERR:\n{err[:1500]}")
+            parts.append(f"STDERR:\n{err[:1600]}")
+        if proc.returncode != 0 and not err:
+            parts.append(f"Error: Process exited with non-zero code {proc.returncode}.")
         if not parts:
-            parts.append(f"(Executed cleanly with exit code {proc.returncode}, no stdout — tip: use print() to output results.)")
+            parts.append("(Executed cleanly with exit code 0, no stdout — tip: use print() to output results.)")
         return "\n\n".join(parts)
 
 
@@ -5888,28 +5916,27 @@ def _execute_agent_tool_sync(
 
 
 def _parse_agent_step_json(raw_text: str) -> Optional[Dict[str, Any]]:
-    """Extract a JSON object from an LLM agent step (tolerates markdown fences & surrounding prose)."""
+    """Extract a JSON object from an LLM agent step (tolerates markdown fences, trailing commas, and control chars)."""
     txt = (raw_text or "").strip()
     if not txt:
         return None
-    # Try fenced ```json block first
-    fence_m = re.search(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", txt, re.I)
     candidates: List[str] = []
+    fence_m = re.search(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", txt, re.I)
     if fence_m:
         candidates.append(fence_m.group(1))
-    # Also try outer braces
     first_b = txt.find("{")
     last_b = txt.rfind("}")
     if first_b != -1 and last_b > first_b:
         candidates.append(txt[first_b : last_b + 1])
 
     for cand in candidates:
-        try:
-            obj = json.loads(cand)
-            if isinstance(obj, dict) and ("tool" in obj or "final_answer" in obj):
-                return obj
-        except Exception:
-            continue
+        for attempt in (cand, re.sub(r",\s*([}\]])", r"\1", cand)):
+            try:
+                obj = json.loads(attempt, strict=False)
+                if isinstance(obj, dict) and ("tool" in obj or "final_answer" in obj):
+                    return obj
+            except Exception:
+                continue
     return None
 
 
@@ -6226,6 +6253,24 @@ async def delete_custom_ai_agent(
     return {"deleted": True, "id": str(deleted["id"])}
 
 
+@app.delete("/api/agents/runs/{run_id}")
+async def delete_agent_run(
+    run_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    run_uuid = parse_uuid(run_id)
+    with get_db_cursor() as cur:
+        ensure_agents_schema(cur)
+        cur.execute(
+            "DELETE FROM agent_runs WHERE id = %s AND user_id = %s RETURNING id",
+            (run_uuid, current_user["id"]),
+        )
+        deleted = cur.fetchone()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Agent mission run not found.")
+    return {"deleted": True, "id": str(deleted["id"])}
+
+
 @app.post("/api/agent/run")
 @limiter.limit(CHAT_RATE_LIMIT)
 async def run_autonomous_ai_agent(
@@ -6234,9 +6279,22 @@ async def run_autonomous_ai_agent(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> StreamingResponse:
     """
-    Execute an Autonomous Multi-Step AI Agent (Plan -> Tool Call -> Observe -> Final Answer)
-    with real sandboxed tools and live SSE progress streaming.
+    Execute an Autonomous Multi-Step AI Agent (Plan -> Act -> Self-Correct -> Synthesize)
+    with hardened sandboxed tools, Khmer bilingual bridge, plan quota enforcement,
+    duplicate-call prevention, and live SSE progress streaming.
     """
+    admin_flags = get_admin_feature_flags()
+    if admin_flags.get("maintenance_mode", False) and not current_user.get("is_admin", False):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI Studio is currently in maintenance mode. Please try again shortly.",
+        )
+    if not admin_flags.get("feature_ai_agents", True) and not current_user.get("is_admin", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Autonomous AI Agents are currently disabled by the administrator.",
+        )
+
     ai_client, configured_model = get_ai_client()
 
     user_id = str(current_user["id"])
@@ -6269,9 +6327,82 @@ async def run_autonomous_ai_agent(
         agent_cfg = BUILTIN_AI_AGENTS[0]
 
     allowed_tools: List[str] = _sanitize_agent_tools(agent_cfg.get("tools"))
-    max_steps = min(6, max(1, int(payload.max_steps or agent_cfg.get("max_steps") or 5)))
+    if not admin_flags.get("feature_web_search", True):
+        allowed_tools = [t for t in allowed_tools if t not in {"web_search", "fetch_url"}]
+    if not admin_flags.get("feature_image_gen", True):
+        allowed_tools = [t for t in allowed_tools if t != "generate_image"]
+    if not allowed_tools:
+        allowed_tools = ["run_python"]
+
+    max_steps = min(8, max(1, int(payload.max_steps or agent_cfg.get("max_steps") or 5)))
     exec_plan = resolve_model_execution(payload.model_profile, "medium", goal, "project", configured_model)
     active_model = str(exec_plan.get("model") or configured_model)
+    agent_cost_units = 2
+
+    # Enforce live plan quota / credit fallback before launching multi-step mission
+    usage_event_id: Optional[int] = None
+    used_credit = False
+    updated_usage: Optional[Dict[str, Any]] = None
+    with get_db_cursor() as cur:
+        current_usage = compute_user_usage(cur, user_id)
+        over_limit = (
+            current_usage["five_hour_used"] + agent_cost_units > current_usage["five_hour_limit"]
+            or current_usage["weekly_used"] + agent_cost_units > current_usage["weekly_limit"]
+        )
+        if over_limit:
+            if current_usage["credits"] > 0:
+                cur.execute(
+                    "UPDATE users SET credits = credits - 1 WHERE id = %s AND credits > 0",
+                    (user_id,),
+                )
+                used_credit = True
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Plan usage limit reached. Open Manage usage to upgrade your plan or add credits.",
+                )
+        cur.execute(
+            """
+            INSERT INTO usage_events (user_id, thinking_effort, cost_units, used_credit)
+            VALUES (%s, 'high', %s, %s)
+            RETURNING id
+            """,
+            (user_id, agent_cost_units, used_credit),
+        )
+        ue_row = cur.fetchone()
+        usage_event_id = int(ue_row["id"]) if ue_row else None
+        updated_usage = compute_user_usage(cur, user_id)
+
+    def refund_agent_usage() -> None:
+        if usage_event_id is None:
+            return
+        try:
+            with get_db_cursor() as cur:
+                cur.execute(
+                    "DELETE FROM usage_events WHERE id = %s AND user_id = %s",
+                    (usage_event_id, user_id),
+                )
+                if cur.rowcount and used_credit:
+                    cur.execute(
+                        "UPDATE users SET credits = credits + 1 WHERE id = %s",
+                        (user_id,),
+                    )
+        except Exception as refund_exc:
+            logger.error("Failed to refund agent usage after error: %s", refund_exc)
+
+    # Khmer Bilingual Bridge for Autonomous AI Agents
+    khmer_bridge_on = bool(admin_flags.get("feature_khmer_bridge", True))
+    goal_has_khmer = bool(KHMER_SCRIPT_REGEX.search(goal))
+    wants_khmer_output = (
+        khmer_bridge_on
+        and not ASK_ENGLISH_REGEX.search(goal)
+        and (goal_has_khmer or bool(RESPOND_IN_KHMER_REGEX.search(goal)))
+    )
+    working_goal = goal
+    if wants_khmer_output and goal_has_khmer:
+        translated_goal = await asyncio.to_thread(translate_markdown_safe, goal, "km", "en")
+        if translated_goal:
+            working_goal = translated_goal
 
     tool_docs = "\n".join(
         f"- {t}: {AGENT_AVAILABLE_TOOLS[t]['signature']} — {AGENT_AVAILABLE_TOOLS[t]['desc']}"
@@ -6282,27 +6413,32 @@ async def run_autonomous_ai_agent(
     react_system_prompt = (
         f"You are '{agent_cfg['name']}' — {agent_cfg['role']}.\n"
         f"{agent_cfg.get('system_prompt', '')}\n\n"
-        "AUTONOMOUS AGENT PROTOCOL:\n"
+        "AUTONOMOUS AGENT PROTOCOL (PLAN -> ACT -> VERIFY -> SYNTHESIZE):\n"
         "You operate in a multi-step Reason + Act loop with REAL executable tools.\n"
         "Available tools:\n"
         f"{tool_docs}\n\n"
         "RESPONSE FORMAT (STRICT JSON ONLY on every step):\n"
-        "1) To call a tool, respond with ONLY a JSON object:\n"
+        "1) On Step 1, include a concise 'plan' array of 2-5 milestones alongside your first tool call:\n"
+        '   {"plan": ["Milestone 1", "Milestone 2", "Milestone 3"], "thought": "brief reasoning", "tool": "tool_name", "args": {"param": "value"}}\n'
+        "2) On subsequent tool steps, respond with ONLY:\n"
         '   {"thought": "brief reasoning", "tool": "tool_name", "args": {"param": "value"}}\n'
-        "2) When you have enough verified observations to give a complete, high-quality answer, respond with ONLY:\n"
+        "3) When you have enough verified observations to give a complete, high-quality answer, respond with ONLY:\n"
         '   {"thought": "brief wrap-up", "final_answer": "Your complete Markdown response here"}\n'
         "RULES:\n"
-        "- Use real tools whenever math, code verification, live web facts, notebooks, or files are helpful.\n"
-        "- Do NOT repeat the exact same tool call twice.\n"
-        "- Keep 'final_answer' richly formatted in Markdown with clear sections, code blocks, or tables."
+        "- Use real tools whenever math, code verification, data analysis, live web facts, notebooks, chats, or files are helpful.\n"
+        "- If a tool returns an error, inspect the error, fix your code or arguments, and self-correct.\n"
+        "- NEVER repeat the exact same tool call with identical arguments twice.\n"
+        "- Keep 'final_answer' richly formatted in Markdown with clear sections, tables, verified results, and code blocks."
     )
 
     async def agent_event_stream() -> AsyncGenerator[str, None]:
         t0 = datetime.now(timezone.utc)
         steps_trace: List[Dict[str, Any]] = []
+        active_plan: List[str] = []
+        seen_calls: Dict[str, str] = {}
         messages: List[Any] = [
             {"role": "system", "content": react_system_prompt},
-            {"role": "user", "content": f"MISSION GOAL:\n{goal}"},
+            {"role": "user", "content": f"MISSION GOAL:\n{working_goal}"},
         ]
         final_answer = ""
 
@@ -6319,6 +6455,7 @@ async def run_autonomous_ai_agent(
                 "model": active_model,
                 "goal": goal,
                 "max_steps": max_steps,
+                "bilingual_khmer": wants_khmer_output,
             }
         )
 
@@ -6331,6 +6468,7 @@ async def run_autonomous_ai_agent(
                     {
                         "type": "step_thinking",
                         "step": step_num,
+                        "max_steps": max_steps,
                         "message": f"Step {step_num}/{max_steps}: Reasoning & choosing next action...",
                     }
                 )
@@ -6340,11 +6478,31 @@ async def run_autonomous_ai_agent(
                     model=active_model,
                     messages=messages,
                     temperature=0.25,
-                    max_tokens=1800,
+                    max_tokens=2000,
                     stream=False,
                 )
                 raw_reply = (completion.choices[0].message.content or "").strip() if completion.choices else ""
                 parsed = _parse_agent_step_json(raw_reply)
+
+                # Extract & broadcast structured mission plan if emitted
+                if parsed and not active_plan and isinstance(parsed.get("plan"), list):
+                    cleaned_plan = [str(p).strip() for p in parsed["plan"] if str(p).strip()][:6]
+                    if cleaned_plan:
+                        active_plan = cleaned_plan
+                        steps_trace.append(
+                            {
+                                "step": step_num,
+                                "type": "plan",
+                                "steps": active_plan,
+                            }
+                        )
+                        yield sse_event(
+                            {
+                                "type": "plan",
+                                "step": step_num,
+                                "steps": active_plan,
+                            }
+                        )
 
                 if parsed and parsed.get("final_answer"):
                     thought = str(parsed.get("thought") or "Synthesizing verified final answer.")
@@ -6377,13 +6535,46 @@ async def run_autonomous_ai_agent(
                             }
                         )
                         messages.append({"role": "assistant", "content": raw_reply})
-                        messages.append({"role": "user", "content": f"OBSERVATION ({tool_name}):\n{obs}\nChoose a valid tool or return final_answer JSON."})
+                        messages.append({"role": "user", "content": f"OBSERVATION ({tool_name}):\n{obs}\nChoose a valid enabled tool or return final_answer JSON."})
+                        continue
+
+                    call_sig = f"{tool_name}:{json.dumps(tool_args, sort_keys=True, ensure_ascii=False)}"
+                    if call_sig in seen_calls:
+                        dup_obs = (
+                            f"Duplicate call skipped: '{tool_name}' was already executed with identical arguments. "
+                            "Use the earlier observation, try different arguments/tools, or synthesize your final_answer now."
+                        )
+                        steps_trace.append(
+                            {
+                                "step": step_num,
+                                "type": "tool",
+                                "thought": thought,
+                                "tool": tool_name,
+                                "args": tool_args,
+                                "ok": False,
+                                "duration_ms": 0,
+                                "output": dup_obs,
+                            }
+                        )
+                        yield sse_event(
+                            {
+                                "type": "tool_result",
+                                "step": step_num,
+                                "tool": tool_name,
+                                "ok": False,
+                                "duration_ms": 0,
+                                "output": dup_obs,
+                            }
+                        )
+                        messages.append({"role": "assistant", "content": raw_reply})
+                        messages.append({"role": "user", "content": f"OBSERVATION ({tool_name}):\n{dup_obs}"})
                         continue
 
                     yield sse_event(
                         {
                             "type": "tool_call",
                             "step": step_num,
+                            "max_steps": max_steps,
                             "thought": thought,
                             "tool": tool_name,
                             "args": tool_args,
@@ -6393,11 +6584,19 @@ async def run_autonomous_ai_agent(
                     tool_t0 = datetime.now(timezone.utc)
                     try:
                         obs = await asyncio.to_thread(_execute_agent_tool_sync, tool_name, tool_args, user_id)
-                        ok = not obs.startswith("Error:") and not obs.startswith("Sandbox blocked")
+                        ok = not (
+                            obs.startswith("Error:")
+                            or obs.startswith("Sandbox blocked")
+                            or obs.startswith("Tool execution error:")
+                            or obs.startswith("Web search error:")
+                            or obs.startswith("URL fetch failed:")
+                            or obs.startswith("Python execution timed out")
+                        )
                     except Exception as tool_exc:
                         obs = f"Tool execution error: {tool_exc}"
                         ok = False
                     tool_ms = int((datetime.now(timezone.utc) - tool_t0).total_seconds() * 1000)
+                    seen_calls[call_sig] = obs[:500]
 
                     step_record = {
                         "step": step_num,
@@ -6407,7 +6606,7 @@ async def run_autonomous_ai_agent(
                         "args": tool_args,
                         "ok": ok,
                         "duration_ms": tool_ms,
-                        "output": obs[:2500],
+                        "output": obs[:2800],
                     }
                     steps_trace.append(step_record)
 
@@ -6415,20 +6614,28 @@ async def run_autonomous_ai_agent(
                         {
                             "type": "tool_result",
                             "step": step_num,
+                            "max_steps": max_steps,
                             "tool": tool_name,
                             "ok": ok,
                             "duration_ms": tool_ms,
-                            "output": obs[:1800],
+                            "output": obs[:2000],
                         }
                     )
 
                     messages.append({"role": "assistant", "content": raw_reply})
                     remaining = max_steps - step_num
-                    hint = (
-                        "This was your last tool step. Now synthesize everything and return ONLY {\"thought\": \"...\", \"final_answer\": \"...\"}."
-                        if remaining <= 0
-                        else f"You have {remaining} step(s) left. Call another tool if needed, or return final_answer JSON."
-                    )
+                    if remaining <= 0:
+                        hint = (
+                            "This was your last tool step. Now synthesize everything and return ONLY "
+                            '{"thought": "...", "final_answer": "..."}.'
+                        )
+                    elif not ok:
+                        hint = (
+                            f"The tool returned an error/warning. Inspect it, self-correct your code or arguments "
+                            f"(or switch tools). You have {remaining} step(s) left."
+                        )
+                    else:
+                        hint = f"You have {remaining} step(s) left. Call another tool if needed, or return final_answer JSON."
                     messages.append({"role": "user", "content": f"OBSERVATION ({tool_name}):\n{obs}\n\n{hint}"})
                 else:
                     # Model returned direct prose/Markdown instead of JSON -> treat as clean final answer
@@ -6448,6 +6655,7 @@ async def run_autonomous_ai_agent(
                     {
                         "type": "step_thinking",
                         "step": max_steps + 1,
+                        "max_steps": max_steps,
                         "message": "Synthesizing final verified report from all tool observations...",
                     }
                 )
@@ -6461,13 +6669,27 @@ async def run_autonomous_ai_agent(
                     model=active_model,
                     messages=messages,
                     temperature=0.3,
-                    max_tokens=2200,
+                    max_tokens=2400,
                     stream=False,
                 )
                 final_answer = (synth.choices[0].message.content or "").strip() if synth.choices else "Agent completed all steps."
                 parsed_synth = _parse_agent_step_json(final_answer)
                 if parsed_synth and parsed_synth.get("final_answer"):
                     final_answer = str(parsed_synth["final_answer"]).strip()
+
+            # Translate final verified report back to Khmer when Khmer bridge is triggered
+            if wants_khmer_output and final_answer:
+                yield sse_event(
+                    {
+                        "type": "step_thinking",
+                        "step": max_steps + 1,
+                        "max_steps": max_steps,
+                        "message": "Translating verified report to natural Khmer...",
+                    }
+                )
+                km_report = await asyncio.to_thread(translate_markdown_safe, final_answer, "en", "km")
+                if km_report:
+                    final_answer = km_report
 
             total_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
 
@@ -6526,12 +6748,15 @@ async def run_autonomous_ai_agent(
                     "type": "final",
                     "run_id": run_id,
                     "content": final_answer,
+                    "plan": active_plan,
                     "steps": steps_trace,
                     "duration_ms": total_ms,
                     "session": created_session_meta,
+                    "usage": updated_usage,
                 }
             )
         except Exception as exc:
+            refund_agent_usage()
             logger.exception("Autonomous AI Agent run error: %s", exc)
             yield sse_event({"type": "error", "message": f"Agent error: {exc}"})
 

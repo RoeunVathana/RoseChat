@@ -5607,6 +5607,125 @@
       transform: translateX(3px);
     }
 
+    .agent-run-del-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(239, 68, 68, 0.08);
+      color: #FCA5A5;
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.16s ease;
+    }
+
+    .agent-run-del-btn:hover {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #FFFFFF;
+    }
+
+    .agent-progress-wrap {
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(22, 22, 34, 0.88);
+      border: 1px solid rgba(168, 85, 247, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .agent-progress-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.2px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .agent-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .agent-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7C3AED 0%, #EC4899 55%, #38BDF8 100%);
+      transition: width 0.35s ease;
+    }
+
+    .agent-plan-card {
+      margin-bottom: 14px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.12), rgba(20, 20, 32, 0.92));
+      border: 1px solid rgba(168, 85, 247, 0.32);
+    }
+
+    .agent-plan-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--accent-light);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .agent-plan-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
+    }
+
+    .agent-plan-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12.8px;
+      color: var(--text-primary);
+      line-height: 1.45;
+    }
+
+    .agent-plan-badge {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(168, 85, 247, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      color: #E9D5FF;
+      font-size: 10.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .agent-report-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .agent-tool-toggle-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5698,6 +5817,29 @@
 
     html[data-theme="light"] .agent-stop-btn {
       background: rgba(239, 68, 68, 0.10);
+      color: #DC2626;
+    }
+
+    html[data-theme="light"] .agent-progress-wrap,
+    html[data-theme="light"] .agent-plan-card {
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.06), #FFFFFF);
+      border-color: rgba(124, 58, 237, 0.18);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    html[data-theme="light"] .agent-progress-track {
+      background: rgba(15, 23, 42, 0.08);
+    }
+
+    html[data-theme="light"] .agent-plan-badge {
+      background: rgba(124, 58, 237, 0.12);
+      color: #6D28D9;
+      border-color: rgba(124, 58, 237, 0.30);
+    }
+
+    html[data-theme="light"] .agent-run-del-btn {
+      background: rgba(239, 68, 68, 0.08);
+      border-color: rgba(239, 68, 68, 0.22);
       color: #DC2626;
     }
 
@@ -7831,6 +7973,8 @@
             <option value="4">4 steps</option>
             <option value="5" selected>5 steps</option>
             <option value="6">6 steps</option>
+            <option value="7">7 steps</option>
+            <option value="8">8 steps</option>
           </select>
         </div>
       </div>
@@ -13253,16 +13397,19 @@ ${S_CLOSE}`;
             }).join('')
           : `<div class="session-empty" style="grid-column: 1 / -1; padding: 28px;">Sign in to launch Autonomous AI Agents and build your own custom agents.</div>`;
 
+        const toolCount = Object.keys(agentsPayload.tools || AGENT_TOOL_LABELS).length || 10;
+
         const runsHtml = (agentsPayload.recent_runs || []).length > 0
           ? (agentsPayload.recent_runs || []).map((run, idx) => `
-              <button type="button" class="agent-run-row" data-view-run="${idx}">
+              <div class="agent-run-row" data-view-run="${idx}" role="button" tabindex="0">
                 <div class="agent-avatar-box" style="width: 38px; height: 38px; font-size: 18px; background: rgba(139, 92, 246, 0.16); border-color: rgba(167, 139, 250, 0.35);">&#129302;</div>
                 <div style="min-width: 0; flex: 1;">
                   <div class="lib-doc-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.8px;">${escapeHtml(run.goal)}</div>
                   <div class="lib-doc-date" style="margin-top: 2px;">${escapeHtml(run.agent_name)} &bull; ${(run.steps || []).length} steps &bull; ${(run.duration_ms / 1000).toFixed(1)}s</div>
                 </div>
                 <span style="font-size: 11.5px; color: var(--text-muted); white-space: nowrap;">${escapeHtml(formatDocTimestamp(run.created_at))}</span>
-              </button>
+                <button type="button" class="agent-run-del-btn" data-del-run="${escapeHtml(run.id)}" title="Delete mission run">&times;</button>
+              </div>
             `).join('')
           : '<div class="session-empty" style="padding: 20px;">No autonomous agent missions run yet — launch your first mission above!</div>';
 
@@ -13271,11 +13418,11 @@ ${S_CLOSE}`;
             <div class="agents-hero-card">
               <div>
                 <h1 class="agents-hero-title">Autonomous AI Agents</h1>
-                <p class="agents-hero-sub">Select a specialist or build your own agent to plan, run Python in a sandbox, search live websites, read URLs, and deliver verified reports.</p>
+                <p class="agents-hero-sub">Select a specialist or build your own agent to plan, run sandboxed Python, analyze data, search live websites, generate visuals, and deliver verified reports.</p>
                 <div class="agents-stat-pills">
-                  <span class="agents-stat-pill">&#129302; ${allAgents.length || 4} Agents Ready</span>
-                  <span class="agents-stat-pill">&#128736;&#65039; 6 Executable Tools</span>
-                  <span class="agents-stat-pill">&#9889; Multi-Step ReAct Engine</span>
+                  <span class="agents-stat-pill">&#129302; ${allAgents.length || 8} Agents Ready</span>
+                  <span class="agents-stat-pill">&#128736;&#65039; ${toolCount} Executable Tools</span>
+                  <span class="agents-stat-pill">&#9889; Plan &rarr; Act &rarr; Self-Correct Engine</span>
                 </div>
               </div>
               <button id="openBuildAgentBtn" type="button" class="agent-launch-btn" style="height: 42px; padding: 0 20px;">+ Build New Agent</button>
@@ -13297,14 +13444,16 @@ ${S_CLOSE}`;
                   <option value="4">Max 4 steps</option>
                   <option value="5" selected>Max 5 steps</option>
                   <option value="6">Max 6 steps</option>
+                  <option value="7">Max 7 steps</option>
+                  <option value="8">Max 8 steps</option>
                 </select>
               </div>
-              <textarea id="agentGoalInput" rows="3" class="agent-mission-textarea" placeholder="Describe a complex goal for your AI Agent (e.g., 'Design an e-commerce PostgreSQL schema, verify SQL queries in Python, and save to Notebooks')..."></textarea>
+              <textarea id="agentGoalInput" rows="3" class="agent-mission-textarea" placeholder="Describe a complex goal for your AI Agent (English or Khmer — e.g., 'Design an e-commerce PostgreSQL schema, verify SQL queries in Python, and save to Notebooks')..."></textarea>
               <div class="agent-mission-presets">
                 ${AGENT_MISSION_PRESETS.map((p, idx) => `<button type="button" class="agent-preset-pill" data-agent-preset="${idx}">${escapeHtml(p.label)}</button>`).join('')}
               </div>
               <div class="agent-mission-footer">
-                <span id="agentStatusLine" style="font-size: 12.5px; color: var(--text-secondary); flex: 1; min-width: 200px;">Ready — agent will plan, execute tools, verify results &amp; deliver a structured report.</span>
+                <span id="agentStatusLine" style="font-size: 12.5px; color: var(--text-secondary); flex: 1; min-width: 200px;">Ready — agent will plan, execute tools, self-correct, verify results &amp; deliver a structured report.</span>
                 <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
                   <button id="stopAgentRunBtn" type="button" class="agent-stop-btn" style="display: none;">&#9209; Stop Agent</button>
                   <button id="launchAgentRunBtn" type="button" class="agent-launch-btn">&#9889; Launch AI Agent</button>
@@ -13314,6 +13463,14 @@ ${S_CLOSE}`;
 
             <div id="agentLiveTraceWrap" style="display: none;">
               <div class="hub-section-label"><span>Live Autonomous Execution Trace</span><span id="agentTraceMeta"></span></div>
+              <div id="agentProgressWrap" class="agent-progress-wrap" style="display: none;">
+                <div class="agent-progress-top">
+                  <span id="agentProgressLabel">Initializing mission...</span>
+                  <span id="agentElapsedBadge" style="font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--accent-light);">0.0s</span>
+                </div>
+                <div class="agent-progress-track"><div id="agentProgressFill" class="agent-progress-fill"></div></div>
+              </div>
+              <div id="agentPlanWrap" style="display: none;"></div>
               <div id="agentTimelineEl" class="agent-timeline"></div>
               <div id="agentFinalAnswerWrap" style="display: none;"></div>
             </div>
@@ -13324,7 +13481,8 @@ ${S_CLOSE}`;
         `;
 
         document.getElementById('openBuildAgentBtn').addEventListener('click', () => openAgentBuilderModal(null));
-        document.getElementById('agentRunStepsSelect').value = String(activeAgent.max_steps || 5);
+        const clampedSteps = Math.min(8, Math.max(3, Number(activeAgent.max_steps || 5)));
+        document.getElementById('agentRunStepsSelect').value = String(clampedSteps);
 
         studioHubView.querySelectorAll('[data-select-agent]').forEach((card) => {
           card.addEventListener('click', (e) => {
@@ -13374,17 +13532,48 @@ ${S_CLOSE}`;
           });
         });
 
-        studioHubView.querySelectorAll('[data-view-run]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const run = (agentsPayload.recent_runs || [])[Number(btn.dataset.viewRun)];
+        studioHubView.querySelectorAll('[data-del-run]').forEach((btn) => {
+          btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const runId = btn.dataset.delRun;
+            if (!runId || !window.confirm('Delete this saved agent mission from history?')) return;
+            try {
+              await apiFetch(`/api/agents/runs/${runId}`, { method: 'DELETE' });
+              await loadAgentsData();
+              renderAgentsHub();
+              showToast('Agent mission deleted.', 'info');
+            } catch (err) {
+              showToast(err.message || 'Could not delete mission run.', 'error');
+            }
+          });
+        });
+
+        studioHubView.querySelectorAll('[data-view-run]').forEach((row) => {
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('[data-del-run]')) return;
+            const run = (agentsPayload.recent_runs || [])[Number(row.dataset.viewRun)];
             if (!run) return;
             const traceWrap = document.getElementById('agentLiveTraceWrap');
+            const progressWrap = document.getElementById('agentProgressWrap');
+            const planWrap = document.getElementById('agentPlanWrap');
             const timelineEl = document.getElementById('agentTimelineEl');
             const finalWrap = document.getElementById('agentFinalAnswerWrap');
             const metaEl = document.getElementById('agentTraceMeta');
             traceWrap.style.display = 'block';
+            if (progressWrap) progressWrap.style.display = 'none';
             metaEl.textContent = `${run.agent_name} • ${(run.duration_ms / 1000).toFixed(1)}s`;
-            timelineEl.innerHTML = (run.steps || []).map((st) => {
+
+            const planStep = (run.steps || []).find((st) => st.type === 'plan' && Array.isArray(st.steps));
+            if (planWrap) {
+              if (planStep) {
+                renderAgentPlanCard(planWrap, planStep.steps);
+              } else {
+                planWrap.style.display = 'none';
+                planWrap.innerHTML = '';
+              }
+            }
+
+            timelineEl.innerHTML = (run.steps || []).filter((st) => st.type !== 'plan').map((st) => {
               if (st.type === 'tool') {
                 return `
                   <div class="agent-step-card ${st.ok ? 'tool-ok' : 'tool-err'}">
@@ -13404,15 +13593,13 @@ ${S_CLOSE}`;
                 </div>
               `;
             }).join('');
-            finalWrap.style.display = 'block';
-            finalWrap.innerHTML = `
-              <div class="agent-final-card">
-                <div style="font-size: 14px; font-weight: 700; color: var(--accent-light); margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08);">✅ Final Verified Agent Report</div>
-                <div class="markdown-body" id="agentHistoryReportBody"></div>
-              </div>
-            `;
-            const histBody = document.getElementById('agentHistoryReportBody');
-            if (histBody) renderMarkdownInto(histBody, run.final_answer || '', false);
+
+            renderAgentFinalReportCard(finalWrap, {
+              content: run.final_answer || '',
+              goal: run.goal || '',
+              agentName: run.agent_name || 'AI Agent',
+              sessionId: null,
+            });
             traceWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
           });
         });
@@ -13433,6 +13620,99 @@ ${S_CLOSE}`;
         });
       }
 
+      function renderAgentPlanCard(planWrap, steps) {
+        if (!planWrap || !Array.isArray(steps) || steps.length === 0) return;
+        planWrap.style.display = 'block';
+        planWrap.innerHTML = `
+          <div class="agent-plan-card">
+            <div class="agent-plan-title">&#128203; Autonomous Execution Plan (${steps.length} milestones)</div>
+            <ul class="agent-plan-list">
+              ${steps.map((s, i) => `
+                <li class="agent-plan-item">
+                  <span class="agent-plan-badge">${i + 1}</span>
+                  <span>${escapeHtml(String(s))}</span>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        `;
+      }
+
+      function renderAgentFinalReportCard(finalWrap, { content, goal, agentName, sessionId }) {
+        if (!finalWrap) return;
+        finalWrap.style.display = 'block';
+        const bodyId = `agentReportBody_${Date.now()}`;
+        const copyId = `copyAgentReportBtn_${Date.now()}`;
+        const saveNbId = `saveAgentNbBtn_${Date.now()}`;
+        const rerunId = `rerunAgentBtn_${Date.now()}`;
+        const chatId = `openAgentChatBtn_${Date.now()}`;
+
+        finalWrap.innerHTML = `
+          <div class="agent-final-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;">
+              <span style="font-size: 14px; font-weight: 700; color: var(--accent-light);">✅ Final Verified Agent Report</span>
+              <div class="agent-report-actions">
+                <button id="${copyId}" type="button" class="msg-util-btn" style="height:28px;font-size:12px;">Copy Report</button>
+                <button id="${saveNbId}" type="button" class="msg-util-btn" style="height:28px;font-size:12px;">&#128211; Save to Notebook</button>
+                <button id="${rerunId}" type="button" class="msg-util-btn" style="height:28px;font-size:12px;">&#8635; Re-run</button>
+                ${sessionId ? `<button id="${chatId}" type="button" class="msg-util-btn" style="height:28px;font-size:12px;border-color:rgba(168,85,247,0.45);color:var(--accent-light);">&#128172; Continue in Chat</button>` : ''}
+              </div>
+            </div>
+            <div class="markdown-body" id="${bodyId}"></div>
+          </div>
+        `;
+
+        const bodyEl = document.getElementById(bodyId);
+        if (bodyEl) renderMarkdownInto(bodyEl, content || '', false);
+
+        const copyBtn = document.getElementById(copyId);
+        if (copyBtn) {
+          copyBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(content || '');
+            showToast('Agent report copied!', 'success');
+          });
+        }
+
+        const saveNbBtn = document.getElementById(saveNbId);
+        if (saveNbBtn) {
+          saveNbBtn.addEventListener('click', async () => {
+            saveNbBtn.disabled = true;
+            try {
+              const nbTitle = `${agentName || 'AI Agent'}: ${(goal || 'Verified Report').slice(0, 80)}`;
+              await apiFetch('/api/notebooks', {
+                method: 'POST',
+                body: JSON.stringify({ title: nbTitle, content: content || '' }),
+              });
+              await loadNotebooks();
+              showToast('Saved verified report to Notebooks!', 'success');
+            } catch (err) {
+              showToast(err.message || 'Could not save to Notebook.', 'error');
+            } finally {
+              saveNbBtn.disabled = false;
+            }
+          });
+        }
+
+        const rerunBtn = document.getElementById(rerunId);
+        if (rerunBtn) {
+          rerunBtn.addEventListener('click', () => {
+            const goalBox = document.getElementById('agentGoalInput');
+            if (goalBox && goal) goalBox.value = goal;
+            runSelectedAgentMission();
+          });
+        }
+
+        if (sessionId) {
+          const chatBtn = document.getElementById(chatId);
+          if (chatBtn) {
+            chatBtn.addEventListener('click', () => {
+              setWorkspaceSpace('chat');
+              selectSession(sessionId);
+            });
+          }
+        }
+      }
+
       async function runSelectedAgentMission() {
         if (!state.user || !state.token) {
           openAuthModal('login');
@@ -13446,11 +13726,16 @@ ${S_CLOSE}`;
           if (goalInput) goalInput.focus();
           return;
         }
-        const maxSteps = Number(document.getElementById('agentRunStepsSelect')?.value || 5);
+        const maxSteps = Math.min(8, Math.max(1, Number(document.getElementById('agentRunStepsSelect')?.value || 5)));
         const launchBtn = document.getElementById('launchAgentRunBtn');
         const stopBtn = document.getElementById('stopAgentRunBtn');
         const statusLine = document.getElementById('agentStatusLine');
         const traceWrap = document.getElementById('agentLiveTraceWrap');
+        const progressWrap = document.getElementById('agentProgressWrap');
+        const progressLabel = document.getElementById('agentProgressLabel');
+        const progressFill = document.getElementById('agentProgressFill');
+        const elapsedBadge = document.getElementById('agentElapsedBadge');
+        const planWrap = document.getElementById('agentPlanWrap');
         const timelineEl = document.getElementById('agentTimelineEl');
         const finalWrap = document.getElementById('agentFinalAnswerWrap');
         const metaEl = document.getElementById('agentTraceMeta');
@@ -13461,10 +13746,25 @@ ${S_CLOSE}`;
         launchBtn.disabled = true;
         stopBtn.style.display = 'inline-flex';
         traceWrap.style.display = 'block';
+        if (progressWrap) progressWrap.style.display = 'flex';
+        if (progressLabel) progressLabel.textContent = `Launching autonomous mission (up to ${maxSteps} steps)...`;
+        if (progressFill) progressFill.style.width = '8%';
+        if (planWrap) {
+          planWrap.style.display = 'none';
+          planWrap.innerHTML = '';
+        }
         timelineEl.innerHTML = '';
         finalWrap.style.display = 'none';
         finalWrap.innerHTML = '';
         statusLine.textContent = 'Agent launched — planning autonomous steps...';
+
+        const startedAt = performance.now();
+        let activeAgentName = 'AI Agent';
+        const timerHandle = setInterval(() => {
+          if (elapsedBadge) {
+            elapsedBadge.textContent = `${((performance.now() - startedAt) / 1000).toFixed(1)}s`;
+          }
+        }, 100);
 
         let thinkingCard = null;
         const removeThinking = () => {
@@ -13511,7 +13811,12 @@ ${S_CLOSE}`;
               try { ev = JSON.parse(line.slice(6)); } catch { continue; }
 
               if (ev.type === 'run_start') {
-                metaEl.textContent = `${ev.agent.name} • ${ev.model}`;
+                activeAgentName = ev.agent?.name || 'AI Agent';
+                metaEl.textContent = `${activeAgentName} • ${ev.model}${ev.bilingual_khmer ? ' • Khmer Bridge' : ''}`;
+                if (progressLabel) progressLabel.textContent = `${activeAgentName} active — formulating plan...`;
+                if (progressFill) progressFill.style.width = '14%';
+              } else if (ev.type === 'plan') {
+                renderAgentPlanCard(planWrap, ev.steps || []);
               } else if (ev.type === 'step_thinking') {
                 removeThinking();
                 thinkingCard = document.createElement('div');
@@ -13519,6 +13824,9 @@ ${S_CLOSE}`;
                 thinkingCard.innerHTML = `<div class="agent-step-head"><span style="display:inline-flex;align-items:center;gap:9px;"><span class="agent-spinner"></span><span>${escapeHtml(ev.message)}</span></span></div>`;
                 timelineEl.appendChild(thinkingCard);
                 statusLine.textContent = ev.message;
+                const pct = Math.min(92, Math.round((Number(ev.step || 1) / (Number(ev.max_steps || maxSteps) + 1)) * 100));
+                if (progressLabel) progressLabel.textContent = ev.message;
+                if (progressFill) progressFill.style.width = `${Math.max(15, pct)}%`;
               } else if (ev.type === 'tool_call') {
                 removeThinking();
                 const card = document.createElement('div');
@@ -13533,7 +13841,8 @@ ${S_CLOSE}`;
                   <pre class="agent-step-output">${escapeHtml(JSON.stringify(ev.args || {}, null, 2))}</pre>
                 `;
                 timelineEl.appendChild(card);
-                statusLine.textContent = `Running ${ev.tool}...`;
+                statusLine.textContent = `Step ${ev.step}: Executing ${AGENT_TOOL_LABELS[ev.tool] || ev.tool}...`;
+                if (progressLabel) progressLabel.textContent = statusLine.textContent;
               } else if (ev.type === 'tool_result') {
                 removeThinking();
                 const card = document.getElementById(`agentStep_${ev.step}`) || document.createElement('div');
@@ -13552,24 +13861,22 @@ ${S_CLOSE}`;
                 card.appendChild(outPre);
               } else if (ev.type === 'final') {
                 removeThinking();
-                statusLine.textContent = `Mission complete in ${(ev.duration_ms / 1000).toFixed(1)}s!`;
-                metaEl.textContent = `Completed • ${(ev.steps || []).length} steps • ${(ev.duration_ms / 1000).toFixed(1)}s`;
-                finalWrap.style.display = 'block';
-                finalWrap.innerHTML = `
-                  <div class="agent-final-card">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;">
-                      <span style="font-size: 14px; font-weight: 700; color: var(--accent-light);">✅ Final Verified Agent Report</span>
-                      <button id="copyAgentReportBtn" type="button" class="msg-util-btn" style="height:28px;font-size:12px;">Copy Report</button>
-                    </div>
-                    <div class="markdown-body" id="agentLiveReportBody"></div>
-                  </div>
-                `;
-                const liveBody = document.getElementById('agentLiveReportBody');
-                if (liveBody) renderMarkdownInto(liveBody, ev.content || '', false);
-                document.getElementById('copyAgentReportBtn').addEventListener('click', () => {
-                  navigator.clipboard.writeText(ev.content || '');
-                  showToast('Agent report copied!', 'success');
+                const durSec = (ev.duration_ms / 1000).toFixed(1);
+                statusLine.textContent = `Mission complete in ${durSec}s!`;
+                metaEl.textContent = `Completed • ${(ev.steps || []).length} steps • ${durSec}s`;
+                if (progressLabel) progressLabel.textContent = `Mission complete — verified across ${(ev.steps || []).length} trace steps`;
+                if (progressFill) progressFill.style.width = '100%';
+                if (elapsedBadge) elapsedBadge.textContent = `${durSec}s`;
+                if (Array.isArray(ev.plan) && ev.plan.length > 0 && planWrap && !planWrap.innerHTML) {
+                  renderAgentPlanCard(planWrap, ev.plan);
+                }
+                renderAgentFinalReportCard(finalWrap, {
+                  content: ev.content || '',
+                  goal,
+                  agentName: activeAgentName,
+                  sessionId: ev.session ? ev.session.id : null,
                 });
+                if (ev.usage) updateUsageUI(ev.usage);
                 if (ev.session) upsertSession(ev.session);
                 await loadAgentsData();
                 await loadNotebooks();
@@ -13582,12 +13889,15 @@ ${S_CLOSE}`;
           removeThinking();
           if (err && err.name === 'AbortError') {
             statusLine.textContent = 'Agent mission stopped.';
+            if (progressLabel) progressLabel.textContent = 'Mission stopped by user.';
             showToast('Stopped AI Agent mission.', 'info');
           } else {
             statusLine.textContent = err.message || 'Agent error.';
+            if (progressLabel) progressLabel.textContent = err.message || 'Mission failed.';
             showToast(err.message || 'Agent run failed.', 'error');
           }
         } finally {
+          clearInterval(timerHandle);
           launchBtn.disabled = false;
           stopBtn.style.display = 'none';
           activeAgentAbort = null;
