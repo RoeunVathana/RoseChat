@@ -772,6 +772,94 @@ def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str
     return [{"title": t, "content": c} for _, t, c in scored[:2]]
 
 
+def _retrieve_relevant_past_chats(
+    user_id: str,
+    current_session_id: Optional[str],
+    query_text: str,
+) -> List[Dict[str, str]]:
+    """Cross-Session Long-Term Memory: recall high-relevance facts/context from user's other recent chats."""
+    q = (query_text or "").strip()
+    if len(q) < 6:
+        return []
+    asks_memory = bool(re.search(r"\b(?:remember|earlier|last\s+time|previous\s+chat|before|my\s+project|we\s+discussed)\b", q, re.I))
+    tokens = [
+        t.lower()
+        for t in re.findall(r"[A-Za-z0-9_\u1780-\u17FF]{4,}", q)
+        if t.lower() not in _NOTEBOOK_STOPWORDS
+    ][:10]
+    if not tokens and not asks_memory:
+        return []
+
+    try:
+        with get_db_cursor() as cur:
+            if current_session_id:
+                cur.execute(
+                    """
+                    SELECT s.title, m.role, m.content
+                      FROM chat_messages m
+                      JOIN chat_sessions s ON s.id = m.session_id
+                     WHERE s.user_id = %s AND s.id != %s
+                     ORDER BY m.created_at DESC
+                     LIMIT 40
+                    """,
+                    (user_id, current_session_id),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT s.title, m.role, m.content
+                      FROM chat_messages m
+                      JOIN chat_sessions s ON s.id = m.session_id
+                     WHERE s.user_id = %s
+                     ORDER BY m.created_at DESC
+                     LIMIT 40
+                    """,
+                    (user_id,),
+                )
+            rows = cur.fetchall()
+    except Exception:
+        return []
+
+    scored: List[tuple[int, str, str]] = []
+    seen_titles: set[str] = set()
+    for row in rows:
+        title = str(row.get("title") or "Past Chat").strip()
+        content = str(row.get("content") or "").strip()
+        if len(content) < 20 or title in seen_titles:
+            continue
+        hay_title = title.lower()
+        hay_body = content[:1000].lower()
+        score = 0
+        for tok in tokens:
+            if tok in hay_title:
+                score += 3
+            if tok in hay_body:
+                score += 1
+        threshold = 1 if asks_memory else 3
+        if score >= threshold:
+            seen_titles.add(title)
+            scored.append((score, title, content[:420]))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [{"title": t, "content": c} for _, t, c in scored[:2]]
+
+
+def _provider_extra_kwargs(ai_client: AsyncOpenAI) -> Dict[str, Any]:
+    """Boost local Ollama context window from 4K default to 12K + crisp sampling (safe no-op for Cloud APIs)."""
+    base_str = str(getattr(ai_client, "base_url", "") or "").lower()
+    if "11434" in base_str:
+        return {
+            "extra_body": {
+                "options": {
+                    "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "12288")),
+                    "repeat_penalty": 1.08,
+                    "top_p": 0.9,
+                }
+            }
+        }
+    return {}
+
+
 def _build_smart_history_messages(
     history_rows: Sequence[Mapping[str, Any]],
     latest_user_content: str,
@@ -4094,27 +4182,41 @@ async def _run_ultra_verification_pass(
     active_model: str,
     base_messages: Sequence[Any],
 ) -> List[Any]:
-    """Run Pass 1 of Ultra Architect (internal bug/edge-case/fact verification) and return enriched messages."""
+    """
+    Run Pass 1 of Ultra Architect (internal bug/edge-case/fact verification + live Python
+    sandbox execution if Pass 1 writes a verification snippet) and return enriched messages.
+    """
     enriched: List[Any] = list(base_messages)
+    extra_kw = _provider_extra_kwargs(ai_client)
     try:
         verify_messages: List[Any] = enriched + [{
             "role": "user",
             "content": (
                 "Before writing the final answer, output a concise internal verification checklist "
-                "(max 190 words): key facts, potential bugs/edge cases, exact APIs/math checks, "
-                "and structure for a 10/10 response."
+                "(max 200 words): key facts, potential bugs/edge cases, exact APIs, and structure for a 10/10 response. "
+                "If the problem involves non-trivial math, statistics, dates, or algorithm verification, also include "
+                "one short self-contained ```python block that prints the exact verified result."
             ),
         }]
         verify_pass = await ai_client.chat.completions.create(
             model=active_model,
             messages=verify_messages,
             temperature=0.18,
-            max_tokens=480,
+            max_tokens=560,
             stream=False,
+            **extra_kw,
         )
         scratchpad = (verify_pass.choices[0].message.content or "").strip() if verify_pass.choices else ""
         if scratchpad:
-            enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}"})
+            sandbox_note = ""
+            py_m = re.search(r"```(?:python|py)\s*([\s\S]*?)```", scratchpad, re.I)
+            if py_m:
+                py_code = py_m.group(1).strip()
+                if py_code and len(py_code) <= 3000:
+                    py_out = await asyncio.to_thread(_run_sandboxed_python, py_code)
+                    if py_out and not py_out.startswith("Sandbox blocked"):
+                        sandbox_note = f"\n\n[LIVE PYTHON SANDBOX VERIFICATION OUTPUT]\n{py_out[:1200]}"
+            enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}{sandbox_note}"})
             enriched.append({
                 "role": "user",
                 "content": "Now deliver the clean, complete, verified final answer for the user without printing internal notes.",
@@ -4131,7 +4233,8 @@ async def _open_chat_stream_with_failover(
     temperature: float,
     max_tokens: int,
 ) -> Any:
-    """Open an async chat completion stream, automatically failing over to fallback provider if configured."""
+    """Open an async chat completion stream with 12K Ollama context boost and automatic failover."""
+    extra_kw = _provider_extra_kwargs(ai_client)
     try:
         return await ai_client.chat.completions.create(
             model=active_model,
@@ -4139,12 +4242,14 @@ async def _open_chat_stream_with_failover(
             temperature=temperature,
             max_tokens=max_tokens,
             stream=True,
+            **extra_kw,
         )
     except (APIConnectionError, RateLimitError, APIError) as primary_exc:
         fb = get_fallback_ai_client()
         if fb is None:
             raise primary_exc
         fb_client, fb_model = fb
+        fb_extra = _provider_extra_kwargs(fb_client)
         logger.warning("Primary AI provider failed (%s); auto-failing over to fallback model '%s'.", primary_exc, fb_model)
         return await fb_client.chat.completions.create(
             model=fb_model,
@@ -4152,6 +4257,7 @@ async def _open_chat_stream_with_failover(
             temperature=temperature,
             max_tokens=max_tokens,
             stream=True,
+            **fb_extra,
         )
 
 
@@ -4583,6 +4689,17 @@ async def chat_stream(
             active_system_prompt += (
                 "\n\nUSER SAVED NOTEBOOK MEMORY (relevant personal notes from the user's workspace — reference if helpful):\n"
                 + nb_blocks
+            )
+
+        relevant_past = await asyncio.to_thread(_retrieve_relevant_past_chats, str(user_id), session_uuid, payload.message)
+        if relevant_past:
+            intelligence_boosters.append("Cross-Chat Memory")
+            past_blocks = "\n\n".join(
+                f"### Earlier Chat ({p['title']})\n{p['content']}" for p in relevant_past
+            )
+            active_system_prompt += (
+                "\n\nCROSS-CHAT LONG-TERM MEMORY (relevant context recalled from the user's prior conversations):\n"
+                + past_blocks
             )
 
     if exec_plan["profile_id"] == "ultra" and active_tool not in {"image", "video"} and direct_khmer_source is None:
@@ -5329,10 +5446,10 @@ async def admin_list_models(
         "ollama_online": ollama_info["online"],
         "installed_models": ollama_info["models"],
         "recommended_models": [
+            {"name": "qwen3:8b", "desc": "Flagship hybrid thinking + multilingual/Khmer & coding (5.2 GB — top 8GB GPU pick)"},
+            {"name": "deepseek-r1:8b", "desc": "Deep chain-of-thought reasoning with <think> traces (4.9 GB)"},
             {"name": "qwen2.5-coder:7b", "desc": "Fast coding, HTML/CSS/JS, Python & SQL (4.7 GB)"},
-            {"name": "deepseek-r1:8b", "desc": "Strong chain-of-thought reasoning on 8GB GPU (4.9 GB)"},
-            {"name": "qwen2.5:7b", "desc": "Balanced general chat & multilingual reasoning (4.7 GB)"},
-            {"name": "llama3.2:3b", "desc": "Ultra-fast lightweight assistant (2.0 GB)"},
+            {"name": "qwen2.5-coder:14b", "desc": "Heavyweight full-stack architect model (9.0 GB — best on 12–16GB VRAM or RAM offload)"},
         ],
     }
 
@@ -7197,13 +7314,14 @@ async def run_autonomous_ai_agent(
                     }
                 )
 
-                # Ask LLM for next JSON action
+                # Ask LLM for next JSON action (with 12K Ollama context boost when local)
                 completion = await ai_client.chat.completions.create(
                     model=active_model,
                     messages=messages,
                     temperature=0.25,
                     max_tokens=2000,
                     stream=False,
+                    **_provider_extra_kwargs(ai_client),
                 )
                 raw_reply = (completion.choices[0].message.content or "").strip() if completion.choices else ""
                 parsed = _parse_agent_step_json(raw_reply)
@@ -7393,8 +7511,9 @@ async def run_autonomous_ai_agent(
                     model=active_model,
                     messages=messages,
                     temperature=0.3,
-                    max_tokens=2400,
+                    max_tokens=2600,
                     stream=False,
+                    **_provider_extra_kwargs(ai_client),
                 )
                 final_answer = (synth.choices[0].message.content or "").strip() if synth.choices else "Agent completed all steps."
                 parsed_synth = _parse_agent_step_json(final_answer)

@@ -8149,6 +8149,53 @@
       border-color: rgba(15, 23, 42, 0.08);
     }
 
+    /* Native Reasoning Model (<think>) Collapsible Accordion */
+    .ai-think-details {
+      margin-bottom: 12px;
+      border-radius: 13px;
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      background: rgba(124, 58, 237, 0.08);
+      overflow: hidden;
+    }
+
+    .ai-think-summary {
+      padding: 8px 13px;
+      font-size: 12.2px;
+      font-weight: 650;
+      color: var(--accent-light);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ai-think-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .ai-think-body {
+      padding: 10px 14px 12px;
+      border-top: 1px solid rgba(167, 139, 250, 0.16);
+      font-size: 12.6px;
+      line-height: 1.58;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    html[data-theme="light"] .ai-think-details {
+      background: rgba(124, 58, 237, 0.05);
+      border-color: rgba(124, 58, 237, 0.20);
+    }
+
+    html[data-theme="light"] .ai-think-summary {
+      color: #6D28D9;
+    }
+
     @media (max-width: 640px) {
       .btn-desktop-pill span {
         display: none;
@@ -11749,12 +11796,44 @@
       }
 
       function renderMarkdownInto(container, rawMarkdown, isStreaming = false) {
-        const html = window.marked ? marked.parse(rawMarkdown || '') : escapeHtml(rawMarkdown || '');
+        let sourceMd = String(rawMarkdown || '');
+        const thinkChunks = [];
+        let stillThinking = false;
+        sourceMd = sourceMd.replace(/<think>([\s\S]*?)<\/think>/gi, (_, inner) => {
+          const cleaned = String(inner || '').trim();
+          if (cleaned) thinkChunks.push(cleaned);
+          return '';
+        });
+        const openThinkIdx = sourceMd.search(/<think>/i);
+        if (openThinkIdx !== -1) {
+          stillThinking = true;
+          const partialThink = sourceMd.slice(openThinkIdx + 7).trim();
+          if (partialThink) thinkChunks.push(partialThink);
+          sourceMd = sourceMd.slice(0, openThinkIdx);
+        }
+        sourceMd = sourceMd.trimStart();
+
+        const html = window.marked ? marked.parse(sourceMd || '') : escapeHtml(sourceMd || '');
         const cleanHtml = window.DOMPurify
           ? DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })
           : html;
 
         container.innerHTML = cleanHtml;
+        if (thinkChunks.length > 0) {
+          const fullThink = thinkChunks.join('\n\n');
+          const detailsEl = document.createElement('details');
+          detailsEl.className = 'ai-think-details';
+          if (stillThinking && isStreaming) detailsEl.open = true;
+          detailsEl.innerHTML = `
+            <summary class="ai-think-summary">
+              <span>&#129504; ${stillThinking && isStreaming ? 'Thinking deeply...' : 'Thought Process'}</span>
+              <span style="font-size:11px;opacity:0.75;">${fullThink.length} chars &bull; click to toggle</span>
+            </summary>
+            <div class="ai-think-body"></div>
+          `;
+          detailsEl.querySelector('.ai-think-body').textContent = fullThink;
+          container.insertBefore(detailsEl, container.firstChild);
+        }
         container.classList.toggle('streaming-cursor', isStreaming);
 
         container.querySelectorAll('a').forEach((link) => {
@@ -13086,6 +13165,7 @@ ${S_CLOSE}`;
                       'Live Web': '🌐',
                       'Verified Math': '🧮',
                       'Notebook Memory': '📓',
+                      'Cross-Chat Memory': '🧠',
                       'Ultra Think & Verify': '⚡',
                     };
                     const bbar = document.createElement('div');
