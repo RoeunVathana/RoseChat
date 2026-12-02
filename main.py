@@ -868,6 +868,7 @@ DEFAULT_ADMIN_FEATURES: Dict[str, Any] = {
     "feature_video_gen": True,
     "feature_web_search": True,
     "feature_khmer_bridge": True,
+    "feature_ai_agents": True,
     "allow_registration": True,
     "maintenance_mode": False,
     "global_system_prompt": "",
@@ -3774,8 +3775,8 @@ async def chat_stream(
         if translated_user_en:
             ai_user_message = translated_user_en
 
-    # Run context-aware live web search + remote URL inspection (uses recent chat topic for follow-ups like "yes show link now")
-    if active_tool == "search":
+    # Run context-aware live web search + remote URL inspection (for Search AND Deep Research!)
+    if active_tool in {"search", "research"} and admin_flags.get("feature_web_search", True):
         prior_user_msgs = [
             row["content"]
             for row in history_rows[-8:]
@@ -3849,19 +3850,69 @@ async def chat_stream(
             "rich atmospheric gradients, glowing animated shapes/particles, and crisp typography."
         )
     elif active_tool == "research":
+        research_sources_block = ""
+        if search_sources:
+            r_items = []
+            for i, s in enumerate(search_sources, start=1):
+                blk = f"[{i}] Title: {s['title']}\nURL: {s['url']}\nSummary: {s.get('snippet', '')}"
+                if s.get("page_text"):
+                    blk += f"\nExcerpt: {s['page_text'][:900]}"
+                r_items.append(blk)
+            research_sources_block = "\n\nVERIFIED LIVE WEB SOURCES TO CITE:\n" + "\n\n".join(r_items)
         active_system_prompt += (
-            "\n\nACTIVE TOOL — Deep Research:\n"
-            "Provide an in-depth, well-structured research report with executive summary, key findings, comparison table, and actionable recommendations."
+            "\n\nACTIVE PROCESS — Deep Research Engine:\n"
+            "Produce an executive-grade, well-structured research report with:\n"
+            "1. Executive Summary\n2. Verified Findings & Analysis (cite live Markdown links when provided)\n"
+            "3. Comparison Table\n4. Risks, Trade-offs & Actionable Recommendations."
+            + research_sources_block
         )
     elif active_tool == "review":
         active_system_prompt += (
-            "\n\nACTIVE TOOL — Code Review:\n"
-            "Audit any attached or pasted code thoroughly for bugs, security vulnerabilities, performance bottlenecks, and maintainability, then provide clean corrected code."
+            "\n\nACTIVE PROCESS — Senior Code Review:\n"
+            "Audit any attached or pasted code thoroughly for bugs, edge cases, security vulnerabilities, performance bottlenecks, "
+            "and maintainability. Rank findings by severity (Critical / High / Medium / Low) and provide complete corrected code."
         )
     elif active_tool == "sql":
         active_system_prompt += (
-            "\n\nACTIVE TOOL — SQL Architect:\n"
-            "Write optimized, production-ready PostgreSQL queries, schema DDL, and composite indexes with clear explanations."
+            "\n\nACTIVE PROCESS — SQL & Database Architect:\n"
+            "Design normalized, production-ready PostgreSQL schemas, optimized queries, CTEs, EXPLAIN ANALYZE guidance, "
+            "and composite indexes with clear explanations."
+        )
+    elif active_tool == "summarize":
+        active_system_prompt += (
+            "\n\nACTIVE PROCESS — Document & Text Summarizer:\n"
+            "Distill the provided text, notes, or attached files into a crisp executive brief with:\n"
+            "- **TL;DR (2–3 sentences)**\n- **Key Points & Facts**\n- **Decisions / Action Items**\n- **Important Numbers or Dates**"
+        )
+    elif active_tool == "translate":
+        active_system_prompt += (
+            "\n\nACTIVE PROCESS — Multi-Language Neural Translator:\n"
+            "Translate the user's text fluently and accurately into the requested target language (supports Khmer, English, "
+            "French, Japanese, Chinese, Thai, Vietnamese, Korean, and more). Preserve Markdown structure, tables, and code blocks cleanly."
+        )
+    elif active_tool == "diagram":
+        active_system_prompt += (
+            "\n\nACTIVE PROCESS — Architecture & Flowchart Studio:\n"
+            "Design clear visual system diagrams using valid Mermaid syntax inside a fenced ```mermaid code block "
+            "(flowchart TD/LR, sequenceDiagram, erDiagram, or stateDiagram-v2), followed by a concise explanation of each component."
+        )
+    elif active_tool == "security":
+        active_system_prompt += (
+            "\n\nACTIVE PROCESS — Security & OWASP Audit Engine:\n"
+            "Perform a deep application security audit covering OWASP Top 10, authentication/JWT, SQL injection, XSS, CSRF, SSRF, "
+            "payment integrity, and secret exposure. Report findings by severity with concrete exploit scenarios and hardened code fixes."
+        )
+    elif active_tool == "business":
+        active_system_prompt += (
+            "\n\nACTIVE PROCESS — Business Strategy & Pitch Architect:\n"
+            "Build a structured startup/business analysis with Value Proposition, Target Market, Pricing Tiers Table, "
+            "Revenue & Unit Economics, Go-To-Market Plan, and 90-Day Execution Roadmap."
+        )
+    elif active_tool == "tests":
+        active_system_prompt += (
+            "\n\nACTIVE PROCESS — Automated QA & Unit Test Generator:\n"
+            "Generate comprehensive, immediately runnable automated tests (pytest, Jest, Vitest, or Playwright matching the language) "
+            "covering happy paths, boundary edge cases, error states, mocks, and exact commands to execute the suite."
         )
 
     if wants_khmer_output:
@@ -4293,6 +4344,7 @@ class AdminConfigUpdateRequest(BaseModel):
     feature_video_gen: Optional[bool] = None
     feature_web_search: Optional[bool] = None
     feature_khmer_bridge: Optional[bool] = None
+    feature_ai_agents: Optional[bool] = None
     allow_registration: Optional[bool] = None
     maintenance_mode: Optional[bool] = None
     global_system_prompt: Optional[str] = Field(default=None, max_length=6000)
@@ -4738,6 +4790,7 @@ async def admin_update_config(
         "feature_video_gen",
         "feature_web_search",
         "feature_khmer_bridge",
+        "feature_ai_agents",
         "allow_registration",
         "maintenance_mode",
     ):
@@ -5293,6 +5346,30 @@ AGENT_AVAILABLE_TOOLS: Dict[str, Dict[str, str]] = {
         "desc": "List, read, or write files inside your isolated agent project sandbox.",
         "signature": 'workspace_files(action: "list"|"read"|"write", filename?: string, content?: string)',
     },
+    "generate_image": {
+        "label": "AI Image Gen",
+        "icon": "🎨",
+        "desc": "Generate a real photorealistic diffusion image and return its hosted URL.",
+        "signature": 'generate_image(prompt: string)',
+    },
+    "translate_text": {
+        "label": "Neural Translate",
+        "icon": "🌏",
+        "desc": "Translate text accurately between English, Khmer (km), French, Japanese, Chinese, Thai, or Vietnamese.",
+        "signature": 'translate_text(text: string, target_lang: string)',
+    },
+    "analyze_data": {
+        "label": "Data Analyzer",
+        "icon": "📈",
+        "desc": "Parse CSV or JSON datasets and compute exact row counts, averages, min/max, median, and distributions.",
+        "signature": 'analyze_data(data: string)',
+    },
+    "search_chats": {
+        "label": "Memory Search",
+        "icon": "🧠",
+        "desc": "Search your own past RoseChatAI conversations for cross-session long-term memory.",
+        "signature": 'search_chats(query: string)',
+    },
 }
 
 BUILTIN_AI_AGENTS: List[Dict[str, Any]] = [
@@ -5330,14 +5407,14 @@ BUILTIN_AI_AGENTS: List[Dict[str, Any]] = [
         "id": "builtin_analyst",
         "is_builtin": True,
         "name": "Data & Math Analyst",
-        "role": "Computes exact financial, statistical & algorithmic results in Python",
+        "role": "Computes exact financial, statistical & CSV/JSON analytics in Python",
         "avatar": "📊",
         "accent": "#10B981",
-        "tools": ["run_python", "search_notebooks", "save_notebook"],
+        "tools": ["analyze_data", "run_python", "search_notebooks", "save_notebook"],
         "max_steps": 5,
         "system_prompt": (
             "You are a quantitative data and math analyst agent. NEVER guess calculations — "
-            "always run Python code to compute exact numbers, percentages, projections, and "
+            "always use analyze_data or run_python to compute exact numbers, percentages, projections, and "
             "tables, then explain findings clearly with verified outputs."
         ),
     },
@@ -5345,15 +5422,75 @@ BUILTIN_AI_AGENTS: List[Dict[str, Any]] = [
         "id": "builtin_tutor",
         "is_builtin": True,
         "name": "Study & Knowledge Agent",
-        "role": "Connects your Notebooks, verifies concepts & builds study guides",
+        "role": "Connects your Notebooks, past chats & builds active-recall study guides",
         "avatar": "🎓",
         "accent": "#F59E0B",
-        "tools": ["search_notebooks", "save_notebook", "web_search"],
+        "tools": ["search_notebooks", "search_chats", "save_notebook", "web_search"],
         "max_steps": 4,
         "system_prompt": (
-            "You are an autonomous personal study coach agent. Check the user's Notebooks for "
+            "You are an autonomous personal study coach agent. Check the user's Notebooks and past chats for "
             "existing study material, supplement with verified facts, build active-recall "
             "flashcards or quizzes, and save structured study guides to their Notebooks."
+        ),
+    },
+    {
+        "id": "builtin_security",
+        "is_builtin": True,
+        "name": "Security & OWASP Auditor",
+        "role": "Audits code, APIs & endpoints for vulnerabilities and verifies fixes",
+        "avatar": "🛡️",
+        "accent": "#E11D48",
+        "tools": ["run_python", "fetch_url", "workspace_files", "save_notebook"],
+        "max_steps": 5,
+        "system_prompt": (
+            "You are an autonomous senior application security engineer. Audit code, authentication flows, "
+            "SQL queries, and web endpoints against OWASP Top 10. Verify security logic with Python tests, "
+            "rank findings by severity (Critical/High/Medium/Low), and deliver concrete patched code."
+        ),
+    },
+    {
+        "id": "builtin_creative",
+        "is_builtin": True,
+        "name": "Creative & Visual Studio Agent",
+        "role": "Researches visual ideas, generates real AI images & writes campaign copy",
+        "avatar": "🎨",
+        "accent": "#EC4899",
+        "tools": ["generate_image", "web_search", "translate_text", "save_notebook"],
+        "max_steps": 4,
+        "system_prompt": (
+            "You are an autonomous creative director agent. Research trends, generate crisp photorealistic "
+            "visuals using generate_image, craft engaging bilingual English/Khmer campaign copy when requested, "
+            "and embed generated image Markdown `![caption](url)` directly in your final report."
+        ),
+    },
+    {
+        "id": "builtin_business",
+        "is_builtin": True,
+        "name": "Business & Finance Strategist",
+        "role": "Models revenue, analyzes CSV metrics & drafts investor-ready plans",
+        "avatar": "💼",
+        "accent": "#0EA5E9",
+        "tools": ["analyze_data", "run_python", "web_search", "save_notebook"],
+        "max_steps": 5,
+        "system_prompt": (
+            "You are an autonomous startup strategist and financial modeler. Analyze datasets with analyze_data, "
+            "verify unit economics and growth projections with run_python, benchmark competitors via web_search, "
+            "and produce crisp tables, pricing strategies, and 90-day execution plans."
+        ),
+    },
+    {
+        "id": "builtin_translator",
+        "is_builtin": True,
+        "name": "Bilingual Khmer & Global Agent",
+        "role": "Reads sites, recalls your history & translates accurately across languages",
+        "avatar": "🌏",
+        "accent": "#14B8A6",
+        "tools": ["translate_text", "fetch_url", "search_chats", "save_notebook"],
+        "max_steps": 4,
+        "system_prompt": (
+            "You are an autonomous multilingual translation & localization specialist (especially fluent in "
+            "English and Khmer). Fetch source pages or search the user's chats/notes as needed, translate with "
+            "translate_text, preserve Markdown/technical terms, and save clean bilingual glossaries."
         ),
     },
 ]
@@ -5627,6 +5764,126 @@ def _execute_agent_tool_sync(
             return f"Wrote {len(file_content)} characters to workspace file '{safe_name}'."
         return "Error: action must be 'list', 'read', or 'write'."
 
+    if tool_name == "generate_image":
+        prompt_text = str(args.get("prompt") or "").strip()
+        if not prompt_text:
+            return "Error: 'prompt' is required for generate_image."
+        try:
+            img_bytes, ext, engine = _generate_real_image_sync(prompt_text[:500], 768, 512)
+            media_dir = BASE_DIR / "generated_media"
+            media_dir.mkdir(parents=True, exist_ok=True)
+            fname = f"agent_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(4)}.{ext.lstrip('.')}"
+            (media_dir / fname).write_bytes(img_bytes)
+            img_url = f"/media/generated/{fname}"
+            return f"Generated real AI image via {engine}! URL: {img_url}\nEmbed in Markdown as: ![{prompt_text[:60]}]({img_url})"
+        except Exception as img_exc:
+            return f"Image generation notice: {img_exc}"
+
+    if tool_name == "translate_text":
+        text = str(args.get("text") or "").strip()
+        target_lang = str(args.get("target_lang") or args.get("to") or "km").strip().lower()[:12]
+        if not text:
+            return "Error: 'text' is required for translate_text."
+        lang_aliases = {
+            "khmer": "km", "cambodian": "km", "english": "en", "french": "fr",
+            "japanese": "ja", "chinese": "zh-CN", "thai": "th", "vietnamese": "vi", "korean": "ko",
+        }
+        tgt = lang_aliases.get(target_lang, target_lang) or "km"
+        translated = translate_markdown_safe(text[:6000], "auto", tgt)
+        return f"Translated ({tgt}):\n{translated[:3500]}"
+
+    if tool_name == "analyze_data":
+        import csv as _csv
+        import statistics as _stats
+
+        raw_data = str(args.get("data") or args.get("csv_or_json") or "").strip()
+        if not raw_data:
+            return "Error: 'data' (CSV or JSON text) is required for analyze_data."
+        records: List[Dict[str, Any]] = []
+        try:
+            parsed = json.loads(raw_data)
+            if isinstance(parsed, list):
+                records = [r for r in parsed if isinstance(r, dict)]
+            elif isinstance(parsed, dict):
+                records = [parsed]
+        except Exception:
+            try:
+                reader = _csv.DictReader(io.StringIO(raw_data))
+                records = [dict(r) for r in reader]
+            except Exception as csv_exc:
+                return f"Could not parse data as JSON or CSV: {csv_exc}"
+        if not records:
+            return "No structured rows found in provided data."
+        cols = list(dict.fromkeys(k for r in records[:200] for k in r.keys() if k))
+        summary_lines = [f"Dataset Summary: {len(records)} rows, {len(cols)} columns ({', '.join(cols[:12])})"]
+        for col in cols[:10]:
+            nums: List[float] = []
+            non_empty = 0
+            for r in records[:2000]:
+                val = r.get(col)
+                if val is None or str(val).strip() == "":
+                    continue
+                non_empty += 1
+                cleaned_num = re.sub(r"[$,%\s,]", "", str(val))
+                try:
+                    nums.append(float(cleaned_num))
+                except ValueError:
+                    pass
+            if nums and len(nums) >= max(1, non_empty // 2):
+                mean_v = _stats.mean(nums)
+                med_v = _stats.median(nums)
+                sd_v = _stats.stdev(nums) if len(nums) > 1 else 0.0
+                summary_lines.append(
+                    f"- {col} (numeric, n={len(nums)}): sum={sum(nums):.2f}, mean={mean_v:.2f}, median={med_v:.2f}, min={min(nums):.2f}, max={max(nums):.2f}, stdev={sd_v:.2f}"
+                )
+            else:
+                freq: Dict[str, int] = {}
+                for r in records[:2000]:
+                    s_val = str(r.get(col) or "").strip()
+                    if s_val:
+                        freq[s_val] = freq.get(s_val, 0) + 1
+                top_vals = sorted(freq.items(), key=lambda x: x[1], reverse=True)[:4]
+                top_str = ", ".join(f"{k} ({v})" for k, v in top_vals)
+                summary_lines.append(f"- {col} (categorical, unique={len(freq)}): top = {top_str}")
+        return "\n".join(summary_lines)[:3500]
+
+    if tool_name == "search_chats":
+        q = str(args.get("query") or "").strip()
+        with get_db_cursor() as cur:
+            if q:
+                like = f"%{q}%"
+                cur.execute(
+                    """
+                    SELECT s.title, m.role, m.content, m.created_at
+                      FROM chat_messages m
+                      JOIN chat_sessions s ON s.id = m.session_id
+                     WHERE s.user_id = %s AND (s.title ILIKE %s OR m.content ILIKE %s)
+                     ORDER BY m.created_at DESC
+                     LIMIT 6
+                    """,
+                    (user_id, like, like),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT s.title, m.role, m.content, m.created_at
+                      FROM chat_messages m
+                      JOIN chat_sessions s ON s.id = m.session_id
+                     WHERE s.user_id = %s
+                     ORDER BY m.created_at DESC
+                     LIMIT 6
+                    """,
+                    (user_id,),
+                )
+            rows = cur.fetchall()
+        if not rows:
+            return "No matching past chat messages found."
+        lines = [
+            f"- [{r['title']}] ({r['role']}, {r['created_at'].strftime('%Y-%m-%d')}): {(r['content'] or '')[:420]}"
+            for r in rows
+        ]
+        return "\n\n".join(lines)[:3500]
+
     return f"Error: Unknown tool '{tool_name}'."
 
 
@@ -5710,6 +5967,160 @@ async def list_ai_agents(
         "custom_agents": [_serialize_custom_agent(r) for r in custom_rows],
         "available_tools": AGENT_AVAILABLE_TOOLS,
         "recent_runs": runs,
+    }
+
+
+AI_PROCESS_CATALOG: Dict[str, Dict[str, str]] = {
+    "summarize": {
+        "label": "Document Summarizer",
+        "icon": "📋",
+        "desc": "Distill long text, articles, or notes into TL;DR, key points & action items.",
+        "system": "You are an executive document analyst. Summarize the input into: 1) TL;DR (2-3 sentences), 2) Key Takeaways (bullets), 3) Action Items & Important Figures.",
+    },
+    "translate": {
+        "label": "Neural Translator",
+        "icon": "🌏",
+        "desc": "Translate fluently between Khmer, English, French, Japanese, Chinese, Thai & more.",
+        "system": "You are a professional bilingual translator fluent in Khmer, English, and major global languages. Translate accurately while preserving Markdown formatting, tables, and code blocks.",
+    },
+    "diagram": {
+        "label": "Architecture & Flowchart",
+        "icon": "🗺️",
+        "desc": "Generate clean Mermaid flowcharts, sequence diagrams & ER database diagrams.",
+        "system": "You are a systems architect. Produce a clean, valid Mermaid diagram inside a fenced ```mermaid code block followed by a concise breakdown of each node and flow.",
+    },
+    "security": {
+        "label": "Security & OWASP Audit",
+        "icon": "🛡️",
+        "desc": "Audit code or architectures for OWASP Top 10, Auth, SQLi, XSS & SSRF risks.",
+        "system": "You are a senior AppSec engineer. Perform a thorough security audit ranked by Critical/High/Medium/Low severity and provide concrete patched code.",
+    },
+    "business": {
+        "label": "Business & Pitch Architect",
+        "icon": "💼",
+        "desc": "Generate market analysis, pricing tables, revenue models & 90-day GTM plans.",
+        "system": "You are a startup strategy advisor. Build a structured business plan with Value Proposition, Pricing Tiers table, Unit Economics, and 90-Day Roadmap.",
+    },
+    "tests": {
+        "label": "Automated QA & Tests",
+        "icon": "🧪",
+        "desc": "Generate runnable Pytest, Jest, Vitest, or Playwright unit & edge-case tests.",
+        "system": "You are a senior QA automation engineer. Output complete, runnable automated tests covering happy paths, edge cases, and failure handling with exact run commands.",
+    },
+    "review": {
+        "label": "Senior Code Review",
+        "icon": "🔍",
+        "desc": "Review code for bugs, race conditions, performance bottlenecks & clean refactors.",
+        "system": "You are a staff engineer performing a thorough code review. List bugs and improvements by severity and provide clean corrected code.",
+    },
+    "sql": {
+        "label": "SQL & Database Architect",
+        "icon": "🗄️",
+        "desc": "Design normalized PostgreSQL schemas, optimized queries & composite indexes.",
+        "system": "You are a principal PostgreSQL architect. Write normalized DDL, optimized SQL queries, and composite indexes with clear rationale.",
+    },
+    "extract_json": {
+        "label": "Structured JSON Extractor",
+        "icon": "🧩",
+        "desc": "Convert unstructured text, invoices, or logs into clean valid JSON.",
+        "system": "Extract all structured entities, dates, amounts, and key fields from the user's input and return ONLY a clean fenced ```json block with valid JSON.",
+    },
+    "fix_grammar": {
+        "label": "Polish & Grammar Enhancer",
+        "icon": "✍️",
+        "desc": "Fix grammar, clarity, and professional tone while preserving exact intent.",
+        "system": "Rewrite the user's text with crystal-clear professional grammar and flow, then briefly list the key improvements made.",
+    },
+}
+
+
+class RunAiProcessRequest(BaseModel):
+    process: str = Field(..., min_length=2, max_length=40)
+    content: str = Field(..., min_length=1, max_length=24000)
+    target_language: Optional[str] = Field(default=None, max_length=40)
+    model_profile: Optional[str] = Field(default="auto", max_length=32)
+
+
+@app.get("/api/ai/processes")
+async def list_ai_processes() -> Dict[str, Any]:
+    """Return the full catalog of RoseChatAI specialized AI processes, chat tools, and autonomous agents."""
+    flags = get_admin_feature_flags()
+    return {
+        "processes": [
+            {"id": k, "label": v["label"], "icon": v["icon"], "desc": v["desc"]}
+            for k, v in AI_PROCESS_CATALOG.items()
+        ],
+        "agent_tools_count": len(AGENT_AVAILABLE_TOOLS),
+        "builtin_agents_count": len(BUILTIN_AI_AGENTS),
+        "features": {
+            "image_gen": bool(flags.get("feature_image_gen", True)),
+            "video_gen": bool(flags.get("feature_video_gen", True)),
+            "web_search": bool(flags.get("feature_web_search", True)),
+            "khmer_bridge": bool(flags.get("feature_khmer_bridge", True)),
+            "ai_agents": bool(flags.get("feature_ai_agents", True)),
+        },
+    }
+
+
+@app.post("/api/ai/process")
+@limiter.limit(CHAT_RATE_LIMIT)
+async def run_ai_process(
+    request: Request,
+    payload: RunAiProcessRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Execute a specialized one-shot RoseChatAI structured AI process (summarize, translate, security, diagram, tests, etc.)."""
+    proc_key = payload.process.strip().lower()
+    proc_cfg = AI_PROCESS_CATALOG.get(proc_key)
+    if not proc_cfg:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown AI process '{proc_key}'. Available: {', '.join(AI_PROCESS_CATALOG.keys())}",
+        )
+
+    admin_flags = get_admin_feature_flags()
+    if admin_flags.get("maintenance_mode", False) and not current_user.get("is_admin", False):
+        raise HTTPException(status_code=503, detail="AI Studio is currently in maintenance mode.")
+    if not admin_flags.get("feature_ai_agents", True) and not current_user.get("is_admin", False):
+        raise HTTPException(status_code=403, detail="Extended AI Processes are temporarily paused by Admin.")
+
+    ai_client, configured_model = get_ai_client()
+    exec_plan = resolve_model_execution(payload.model_profile, "medium", payload.content, "chat", configured_model)
+    active_model = str(exec_plan.get("model") or configured_model)
+
+    sys_prompt = proc_cfg["system"]
+    if payload.target_language and payload.target_language.strip():
+        sys_prompt += f"\nTarget language: {payload.target_language.strip()}."
+
+    try:
+        completion = await ai_client.chat.completions.create(
+            model=active_model,
+            messages=[
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": payload.content},
+            ],
+            temperature=0.3,
+        )
+        output_text = (completion.choices[0].message.content or "").strip() if completion.choices else ""
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI process failed: {exc}") from exc
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO usage_events (user_id, thinking_effort, cost_units, used_credit)
+            VALUES (%s, 'medium', 1, FALSE)
+            """,
+            (current_user["id"],),
+        )
+        usage = compute_user_usage(cur, current_user["id"])
+
+    return {
+        "process": proc_key,
+        "label": proc_cfg["label"],
+        "model": active_model,
+        "output": output_text,
+        "usage": usage,
     }
 
 

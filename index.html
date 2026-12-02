@@ -7445,9 +7445,15 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6" /></svg>
                 </button>
                 <div id="subMoreTools" class="plus-submenu">
-                  <button type="button" class="plus-menu-item" data-tool-select="research">Deep Research</button>
-                  <button type="button" class="plus-menu-item" data-tool-select="review">Code Review</button>
-                  <button type="button" class="plus-menu-item" data-tool-select="sql">SQL Architect</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="research">🔎 Deep Research (Live Web)</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="summarize">📋 Summarize Document</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="translate">🌏 Neural Translator (EN/KM+)</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="diagram">🗺️ Architecture &amp; Flowchart</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="security">🛡️ Security &amp; OWASP Audit</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="review">🔍 Senior Code Review</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="sql">🗄️ SQL Architect</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="tests">🧪 Generate Unit Tests</button>
+                  <button type="button" class="plus-menu-item" data-tool-select="business">💼 Business &amp; Pitch Plan</button>
                 </div>
               </div>
             </div>
@@ -8758,12 +8764,18 @@
       // Left `+` / `×` Attachments & AI Tools Menu Logic
       // ======================================================================
       const TOOL_LABELS = {
-        search: { label: 'Search Google', placeholder: 'Search the web and ask anything...' },
-        image: { label: 'Create image', placeholder: 'Describe the image or illustration you want to create...' },
-        video: { label: 'Create video', placeholder: 'Describe the animated motion video scene you want to generate...' },
-        research: { label: 'Deep Research', placeholder: 'Enter a topic for an in-depth structured research report...' },
-        review: { label: 'Code Review', placeholder: 'Upload or paste code for a full security & bug review...' },
-        sql: { label: 'SQL Architect', placeholder: 'Describe the PostgreSQL schema or query you want optimized...' },
+        search: { label: '🌐 Search Google', placeholder: 'Search the web and ask anything...' },
+        image: { label: '🎨 Create image', placeholder: 'Describe the image or illustration you want to create...' },
+        video: { label: '🎬 Create video', placeholder: 'Describe the animated motion video scene you want to generate...' },
+        research: { label: '🔎 Deep Research', placeholder: 'Enter a topic for a live-web verified executive research report...' },
+        summarize: { label: '📋 Summarize', placeholder: 'Paste text or attach files to generate TL;DR, key points & action items...' },
+        translate: { label: '🌏 Translate', placeholder: 'Paste text and target language (e.g. Translate to Khmer / English / French)...' },
+        diagram: { label: '🗺️ Diagram Studio', placeholder: 'Describe a workflow, API flow, or database to draw a Mermaid diagram...' },
+        security: { label: '🛡️ Security Audit', placeholder: 'Paste code, API design, or auth logic for an OWASP security audit...' },
+        review: { label: '🔍 Code Review', placeholder: 'Upload or paste code for a full bug, performance & security review...' },
+        sql: { label: '🗄️ SQL Architect', placeholder: 'Describe the PostgreSQL schema or query you want designed or optimized...' },
+        tests: { label: '🧪 Unit Tests', placeholder: 'Paste code or describe a feature to generate runnable Pytest/Jest tests...' },
+        business: { label: '💼 Business Plan', placeholder: 'Describe your startup or product for pricing, revenue & 90-day GTM plan...' },
       };
 
       function togglePlusMenu(forceOpen) {
@@ -13048,6 +13060,10 @@ ${S_CLOSE}`;
         search_notebooks: '📚 Notebooks',
         save_notebook: '📝 Save Note',
         workspace_files: '📁 Files',
+        generate_image: '🎨 AI Image',
+        translate_text: '🌏 Translate',
+        analyze_data: '📈 Data Stats',
+        search_chats: '🧠 Chat Memory',
       };
 
       const AGENT_MISSION_PRESETS = [
@@ -13065,6 +13081,26 @@ ${S_CLOSE}`;
           label: '💻 Build & Test Algorithm',
           agent: 'builtin_coder',
           goal: 'Build an LRU Cache class in Python, run unit tests in the Python sandbox to verify eviction and O(1) operations, save lru_cache.py to the agent workspace, and show the verified code.',
+        },
+        {
+          label: '🛡️ Security Audit & Fix',
+          agent: 'builtin_security',
+          goal: 'Write a Python script demonstrating safe JWT validation + parameterized SQL queries vs vulnerable patterns, verify both in the sandbox, and produce an OWASP security checklist.',
+        },
+        {
+          label: '📈 Analyze Sales CSV Data',
+          agent: 'builtin_business',
+          goal: 'Use analyze_data on this CSV: month,revenue,orders\nJan,12400,210\nFeb,15800,265\nMar,19200,315\nApr,22900,380 — compute exact growth rates in Python and recommend next-quarter pricing strategy.',
+        },
+        {
+          label: '🎨 Generate Image + Campaign Copy',
+          agent: 'builtin_creative',
+          goal: 'Generate a sleek futuristic RoseChatAI desktop workspace hero image using generate_image, write a crisp launch tagline in English and Khmer using translate_text, and embed the image in the final report.',
+        },
+        {
+          label: '🌏 Bilingual Khmer Summary',
+          agent: 'builtin_translator',
+          goal: 'Search my recent chats or notebooks, summarize the main project goals in English, translate the executive summary into natural Khmer using translate_text, and save a bilingual note.',
         },
         {
           label: '🎓 Study Guide from Notebooks',
