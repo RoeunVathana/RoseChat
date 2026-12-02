@@ -1863,8 +1863,10 @@ async def serve_frontend() -> FileResponse:
 
 
 @app.get("/landing", include_in_schema=False)
+@app.get("/install", include_in_schema=False)
+@app.get("/download", include_in_schema=False)
 async def serve_landing() -> FileResponse:
-    """Serve the standalone NebulaDesk product & download landing page."""
+    """Serve the standalone RoseChatAI desktop installer & product landing page."""
     landing_path = BASE_DIR / "landing.html"
     if not landing_path.exists():
         raise HTTPException(

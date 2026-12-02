@@ -7985,6 +7985,179 @@
       color: #FFFFFF;
     }
 
+    /* Desktop App Install UI (Topbar Pill, Sidebar Card & Interactive Modal) */
+    .btn-desktop-pill {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 63, 94, 0.34);
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.14) 0%, rgba(124, 58, 237, 0.16) 100%);
+      color: #FBCFE8;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+
+    .btn-desktop-pill:hover {
+      border-color: rgba(244, 63, 94, 0.62);
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.24) 0%, rgba(124, 58, 237, 0.26) 100%);
+      color: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    .sidebar-desktop-card {
+      margin: 8px 10px 6px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(244, 63, 94, 0.18), transparent 60%),
+        linear-gradient(145deg, rgba(124, 58, 237, 0.16), rgba(22, 20, 34, 0.92));
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+
+    .sidebar-desktop-top {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding-right: 18px;
+    }
+
+    .sidebar-desktop-dismiss {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 20px;
+      height: 20px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .sidebar-desktop-dismiss:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+    }
+
+    .sidebar-desktop-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .sidebar-desktop-btn {
+      flex: 1;
+      height: 30px;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 11.8px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .sidebar-desktop-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.34);
+    }
+
+    .desktop-install-hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(244, 63, 94, 0.18), transparent 55%),
+        linear-gradient(145deg, rgba(124, 58, 237, 0.16), rgba(18, 17, 28, 0.92));
+      border: 1px solid rgba(167, 139, 250, 0.28);
+      margin-bottom: 14px;
+    }
+
+    .desktop-steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      margin: 12px 0 16px;
+    }
+
+    .desktop-step-tile {
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .desktop-step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #F43F5E, #7C3AED);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    html[data-theme="light"] .btn-desktop-pill {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.09) 0%, rgba(124, 58, 237, 0.10) 100%);
+      border-color: rgba(225, 29, 72, 0.25);
+      color: #BE123C;
+    }
+
+    html[data-theme="light"] .btn-desktop-pill:hover {
+      background: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .sidebar-desktop-card,
+    html[data-theme="light"] .desktop-install-hero {
+      background:
+        radial-gradient(circle at 100% 0%, rgba(244, 63, 94, 0.10), transparent 60%),
+        linear-gradient(145deg, rgba(124, 58, 237, 0.06), #FFFFFF);
+      border-color: rgba(124, 58, 237, 0.20);
+    }
+
+    html[data-theme="light"] .desktop-step-tile {
+      background: #F8FAFC;
+      border-color: rgba(15, 23, 42, 0.08);
+    }
+
+    @media (max-width: 640px) {
+      .btn-desktop-pill span {
+        display: none;
+      }
+      .desktop-steps-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 640px) {
       .quick-guide-grid {
         grid-template-columns: 1fr;
@@ -8137,6 +8310,22 @@
         </div>
       </div>
 
+      <!-- Compact Desktop App Install Card -->
+      <div id="sidebarDesktopCard" class="sidebar-desktop-card">
+        <button id="dismissDesktopCardBtn" type="button" class="sidebar-desktop-dismiss" title="Hide card" aria-label="Hide desktop app card">&times;</button>
+        <div class="sidebar-desktop-top">
+          <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI Desktop" style="width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; box-shadow: 0 3px 10px rgba(225, 29, 72, 0.28);" />
+          <div style="min-width: 0;">
+            <div style="font-size: 12.4px; font-weight: 700; color: var(--text-primary); line-height: 1.2;">RoseChatAI Desktop</div>
+            <div style="font-size: 10.8px; color: var(--text-secondary); margin-top: 1px;">Windows 10/11 &bull; v1.2.2</div>
+          </div>
+        </div>
+        <div class="sidebar-desktop-actions">
+          <button id="sidebarInstallDesktopBtn" type="button" class="sidebar-desktop-btn">&#11015; Install App</button>
+          <a href="/install" class="msg-util-btn" style="height: 30px; font-size: 11.4px; text-decoration: none; padding: 0 9px;" title="Open full desktop installer website">Page</a>
+        </div>
+      </div>
+
       <div id="sidebarFooter" class="sidebar-footer"></div>
     </aside>
 
@@ -8166,6 +8355,14 @@
             <span class="model-dot"></span>
             <span id="modelNameLabel">AI Ready</span>
           </div>
+          <button id="openDesktopInstallTopBtn" type="button" class="btn-desktop-pill" title="Install RoseChatAI Desktop App for Windows">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <line x1="8" y1="21" x2="16" y2="21" />
+              <line x1="12" y1="17" x2="12" y2="21" />
+            </svg>
+            <span>Desktop App</span>
+          </button>
           <button id="openQuickGuideBtn" type="button" class="theme-toggle-btn" title="Quick Guide & Keyboard Shortcuts" aria-label="Open Quick Guide">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10" />
@@ -8879,6 +9076,56 @@
       </div>
       <div style="display: flex; justify-content: flex-end;">
         <button id="doneQuickGuideBtn" type="button" class="btn-primary-sm" style="height: 36px; padding: 0 20px;">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install RoseChatAI Desktop Application Modal -->
+  <div id="desktopInstallModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="desktopInstallHeading">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header" style="margin-bottom: 10px;">
+        <div>
+          <h2 id="desktopInstallHeading" class="modal-title" style="font-size: 19px;">Install RoseChatAI Desktop</h2>
+          <p style="font-size: 12.5px; color: var(--text-secondary); margin-top: 2px;">Native Windows application with instant launch, taskbar icon &amp; 1-click updates</p>
+        </div>
+        <button id="closeDesktopInstallBtn" type="button" class="icon-btn" aria-label="Close desktop installer">&times;</button>
+      </div>
+
+      <div class="desktop-install-hero">
+        <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI Desktop" style="width: 56px; height: 56px; border-radius: 15px; flex-shrink: 0; box-shadow: 0 8px 22px rgba(225, 29, 72, 0.36);" />
+        <div style="min-width: 0; flex: 1;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <strong style="font-size: 16px; color: var(--text-primary);">RoseChatAI v1.2.2</strong>
+            <span class="beta-badge" style="font-size: 10px;">WINDOWS 10 / 11 (x64)</span>
+          </div>
+          <div style="font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45;">
+            Dedicated app window, local Ollama GPU support, cloud sync, and zero-data-loss updates.
+          </div>
+        </div>
+      </div>
+
+      <div class="desktop-steps-grid">
+        <div class="desktop-step-tile">
+          <div class="desktop-step-num">1</div>
+          <div><strong style="color: var(--text-primary);">Download Setup</strong><br />Grab <code>RoseChatAI_1.2.2_x64-setup.exe</code> (~1.6 MB).</div>
+        </div>
+        <div class="desktop-step-tile">
+          <div class="desktop-step-num">2</div>
+          <div><strong style="color: var(--text-primary);">Run Installer</strong><br />Installs cleanly to <code>%LocalAppData%\RoseChatAI</code>.</div>
+        </div>
+        <div class="desktop-step-tile">
+          <div class="desktop-step-num">3</div>
+          <div><strong style="color: var(--text-primary);">Launch App</strong><br />Open from your Desktop or Start Menu anytime.</div>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+        <a href="/install" class="btn-add-credits" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px;">
+          &#127760; Open Install Website
+        </a>
+        <a href="/download/RoseChatAI_1.2.2_x64-setup.exe" download="RoseChatAI_1.2.2_x64-setup.exe" class="agent-launch-btn" style="text-decoration: none; height: 38px; padding: 0 20px; font-size: 13px;">
+          &#11015; Download Desktop (.exe)
+        </a>
       </div>
     </div>
   </div>
@@ -13165,6 +13412,33 @@ ${S_CLOSE}`;
         });
       }
 
+      // Desktop App Install UI listeners (Topbar Pill, Sidebar Card & Modal)
+      const desktopInstallModal = document.getElementById('desktopInstallModal');
+      const openDesktopInstallTopBtn = document.getElementById('openDesktopInstallTopBtn');
+      const sidebarInstallDesktopBtn = document.getElementById('sidebarInstallDesktopBtn');
+      const closeDesktopInstallBtn = document.getElementById('closeDesktopInstallBtn');
+      const sidebarDesktopCard = document.getElementById('sidebarDesktopCard');
+      const dismissDesktopCardBtn = document.getElementById('dismissDesktopCardBtn');
+      const openDesktopInstall = () => desktopInstallModal && desktopInstallModal.classList.add('open');
+      const closeDesktopInstall = () => desktopInstallModal && desktopInstallModal.classList.remove('open');
+      if (openDesktopInstallTopBtn) openDesktopInstallTopBtn.addEventListener('click', openDesktopInstall);
+      if (sidebarInstallDesktopBtn) sidebarInstallDesktopBtn.addEventListener('click', openDesktopInstall);
+      if (closeDesktopInstallBtn) closeDesktopInstallBtn.addEventListener('click', closeDesktopInstall);
+      if (desktopInstallModal) {
+        desktopInstallModal.addEventListener('click', (e) => {
+          if (e.target === desktopInstallModal) closeDesktopInstall();
+        });
+      }
+      if (sidebarDesktopCard && localStorage.getItem('rosechatai_hide_desktop_card') === '1') {
+        sidebarDesktopCard.style.display = 'none';
+      }
+      if (dismissDesktopCardBtn && sidebarDesktopCard) {
+        dismissDesktopCardBtn.addEventListener('click', () => {
+          sidebarDesktopCard.style.display = 'none';
+          localStorage.setItem('rosechatai_hide_desktop_card', '1');
+        });
+      }
+
       // Full-window Drag & Drop file upload
       let dragDepth = 0;
       window.addEventListener('dragenter', (e) => {
@@ -13280,6 +13554,7 @@ ${S_CLOSE}`;
         if (e.key === 'Escape') {
           closeSlashPopover();
           closeQuickGuide();
+          closeDesktopInstall();
         }
       });
 
