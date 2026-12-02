@@ -25,6 +25,8 @@ import os
 import re
 import secrets
 import socket
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -117,6 +119,13 @@ SUPPORT_RATE_LIMIT = os.getenv("SUPPORT_RATE_LIMIT", "10/minute").strip() or "10
 SUPPORT_TELEGRAM_USERNAME = os.getenv("TELEGRAM_SUPPORT_USERNAME", "@RoeunVathana").strip() or "@RoeunVathana"
 SUPPORT_TELEGRAM_LABEL = os.getenv("TELEGRAM_SUPPORT_LABEL", "Telegram Admin Support").strip() or "Telegram Admin Support"
 SUPPORT_ENABLED = os.getenv("SUPPORT_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_SECURITY_CHAT_ID = os.getenv("TELEGRAM_SECURITY_CHAT_ID", "").strip()
+SECURITY_ALERTS_ENABLED = os.getenv("SECURITY_ALERTS_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+SECURITY_ALERT_MIN_LEVEL = os.getenv("SECURITY_ALERT_MIN_LEVEL", "high").strip().lower() or "high"
+SECURITY_FAILED_LOGIN_THRESHOLD = max(2, int(os.getenv("SECURITY_FAILED_LOGIN_THRESHOLD", "5")))
+SECURITY_FAILED_LOGIN_WINDOW_SECONDS = max(60, int(os.getenv("SECURITY_FAILED_LOGIN_WINDOW_SECONDS", "600")))
+SECURITY_ALERT_DEDUPE_SECONDS = max(60, int(os.getenv("SECURITY_ALERT_DEDUPE_SECONDS", "900")))
 
 MODE_PROMPTS: Dict[str, str] = {
     "chat": (
@@ -1063,6 +1072,8 @@ def ensure_database_schema() -> bool:
             # Support articles and Telegram settings are also migrated before
             # the public support widget starts serving requests.
             ensure_support_schema(cur)
+            # Security event storage is idempotent and ready before auth traffic.
+            ensure_security_schema(cur)
 
         _database_schema_ready = True
         logger.info("PostgreSQL schema verified and ready.")
@@ -1600,6 +1611,296 @@ def ensure_support_schema(cur: Any) -> None:
     _support_schema_ready = True
 
 
+_security_schema_ready = False
+
+
+def ensure_security_schema(cur: Any) -> None:
+    """Create the security event log used for deduplicated administrator alerts."""
+    global _security_schema_ready
+    if _security_schema_ready:
+        return
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS security_events (
+            id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            event_type     VARCHAR(80) NOT NULL,
+            severity       VARCHAR(16) NOT NULL DEFAULT 'high',
+            source_ip      VARCHAR(80) NOT NULL DEFAULT 'unknown',
+            path           VARCHAR(240) NOT NULL DEFAULT '',
+            user_agent     VARCHAR(500) NOT NULL DEFAULT '',
+            details        JSONB NOT NULL DEFAULT '{}'::jsonb,
+            telegram_sent  BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_security_events_created
+            ON security_events (created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_security_events_type_created
+            ON security_events (event_type, created_at DESC);
+        """
+    )
+    _security_schema_ready = True
+
+
+SECURITY_SETTING_KEYS = (
+    "security_alerts_enabled",
+    "telegram_security_chat_id",
+    "telegram_alert_min_level",
+    "security_alert_failed_logins",
+    "security_alert_rate_limits",
+)
+SECURITY_LEVELS = {"low": 10, "medium": 20, "high": 30, "critical": 40}
+SECURITY_DEFAULT_SETTINGS = {
+    "security_alerts_enabled": "true" if SECURITY_ALERTS_ENABLED else "false",
+    "telegram_security_chat_id": TELEGRAM_SECURITY_CHAT_ID,
+    "telegram_alert_min_level": SECURITY_ALERT_MIN_LEVEL,
+    "security_alert_failed_logins": "true",
+    "security_alert_rate_limits": "true",
+}
+
+
+def _setting_bool(value: Any, default: bool = False) -> bool:
+    if value is None:
+        return default
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def normalize_telegram_chat_id(value: str) -> str:
+    """Accept a private/group numeric chat ID or a public @channel username."""
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return ""
+    if not re.fullmatch(r"-?\d{3,20}|@[A-Za-z0-9_]{5,64}", cleaned):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Telegram security chat ID must be a numeric chat ID or a public @channel username.",
+        )
+    return cleaned
+
+
+def normalize_security_level(value: str) -> str:
+    cleaned = (value or "").strip().lower()
+    if cleaned not in SECURITY_LEVELS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Alert level must be low, medium, high, or critical.",
+        )
+    return cleaned
+
+
+def get_security_settings(cur: Any) -> Dict[str, Any]:
+    """Merge safe database settings with environment-backed Telegram secrets."""
+    settings = dict(SECURITY_DEFAULT_SETTINGS)
+    cur.execute(
+        "SELECT key, value FROM admin_settings WHERE key = ANY(%s)",
+        (list(SECURITY_SETTING_KEYS),),
+    )
+    for row in cur.fetchall():
+        key = row["key"]
+        if key in settings:
+            settings[key] = str(row.get("value") or "").strip()
+    settings["security_alerts_enabled"] = _setting_bool(settings["security_alerts_enabled"], SECURITY_ALERTS_ENABLED)
+    settings["security_alert_failed_logins"] = _setting_bool(settings["security_alert_failed_logins"], True)
+    settings["security_alert_rate_limits"] = _setting_bool(settings["security_alert_rate_limits"], True)
+    min_level = str(settings["telegram_alert_min_level"]).lower()
+    settings["telegram_alert_min_level"] = min_level if min_level in SECURITY_LEVELS else "high"
+    settings["telegram_security_chat_id"] = normalize_telegram_chat_id(settings["telegram_security_chat_id"])
+    settings["telegram_bot_configured"] = bool(TELEGRAM_BOT_TOKEN)
+    settings["telegram_ready"] = bool(TELEGRAM_BOT_TOKEN and settings["telegram_security_chat_id"])
+    return settings
+
+
+def security_request_ip(request: Request) -> str:
+    """Use the ASGI peer address; never trust a user-supplied forwarded header."""
+    return (request.client.host if request.client else "unknown")[:80]
+
+
+def record_security_event(
+    *,
+    event_type: str,
+    severity: str,
+    request: Request,
+    details: Optional[Dict[str, Any]] = None,
+) -> Optional[str]:
+    """Persist a redacted security event without ever storing passwords or tokens."""
+    event_id = str(uuid.uuid4())
+    safe_details = details or {}
+    try:
+        with get_db_cursor() as cur:
+            ensure_security_schema(cur)
+            cur.execute(
+                """
+                INSERT INTO security_events
+                    (id, event_type, severity, source_ip, path, user_agent, details)
+                VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
+                """,
+                (
+                    event_id,
+                    event_type[:80],
+                    normalize_security_level(severity),
+                    security_request_ip(request),
+                    str(request.url.path)[:240],
+                    (request.headers.get("user-agent") or "")[:500],
+                    json.dumps(safe_details, ensure_ascii=False)[:8000],
+                ),
+            )
+        return event_id
+    except Exception as exc:
+        logger.warning("Could not persist security event %s: %s", event_type, exc)
+        return None
+
+
+def mark_security_event_telegram_sent(event_id: Optional[str]) -> None:
+    if not event_id:
+        return
+    try:
+        with get_db_cursor() as cur:
+            cur.execute("UPDATE security_events SET telegram_sent = TRUE WHERE id = %s", (event_id,))
+    except Exception as exc:
+        logger.warning("Could not mark security event as Telegram-delivered: %s", exc)
+
+
+_security_counter_cache: Dict[str, tuple[int, float]] = {}
+_security_alert_cache: Dict[str, float] = {}
+_security_cache_lock = threading.Lock()
+
+
+async def increment_security_counter(key: str, window_seconds: int) -> int:
+    """Count repeated events across Railway replicas with Redis and locally otherwise."""
+    if redis_client is not None and redis_available:
+        try:
+            count = int(await redis_client.incr(key))
+            if count == 1:
+                await redis_client.expire(key, window_seconds)
+            return count
+        except Exception as exc:
+            logger.debug("Redis security counter unavailable: %s", exc)
+    now = time.monotonic()
+    with _security_cache_lock:
+        previous_count, expires_at = _security_counter_cache.get(key, (0, 0.0))
+        if now >= expires_at:
+            previous_count = 0
+        count = previous_count + 1
+        _security_counter_cache[key] = (count, now + window_seconds)
+        if len(_security_counter_cache) > 4096:
+            for old_key, (_, old_expiry) in list(_security_counter_cache.items()):
+                if old_expiry <= now:
+                    _security_counter_cache.pop(old_key, None)
+    return count
+
+
+async def claim_security_alert(key: str, ttl_seconds: int) -> bool:
+    """Deduplicate alerts so one attacker cannot flood the administrator's bot."""
+    if redis_client is not None and redis_available:
+        try:
+            return bool(await redis_client.set(key, "1", ex=ttl_seconds, nx=True))
+        except Exception as exc:
+            logger.debug("Redis security dedupe unavailable: %s", exc)
+    now = time.monotonic()
+    with _security_cache_lock:
+        expiry = _security_alert_cache.get(key, 0.0)
+        if expiry > now:
+            return False
+        _security_alert_cache[key] = now + ttl_seconds
+        if len(_security_alert_cache) > 4096:
+            for old_key, old_expiry in list(_security_alert_cache.items()):
+                if old_expiry <= now:
+                    _security_alert_cache.pop(old_key, None)
+    return True
+
+
+def _send_telegram_message_sync(token: str, chat_id: str, text: str) -> bool:
+    endpoint = f"https://api.telegram.org/bot{token}/sendMessage"
+    body = json.dumps({"chat_id": chat_id, "text": text[:3900], "disable_web_page_preview": True}).encode("utf-8")
+    request = urllib.request.Request(endpoint, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=7) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        return bool(payload.get("ok"))
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError) as exc:
+        logger.warning("Telegram security alert failed without exposing bot credentials: %s", exc)
+        return False
+    except Exception as exc:
+        logger.warning("Unexpected Telegram security alert failure: %s", exc)
+        return False
+
+
+async def send_telegram_message(chat_id: str, text: str) -> bool:
+    if not TELEGRAM_BOT_TOKEN or not chat_id:
+        return False
+    return await asyncio.to_thread(_send_telegram_message_sync, TELEGRAM_BOT_TOKEN, chat_id, text)
+
+
+async def dispatch_security_alert(
+    *,
+    event_id: Optional[str],
+    event_type: str,
+    severity: str,
+    request: Request,
+    details: Optional[Dict[str, Any]] = None,
+    dedupe_key: str,
+) -> bool:
+    """Apply admin thresholds, deduplicate, and send a redacted Telegram alert."""
+    try:
+        with get_db_cursor() as cur:
+            ensure_admin_schema(cur)
+            ensure_security_schema(cur)
+            settings = get_security_settings(cur)
+    except Exception as exc:
+        logger.warning("Could not read security alert settings: %s", exc)
+        return False
+    if not settings["security_alerts_enabled"] or not settings["telegram_ready"]:
+        return False
+    if SECURITY_LEVELS[normalize_security_level(severity)] < SECURITY_LEVELS[settings["telegram_alert_min_level"]]:
+        return False
+    if event_type == "repeated_failed_logins" and not settings["security_alert_failed_logins"]:
+        return False
+    if event_type == "rate_limit_exceeded" and not settings["security_alert_rate_limits"]:
+        return False
+    if not await claim_security_alert(f"security-alert:{dedupe_key}", SECURITY_ALERT_DEDUPE_SECONDS):
+        return False
+    detail_text = "\n".join(f"• {key}: {str(value)[:240]}" for key, value in (details or {}).items())
+    message = (
+        f"🚨 RoseChatAI security alert [{normalize_security_level(severity).upper()}]\n"
+        f"Event: {event_type}\n"
+        f"IP: {security_request_ip(request)}\n"
+        f"Path: {str(request.url.path)[:180]}\n"
+        f"Time: {datetime.now(timezone.utc).isoformat()}\n"
+        f"{detail_text}"
+    )
+    sent = await send_telegram_message(settings["telegram_security_chat_id"], message)
+    if sent:
+        mark_security_event_telegram_sent(event_id)
+    return sent
+
+
+async def inspect_failed_login(request: Request, identifier: str) -> None:
+    """Alert only after repeated failures from one source, not on a single typo."""
+    ip = security_request_ip(request)
+    count = await increment_security_counter(
+        f"security:failed-login:{ip}", SECURITY_FAILED_LOGIN_WINDOW_SECONDS
+    )
+    if count < SECURITY_FAILED_LOGIN_THRESHOLD:
+        return
+    event_id = record_security_event(
+        event_type="repeated_failed_logins",
+        severity="high",
+        request=request,
+        details={
+            "attempts": count,
+            "window_seconds": SECURITY_FAILED_LOGIN_WINDOW_SECONDS,
+            "identifier_type": "email" if EMAIL_REGEX.match(identifier.lower()) else "username",
+        },
+    )
+    await dispatch_security_alert(
+        event_id=event_id,
+        event_type="repeated_failed_logins",
+        severity="high",
+        request=request,
+        details={"attempts": count, "window": f"{SECURITY_FAILED_LOGIN_WINDOW_SECONDS}s"},
+        dedupe_key=f"failed-login:{ip}",
+    )
+
+
 SUPPORT_SETTING_KEYS = (
     "support_enabled",
     "support_telegram_username",
@@ -2049,6 +2350,34 @@ class AdminSupportSettingsRequest(BaseModel):
         return value.strip() if value is not None else None
 
 
+class AdminSecuritySettingsRequest(BaseModel):
+    security_alerts_enabled: Optional[bool] = None
+    telegram_security_chat_id: Optional[str] = Field(default=None, max_length=80)
+    telegram_alert_min_level: Optional[str] = Field(default=None, min_length=3, max_length=12)
+    security_alert_failed_logins: Optional[bool] = None
+    security_alert_rate_limits: Optional[bool] = None
+
+    @field_validator("telegram_security_chat_id")
+    @classmethod
+    def clean_security_chat_id(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        try:
+            return normalize_telegram_chat_id(value)
+        except HTTPException as exc:
+            raise ValueError(str(exc.detail)) from exc
+
+    @field_validator("telegram_alert_min_level")
+    @classmethod
+    def clean_security_alert_level(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        try:
+            return normalize_security_level(value)
+        except HTTPException as exc:
+            raise ValueError(str(exc.detail)) from exc
+
+
 # ============================================================================
 # FastAPI Application, Rate Limiter & Lifespan
 # ============================================================================
@@ -2086,6 +2415,20 @@ app.add_middleware(
 
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    event_id = record_security_event(
+        event_type="rate_limit_exceeded",
+        severity="high",
+        request=request,
+        details={"limit": str(exc.detail)[:180]},
+    )
+    await dispatch_security_alert(
+        event_id=event_id,
+        event_type="rate_limit_exceeded",
+        severity="high",
+        request=request,
+        details={"limit": str(exc.detail)[:180]},
+        dedupe_key=f"rate-limit:{security_request_ip(request)}:{request.url.path}",
+    )
     return JSONResponse(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         content={
@@ -3083,6 +3426,7 @@ async def login_user(request: Request, payload: LoginRequest) -> Dict[str, Any]:
         user = cur.fetchone()
 
     if not user or not verify_password(payload.password, user["password_hash"]):
+        await inspect_failed_login(request, payload.identifier)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email/username or password.",
@@ -5493,6 +5837,120 @@ async def admin_delete_support_article(
         if cur.rowcount == 0:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Support article not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def serialize_security_event(row: Mapping[str, Any]) -> Dict[str, Any]:
+    details = row.get("details") or {}
+    if isinstance(details, str):
+        try:
+            details = json.loads(details)
+        except ValueError:
+            details = {"message": details[:500]}
+    return {
+        "id": str(row["id"]),
+        "event_type": row["event_type"],
+        "severity": row["severity"],
+        "source_ip": row["source_ip"],
+        "path": row["path"],
+        "details": details,
+        "telegram_sent": bool(row["telegram_sent"]),
+        "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
+    }
+
+
+@app.get("/api/admin/security/settings")
+async def admin_get_security_settings(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        ensure_security_schema(cur)
+        settings = get_security_settings(cur)
+    return settings
+
+
+@app.patch("/api/admin/security/settings")
+async def admin_update_security_settings(
+    payload: AdminSecuritySettingsRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    updates: Dict[str, str] = {}
+    values = payload.model_dump(exclude_unset=True)
+    if "security_alerts_enabled" in values:
+        updates["security_alerts_enabled"] = "true" if values["security_alerts_enabled"] else "false"
+    if "telegram_security_chat_id" in values:
+        updates["telegram_security_chat_id"] = normalize_telegram_chat_id(values["telegram_security_chat_id"] or "")
+    if "telegram_alert_min_level" in values:
+        updates["telegram_alert_min_level"] = normalize_security_level(values["telegram_alert_min_level"] or "")
+    if "security_alert_failed_logins" in values:
+        updates["security_alert_failed_logins"] = "true" if values["security_alert_failed_logins"] else "false"
+    if "security_alert_rate_limits" in values:
+        updates["security_alert_rate_limits"] = "true" if values["security_alert_rate_limits"] else "false"
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        ensure_security_schema(cur)
+        for key, value in updates.items():
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (key, value),
+            )
+        settings = get_security_settings(cur)
+    return settings
+
+
+@app.get("/api/admin/security/events")
+async def admin_list_security_events(
+    limit: int = Query(default=100, ge=1, le=200),
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        ensure_security_schema(cur)
+        cur.execute(
+            """
+            SELECT id, event_type, severity, source_ip, path, details, telegram_sent, created_at
+              FROM security_events
+             ORDER BY created_at DESC
+             LIMIT %s
+            """,
+            (limit,),
+        )
+        events = [serialize_security_event(row) for row in cur.fetchall()]
+    return {"events": events}
+
+
+@app.post("/api/admin/security/test-telegram")
+async def admin_test_security_telegram(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        ensure_security_schema(cur)
+        settings = get_security_settings(cur)
+    if not settings["telegram_bot_configured"]:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="TELEGRAM_BOT_TOKEN is not configured in Railway Variables.",
+        )
+    if not settings["telegram_security_chat_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Set a Telegram security chat ID before sending a test alert.",
+        )
+    sent = await send_telegram_message(
+        settings["telegram_security_chat_id"],
+        "✅ RoseChatAI security alert test\nThe Telegram bot is connected and ready to receive security alerts.",
+    )
+    if not sent:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Telegram rejected the test message. Verify the bot token and chat ID.",
+        )
+    return {"sent": True, "message": "Telegram test alert sent successfully."}
 
 
 # ============================================================================

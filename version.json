@@ -17,17 +17,18 @@
     "Windows installer continues in hosted mode when optional local Python setup is unavailable",
     "Google OAuth now uses the public HTTPS callback, CSRF state cookie, and verified-email checks",
     "Visa and Mastercard checkout now uses Stripe-hosted payment pages and signed webhooks; raw card data never reaches RoseChat",
-    "Dynamic AI Support widget with administrator-managed Telegram contact and CRUD support knowledge articles"
+    "Dynamic AI Support widget with administrator-managed Telegram contact and CRUD support knowledge articles",
+    "Security event detection for repeated failed logins and rate-limit abuse with Redis deduplication, redacted PostgreSQL audit events, and admin-managed Telegram bot alerts"
   ],
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "1762ac8e42be9189c05018949211b075632785c2ef0aadaeaf151610c2a963fa",
+    "main.py": "6019119832e30a3c2d6abf60e51d42145c40fcbb07fcc60d34eb2549a0155540",
     "index.html": "3722bde231bf5923d83883949f1b85df5e463bc77d5589d0f8ec7dec0a187e88",
     "landing.html": "f8b8f91c05a2e13ad2dcecc22ef88b9aa2b00cc0cf52cae3e08cd2bad6933a59",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
-    "admin.html": "9e4e8f63fa2a05d71933f14b8accee4c082df09129a0a17e6a436c04447d0c2f",
-    "schema.sql": "17f2f045cd1db4f91d37bf976be8f1d5d9075eb2d92386bbaa44145455e3bf66",
+    "admin.html": "bd148228d4601eecee4576d3682726a74fc920dd6c31a9651ca7345b881319a3",
+    "schema.sql": "82163df9174dbf4688ac59ef11b0a2dd1c3b34809bfa16b00ad24e99116f66bb",
     "requirements.txt": "4bbee0add560d1f1884cac2c2b66905ce268d0da8e889d583a3aa1d524c82e3a",
     "assets/nebuladesk-icon.png": "a64ee29db2ee0934c5b3e5088bd6f46c05857e1a1de4a103ab607f92708568b4",
     "assets/rosechatai-mark.png": "f86057243ad39750bc5512f010f1d87a3e3c3002f77060fd461dd33398359fb5",

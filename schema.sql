@@ -181,7 +181,28 @@ SELECT
 WHERE NOT EXISTS (SELECT 1 FROM support_articles);
 
 -- ----------------------------------------------------------------------------
--- 9. Custom AI Agents Table (User-Built Autonomous AI Agents)
+-- 9. Security Events (Redacted Threat Detection & Telegram Alert Audit)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS security_events (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_type     VARCHAR(80) NOT NULL,
+    severity       VARCHAR(16) NOT NULL DEFAULT 'high',
+    source_ip      VARCHAR(80) NOT NULL DEFAULT 'unknown',
+    path           VARCHAR(240) NOT NULL DEFAULT '',
+    user_agent     VARCHAR(500) NOT NULL DEFAULT '',
+    details        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    telegram_sent  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_security_events_created
+    ON security_events (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_security_events_type_created
+    ON security_events (event_type, created_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 10. Custom AI Agents Table (User-Built Autonomous AI Agents)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ai_agents (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),

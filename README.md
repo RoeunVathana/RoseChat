@@ -43,6 +43,12 @@ In Railway, attach a Redis service or managed Redis provider and set `REDIS_URL`
 
 The support widget is enabled by default and uses the configured AI provider. Set `TELEGRAM_SUPPORT_USERNAME` (for example, `@RoeunVathana`) and `TELEGRAM_SUPPORT_LABEL` if you want to change the public contact. Administrators can open `/admin` → **AI Support & Telegram** to enable or disable the widget, edit the welcome text, and create, publish, reorder, update, or delete support articles. Support questions require a signed-in user session and are rate-limited by `SUPPORT_RATE_LIMIT`.
 
+### Security alerts and Telegram bot management
+
+RoseChatAI detects repeated failed logins and rate-limit abuse without storing passwords or bot credentials. After the configured failed-login threshold, or when a rate limit is exceeded, a redacted security event is written to PostgreSQL and sent to Telegram when the alert threshold allows it. Redis-backed counters and deduplication prevent one source from flooding the administrator.
+
+Create a bot with [BotFather](https://t.me/BotFather), add it to the private administrator chat or group, and set these values only in Railway Variables: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_SECURITY_CHAT_ID`. Then open `/admin` → **Security & Telegram Bot** to enable alerts, choose the minimum severity, enable/disable event types, send a test message, and review recent redacted events. The bot token is never returned to the browser or stored in `admin_settings`.
+
 The Windows installer is Authenticode-signed when `WINDOWS_CODESIGN_PFX_BASE64`, `WINDOWS_CODESIGN_PFX_PASSWORD`, and `signtool.exe` are available during the build. Without a trusted publisher certificate, Windows SmartScreen may show an “unrecognized app” warning; verify the release SHA-256 before running it.
 
 ### Google sign-in

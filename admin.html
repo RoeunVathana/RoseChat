@@ -1315,6 +1315,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9.5 9.5 0 0 1-4-.9L3 21l1.9-4.9A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>
         <span>AI Support &amp; Telegram</span>
       </button>
+      <button type="button" class="admin-nav-btn" data-tab="security">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>Security &amp; Telegram Bot</span>
+      </button>
       <button type="button" class="admin-nav-btn" data-tab="updates">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span>Releases &amp; Updates</span>
@@ -1548,6 +1552,7 @@
         models: 'AI Models & Ollama',
         controls: 'AI Process Controls',
         support: 'AI Support & Telegram',
+        security: 'Security & Telegram Bot',
         updates: 'Releases & Safe Updates',
         users: 'Users & Subscription Plans',
         sessions: 'Conversations Inspector',
@@ -1568,6 +1573,7 @@
           if (tab === 'models') return await loadModels();
           if (tab === 'controls') return await loadControls();
           if (tab === 'support') return await loadSupportTab();
+          if (tab === 'security') return await loadSecurityTab();
           if (tab === 'updates') return await loadUpdatesTab();
           if (tab === 'users') return await loadUsers();
           if (tab === 'payments') return await loadPaymentsTab();
@@ -2198,6 +2204,87 @@
           toast('Support article deleted.');
           loadSupportTab();
         }));
+      }
+
+      async function loadSecurityTab() {
+        const [settings, eventData] = await Promise.all([
+          api('/api/admin/security/settings'),
+          api('/api/admin/security/events?limit=100'),
+        ]);
+        const events = eventData.events || [];
+        const severityBadge = (severity) => {
+          const cls = severity === 'critical' || severity === 'high' ? 'badge-red' : severity === 'medium' ? 'badge-amber' : 'badge-green';
+          return `<span class="badge ${cls}">${esc(severity)}</span>`;
+        };
+        const eventDetails = (details) => Object.entries(details || {}).map(([key, value]) => `${esc(key)}: ${esc(value)}`).join(' · ');
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Security Alerts &amp; Telegram Bot</div>
+                  <div class="card-sub">Repeated failed logins and rate-limit abuse are detected server-side. Alerts are deduplicated and never include passwords, tokens, or card data.</div>
+                </div>
+                <span class="badge ${settings.telegram_ready ? 'badge-green' : 'badge-amber'}">${settings.telegram_ready ? 'Bot ready' : 'Bot needs setup'}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+                <label style="display:flex;align-items:center;gap:9px;grid-column:1/-1;color:var(--text-sec);font-size:13px;"><input id="securityAlertsEnabledInput" type="checkbox" ${settings.security_alerts_enabled ? 'checked' : ''} /> Enable Telegram security alerts</label>
+                <div><label class="form-label">Security chat ID</label><input id="securityChatIdInput" class="input" value="${esc(settings.telegram_security_chat_id || '')}" placeholder="-1001234567890 or @security_channel" /></div>
+                <div><label class="form-label">Minimum alert severity</label><select id="securityMinLevelInput" class="input"><option value="low" ${settings.telegram_alert_min_level === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${settings.telegram_alert_min_level === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${settings.telegram_alert_min_level === 'high' ? 'selected' : ''}>High</option><option value="critical" ${settings.telegram_alert_min_level === 'critical' ? 'selected' : ''}>Critical</option></select></div>
+                <label style="display:flex;align-items:center;gap:9px;color:var(--text-sec);font-size:13px;"><input id="securityFailedLoginsInput" type="checkbox" ${settings.security_alert_failed_logins ? 'checked' : ''} /> Alert on repeated failed logins</label>
+                <label style="display:flex;align-items:center;gap:9px;color:var(--text-sec);font-size:13px;"><input id="securityRateLimitsInput" type="checkbox" ${settings.security_alert_rate_limits ? 'checked' : ''} /> Alert on rate-limit abuse</label>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap;">
+                <button id="saveSecuritySettingsBtn" type="button" class="btn btn-primary">Save Security Settings</button>
+                <button id="testSecurityTelegramBtn" type="button" class="btn">Send Test Alert</button>
+                <span style="font-size:12px;color:var(--text-muted);">Bot token: ${settings.telegram_bot_configured ? 'configured in Railway Variables' : 'not configured'}</span>
+              </div>
+              <div style="margin-top:12px;font-size:12px;color:var(--text-muted);">For safety, the bot token is never editable or displayed in this dashboard. Set <code>TELEGRAM_BOT_TOKEN</code> in Railway Variables.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Recent Security Events</div>
+                  <div class="card-sub">Redacted event history from PostgreSQL. IP addresses are shown for administrator investigation.</div>
+                </div>
+                <span class="badge">${events.length} recent</span>
+              </div>
+              <div class="table-scroll">
+                <table><thead><tr><th>Time</th><th>Severity</th><th>Event</th><th>Source</th><th>Details</th><th>Telegram</th></tr></thead><tbody>
+                  ${events.length ? events.map((event) => `
+                    <tr>
+                      <td style="white-space:nowrap;">${esc(fmtDate(event.created_at))}</td>
+                      <td>${severityBadge(event.severity)}</td>
+                      <td><strong>${esc(event.event_type)}</strong><div style="color:var(--text-muted);font-size:11px;margin-top:3px;">${esc(event.path || '')}</div></td>
+                      <td>${esc(event.source_ip)}</td>
+                      <td style="max-width:360px;color:var(--text-sec);font-size:12px;">${eventDetails(event.details) || '—'}</td>
+                      <td>${event.telegram_sent ? '<span class="badge badge-green">Sent</span>' : '<span class="badge badge-amber">Not sent</span>'}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No security events recorded.</td></tr>'}
+                </tbody></table>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('saveSecuritySettingsBtn').addEventListener('click', async () => {
+          await api('/api/admin/security/settings', {
+            method: 'PATCH',
+            body: JSON.stringify({
+              security_alerts_enabled: document.getElementById('securityAlertsEnabledInput').checked,
+              telegram_security_chat_id: document.getElementById('securityChatIdInput').value.trim(),
+              telegram_alert_min_level: document.getElementById('securityMinLevelInput').value,
+              security_alert_failed_logins: document.getElementById('securityFailedLoginsInput').checked,
+              security_alert_rate_limits: document.getElementById('securityRateLimitsInput').checked,
+            }),
+          });
+          toast('Security alert settings saved.');
+          loadSecurityTab();
+        });
+        document.getElementById('testSecurityTelegramBtn').addEventListener('click', async () => {
+          const result = await api('/api/admin/security/test-telegram', { method: 'POST' });
+          toast(result.message || 'Telegram test alert sent.');
+        });
       }
 
       async function loadUpdatesTab() {
