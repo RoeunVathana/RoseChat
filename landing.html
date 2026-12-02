@@ -1544,7 +1544,7 @@
     }
 
     /* ======================================================================
-       CINEMATIC 3D ANIMATION & HOLOGRAPHIC MOTION ENGINE
+       CINEMATIC 3D ANIMATION & HOLOGRAPHIC MOTION ENGINE (ULTRA 3D EDITION)
        ====================================================================== */
     #bg3dCanvas {
       position: fixed;
@@ -1553,12 +1553,12 @@
       height: 100vh;
       z-index: 0;
       pointer-events: none;
-      opacity: 0.72;
+      opacity: 0.90;
       transition: opacity 400ms ease;
     }
 
     html[data-theme="light"] #bg3dCanvas {
-      opacity: 0.32;
+      opacity: 0.62;
     }
 
     .aurora-layer {
@@ -1572,48 +1572,48 @@
     .aurora-orb {
       position: absolute;
       border-radius: 50%;
-      filter: blur(88px);
-      opacity: 0.34;
+      filter: blur(84px);
+      opacity: 0.42;
       will-change: transform;
-      animation: auroraFloat 14s ease-in-out infinite alternate;
+      animation: auroraFloat 12s ease-in-out infinite alternate;
     }
 
     .aurora-orb.orb-rose {
-      width: 560px;
-      height: 560px;
-      top: -120px;
-      left: -100px;
-      background: radial-gradient(circle, rgba(244, 63, 94, 0.72) 0%, rgba(168, 85, 247, 0.25) 55%, transparent 75%);
+      width: 640px;
+      height: 640px;
+      top: -140px;
+      left: -120px;
+      background: radial-gradient(circle, rgba(244, 63, 94, 0.78) 0%, rgba(168, 85, 247, 0.30) 55%, transparent 75%);
     }
 
     .aurora-orb.orb-violet {
-      width: 640px;
-      height: 640px;
-      top: 32%;
-      right: -180px;
-      background: radial-gradient(circle, rgba(124, 58, 237, 0.72) 0%, rgba(56, 189, 248, 0.24) 55%, transparent 75%);
-      animation-duration: 18s;
+      width: 720px;
+      height: 720px;
+      top: 28%;
+      right: -200px;
+      background: radial-gradient(circle, rgba(124, 58, 237, 0.78) 0%, rgba(56, 189, 248, 0.28) 55%, transparent 75%);
+      animation-duration: 15s;
       animation-delay: -5s;
     }
 
     .aurora-orb.orb-cyan {
-      width: 520px;
-      height: 520px;
-      bottom: -140px;
-      left: 26%;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.56) 0%, rgba(236, 72, 153, 0.28) 55%, transparent 75%);
-      animation-duration: 16s;
-      animation-delay: -9s;
+      width: 600px;
+      height: 600px;
+      bottom: -160px;
+      left: 22%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.64) 0%, rgba(236, 72, 153, 0.34) 55%, transparent 75%);
+      animation-duration: 14s;
+      animation-delay: -8s;
     }
 
     html[data-theme="light"] .aurora-orb {
-      opacity: 0.16;
+      opacity: 0.26;
     }
 
     @keyframes auroraFloat {
-      0% { transform: translate3d(0, 0, 0) scale(1); }
-      50% { transform: translate3d(60px, -45px, 0) scale(1.14); }
-      100% { transform: translate3d(-45px, 55px, 0) scale(0.95); }
+      0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+      50% { transform: translate3d(75px, -55px, 0) scale(1.18) rotate(12deg); }
+      100% { transform: translate3d(-55px, 65px, 0) scale(0.96) rotate(-8deg); }
     }
 
     header.navbar,
@@ -1655,10 +1655,11 @@
     /* HUGE 3D Holographic Orbital AI Core (Left column of 5-Step Setup) */
     .orb-3d-stage {
       position: relative;
-      width: 290px;
-      height: 290px;
-      margin: 28px auto 6px;
-      perspective: 900px;
+      width: 330px;
+      height: 330px;
+      margin: 24px auto 10px;
+      padding: 10px;
+      perspective: 1000px;
       transform-style: preserve-3d;
       display: grid;
       place-items: center;
@@ -1668,12 +1669,12 @@
 
     .orb-3d-glow {
       position: absolute;
-      width: 220px;
-      height: 220px;
+      width: 260px;
+      height: 260px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(244, 63, 94, 0.42) 0%, rgba(124, 58, 237, 0.32) 48%, transparent 74%);
-      filter: blur(22px);
-      animation: corePulse 3.6s ease-in-out infinite alternate;
+      background: radial-gradient(circle, rgba(244, 63, 94, 0.48) 0%, rgba(124, 58, 237, 0.38) 48%, rgba(56, 189, 248, 0.18) 68%, transparent 78%);
+      filter: blur(24px);
+      animation: corePulse 3.2s ease-in-out infinite alternate;
     }
 
     .orb-3d-ring {
@@ -1684,27 +1685,27 @@
     }
 
     .orb-3d-ring.r1 {
-      width: 256px;
-      height: 256px;
-      border: 2px solid rgba(244, 63, 94, 0.55);
-      box-shadow: 0 0 24px rgba(244, 63, 94, 0.35), inset 0 0 18px rgba(244, 63, 94, 0.2);
-      animation: spinRing1 8.5s linear infinite;
+      width: 296px;
+      height: 296px;
+      border: 2.5px solid rgba(244, 63, 94, 0.65);
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.42), inset 0 0 22px rgba(244, 63, 94, 0.22);
+      animation: spinRing1 7.2s linear infinite;
     }
 
     .orb-3d-ring.r2 {
-      width: 214px;
-      height: 214px;
-      border: 2px dashed rgba(168, 85, 247, 0.72);
-      box-shadow: 0 0 24px rgba(124, 58, 237, 0.40);
-      animation: spinRing2 6.8s linear infinite reverse;
+      width: 248px;
+      height: 248px;
+      border: 2.5px dashed rgba(168, 85, 247, 0.80);
+      box-shadow: 0 0 28px rgba(124, 58, 237, 0.46);
+      animation: spinRing2 5.8s linear infinite reverse;
     }
 
     .orb-3d-ring.r3 {
-      width: 170px;
-      height: 170px;
-      border: 2px solid rgba(56, 189, 248, 0.65);
-      box-shadow: 0 0 20px rgba(56, 189, 248, 0.38);
-      animation: spinRing3 5.2s linear infinite;
+      width: 196px;
+      height: 196px;
+      border: 2.5px solid rgba(56, 189, 248, 0.78);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.44);
+      animation: spinRing3 4.6s linear infinite;
     }
 
     .orb-3d-planet {
@@ -1866,12 +1867,205 @@
       100% { left: 150%; }
     }
 
-    /* Levitating 3D Bottom CTA Logo Halo */
+    /* ======================================================================
+       ULTRA 3D CTA STAGE + CRISP 10PX PADDING SYSTEM
+       ====================================================================== */
+    .cta-band-3d {
+      padding: 80px 0 140px !important;
+      position: relative;
+    }
+
+    .cta-3d-shell {
+      position: relative;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 10px;
+      border-radius: 34px;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.42), rgba(147, 51, 234, 0.45), rgba(56, 189, 248, 0.42), rgba(244, 63, 94, 0.42));
+      background-size: 300% 300%;
+      animation: prismaticFlow 5.5s ease-in-out infinite;
+      box-shadow:
+        0 26px 80px rgba(124, 58, 237, 0.24),
+        0 0 46px rgba(244, 63, 94, 0.18);
+      transform-style: preserve-3d;
+    }
+
+    @keyframes prismaticFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .sit-down-cta {
+      position: relative;
+      overflow: hidden;
+      max-width: 100%;
+      margin: 0;
+      padding: 44px 36px 40px !important;
+      border-radius: 26px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      background:
+        radial-gradient(520px 260px at 14% 0%, rgba(244, 63, 94, 0.18) 0%, transparent 66%),
+        radial-gradient(520px 260px at 88% 100%, rgba(124, 58, 237, 0.18) 0%, transparent 66%),
+        rgba(255, 255, 255, 0.90);
+      box-shadow: 0 24px 64px rgba(124, 58, 237, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    html[data-theme="dark"] .sit-down-cta {
+      border-color: rgba(168, 85, 247, 0.38);
+      background:
+        radial-gradient(560px 260px at 14% 0%, rgba(244, 63, 94, 0.22) 0%, transparent 66%),
+        radial-gradient(560px 260px at 88% 100%, rgba(124, 58, 237, 0.26) 0%, transparent 66%),
+        rgba(17, 19, 30, 0.90);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+
+    .sit-down-cta h2 {
+      padding: 10px;
+      margin-bottom: 6px;
+      background: linear-gradient(120deg, #0F172A 0%, #9333EA 45%, #F43F5E 75%, #0F172A 100%);
+      background-size: 240% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: textShimmer 5s linear infinite;
+    }
+
+    html[data-theme="dark"] .sit-down-cta h2 {
+      background: linear-gradient(120deg, #FFFFFF 0%, #F9A8D4 35%, #C4B5FD 65%, #38BDF8 100%);
+      background-size: 240% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    @keyframes textShimmer {
+      0% { background-position: 0% center; }
+      100% { background-position: 240% center; }
+    }
+
+    .sit-down-cta p {
+      padding: 10px;
+      margin-bottom: 18px;
+      line-height: 1.65;
+    }
+
+    .cta-download-row {
+      padding: 10px;
+      gap: 12px;
+    }
+
+    .cta-other-downloads {
+      padding: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Floating 3D Translucent Glass Cubes Orbiting the CTA Card */
+    .cta-float-cube {
+      position: absolute;
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      pointer-events: none;
+      z-index: 4;
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 16px 36px rgba(124, 58, 237, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.65);
+    }
+
+    .cta-float-cube.cube-l {
+      top: -22px;
+      left: -22px;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.52), rgba(147, 51, 234, 0.45));
+      animation: cubeOrbitL 5.4s ease-in-out infinite;
+    }
+
+    .cta-float-cube.cube-r {
+      bottom: -20px;
+      right: -20px;
+      width: 66px;
+      height: 66px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.52), rgba(124, 58, 237, 0.48));
+      animation: cubeOrbitR 6.2s ease-in-out infinite;
+    }
+
+    @keyframes cubeOrbitL {
+      0%, 100% { transform: translate3d(0, 0, 20px) rotateX(22deg) rotateY(-18deg) rotateZ(-12deg); }
+      50% { transform: translate3d(-10px, -18px, 40px) rotateX(-24deg) rotateY(32deg) rotateZ(18deg); }
+    }
+
+    @keyframes cubeOrbitR {
+      0%, 100% { transform: translate3d(0, 0, 20px) rotateX(-18deg) rotateY(24deg) rotateZ(14deg); }
+      50% { transform: translate3d(12px, -20px, 44px) rotateX(26deg) rotateY(-28deg) rotateZ(-16deg); }
+    }
+
+    /* Crisp 10px Padding Polish for FAQ, Pills, Badges & Floating Bar */
+    .faq-item {
+      padding: 10px 18px !important;
+      margin-bottom: 10px;
+      backdrop-filter: blur(14px);
+      background: rgba(255, 255, 255, 0.84);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 240ms ease;
+    }
+
+    html[data-theme="dark"] .faq-item {
+      background: rgba(22, 23, 35, 0.78);
+    }
+
+    .faq-item:hover {
+      transform: translateY(-3px) scale(1.01);
+      border-color: rgba(244, 63, 94, 0.42);
+      box-shadow: 0 16px 36px rgba(124, 58, 237, 0.18);
+    }
+
+    .faq-q {
+      padding: 10px 4px !important;
+    }
+
+    .faq-a {
+      padding: 10px 6px 12px !important;
+    }
+
+    .floating-bottom-bar {
+      padding: 10px 14px !important;
+      gap: 12px;
+      border-radius: 18px;
+      animation: barGlow 4s ease-in-out infinite alternate;
+    }
+
+    @keyframes barGlow {
+      0% { box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22), 0 0 18px rgba(244, 63, 94, 0.14); }
+      100% { box-shadow: 0 22px 56px rgba(124, 58, 237, 0.32), 0 0 28px rgba(147, 51, 234, 0.24); }
+    }
+
+    .hero-spec-chip,
+    .orb-3d-chip {
+      padding: 10px 14px;
+    }
+
+    .five-step-row {
+      padding: 10px 16px !important;
+      gap: 14px;
+    }
+
+    .five-step-row > div {
+      padding: 10px 6px;
+    }
+
+    /* Levitating 3D Bottom CTA Logo Halo (Triple Counter-Rotating 3D Rings!) */
     .cta-logo-3d {
       position: relative;
-      width: 90px;
-      height: 90px;
-      margin: 0 auto 18px;
+      width: 126px;
+      height: 126px;
+      padding: 10px;
+      margin: 0 auto 12px;
+      perspective: 700px;
+      transform-style: preserve-3d;
       display: grid;
       place-items: center;
     }
@@ -1879,48 +2073,70 @@
     .cta-logo-3d::before {
       content: '';
       position: absolute;
-      inset: -10px;
+      inset: 0;
       border-radius: 50%;
-      border: 2px dashed rgba(244, 63, 94, 0.55);
-      animation: spinRing1 7s linear infinite;
+      border: 2.5px dashed rgba(244, 63, 94, 0.72);
+      box-shadow: 0 0 22px rgba(244, 63, 94, 0.35);
+      animation: spinRing1 5.5s linear infinite;
     }
 
     .cta-logo-3d::after {
       content: '';
       position: absolute;
-      inset: -16px;
+      inset: -12px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(244, 63, 94, 0.35), rgba(124, 58, 237, 0.25), transparent 72%);
-      filter: blur(14px);
-      animation: corePulse 3s ease-in-out infinite alternate;
+      background: radial-gradient(circle, rgba(244, 63, 94, 0.45), rgba(124, 58, 237, 0.34), rgba(56, 189, 248, 0.20), transparent 72%);
+      filter: blur(16px);
+      animation: corePulse 2.8s ease-in-out infinite alternate;
+    }
+
+    .cta-logo-ring-b {
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.72);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.42);
+      animation: spinRing2 4.4s linear infinite reverse;
+      pointer-events: none;
     }
 
     .cta-logo-3d img {
       position: relative;
-      z-index: 2;
-      animation: coreLevitate 3.2s ease-in-out infinite;
+      z-index: 3;
+      animation: coreLevitate 3.0s ease-in-out infinite;
     }
 
-    /* Click Sparkle Burst Particle */
+    /* Click Sparkle Burst Particle & Magic Cursor Star Trail */
     .sparkle-burst {
       position: fixed;
-      width: 8px;
-      height: 8px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       pointer-events: none;
       z-index: 9999;
-      transition: transform 720ms cubic-bezier(0.16, 1, 0.3, 1), opacity 720ms ease;
+      transition: transform 760ms cubic-bezier(0.16, 1, 0.3, 1), opacity 760ms ease;
+    }
+
+    .cursor-star-trail {
+      position: fixed;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%, -50%) scale(1);
+      transition: transform 580ms cubic-bezier(0.16, 1, 0.3, 1), opacity 580ms ease;
     }
 
     /* Floating Robot Button Glow Pulse */
     .floating-bot-btn {
-      animation: botFloat 3.4s ease-in-out infinite;
-      box-shadow: 0 12px 32px rgba(244, 63, 94, 0.42), 0 0 24px rgba(124, 58, 237, 0.48);
+      animation: botFloat 3.0s ease-in-out infinite;
+      box-shadow: 0 14px 36px rgba(244, 63, 94, 0.48), 0 0 28px rgba(124, 58, 237, 0.56);
     }
 
     @keyframes botFloat {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-7px); }
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-9px) rotate(5deg); }
     }
   </style>
 </head>
@@ -2474,28 +2690,33 @@
     </div>
   </section>
 
-  <!-- Frame 00:04: "Sit down at your desk." Bottom Download CTA -->
-  <section class="band">
+  <!-- Frame 00:04: "Sit down at your desk." Bottom Download CTA (Ultra 3D Stage + 10px Prismatic Frame) -->
+  <section class="band cta-band-3d">
     <div class="container reveal">
-      <div class="sit-down-cta tilt-3d-card">
-        <div class="cta-logo-3d">
-          <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width: 64px; height: 64px; border-radius: 18px; display: block; box-shadow: 0 14px 34px rgba(225, 29, 72, 0.42);" />
-        </div>
-        <h2>Install RoseChatAI on your desktop.</h2>
-        <p>RoseChatAI v1.2.2 is ready for Windows, macOS, and Linux. Download the native installer (`RoseChatAI_1.2.2_x64-setup.exe`) or launch the live web studio right now.</p>
-        <div class="cta-download-row">
-          <button id="ctaDownloadWinBtn" type="button" class="btn-blue-pill">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="3" y="3" width="8" height="8" rx="1.2" /><rect x="13" y="3" width="8" height="8" rx="1.2" />
-              <rect x="3" y="13" width="8" height="8" rx="1.2" /><rect x="13" y="13" width="8" height="8" rx="1.2" />
-            </svg>
-            <span>Download RoseChatAI for Windows</span>
-          </button>
-          <button id="ctaDownloadMacBtn" type="button" class="btn-outline-pill">Download for macOS</button>
-          <a href="/" class="btn-outline-pill">Open Live Studio &rarr;</a>
-        </div>
-        <div style="font-size: 12.5px; color: var(--text-muted); margin-top: 6px;">
-          Other downloads: <a href="/api/download-installer?os=linux" style="color: var(--purple); font-weight: 600; text-decoration: underline;">Linux (.zip)</a> &bull; Free Gold Plan included
+      <div class="cta-3d-shell tilt-3d-card">
+        <div class="cta-float-cube cube-l" aria-hidden="true"></div>
+        <div class="cta-float-cube cube-r" aria-hidden="true"></div>
+        <div class="sit-down-cta">
+          <div class="cta-logo-3d">
+            <span class="cta-logo-ring-b" aria-hidden="true"></span>
+            <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width: 68px; height: 68px; border-radius: 18px; display: block; box-shadow: 0 16px 38px rgba(225, 29, 72, 0.48);" />
+          </div>
+          <h2>Install RoseChatAI on your desktop.</h2>
+          <p>RoseChatAI v1.2.2 is ready for Windows, macOS, and Linux. Download the native installer (<code>RoseChatAI_1.2.2_x64-setup.exe</code>) or launch the live web studio right now.</p>
+          <div class="cta-download-row">
+            <button id="ctaDownloadWinBtn" type="button" class="btn-blue-pill">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="3" y="3" width="8" height="8" rx="1.2" /><rect x="13" y="3" width="8" height="8" rx="1.2" />
+                <rect x="3" y="13" width="8" height="8" rx="1.2" /><rect x="13" y="13" width="8" height="8" rx="1.2" />
+              </svg>
+              <span>Download RoseChatAI for Windows</span>
+            </button>
+            <button id="ctaDownloadMacBtn" type="button" class="btn-outline-pill">Download for macOS</button>
+            <a href="/" class="btn-outline-pill">Open Live Studio &rarr;</a>
+          </div>
+          <div class="cta-other-downloads">
+            Other downloads: <a href="/api/download-installer?os=linux" style="color: var(--purple); font-weight: 600; text-decoration: underline;">Linux (.zip)</a> &bull; Free Gold Plan included
+          </div>
         </div>
       </div>
     </div>
@@ -3114,7 +3335,7 @@
       }
 
       // ======================================================================
-      // Full-Screen Interactive Three.js 3D Cosmic WebGL Background Engine
+      // Full-Screen Interactive Three.js 3D Cosmic WebGL Universe Engine (ULTRA)
       // ======================================================================
       function initCosmicBg3D() {
         const bgCanvas = document.getElementById('bg3dCanvas');
@@ -3125,27 +3346,27 @@
         bgRenderer.setSize(window.innerWidth, window.innerHeight, false);
 
         const bgScene = new THREE.Scene();
-        const bgCamera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
-        bgCamera.position.z = 52;
+        const bgCamera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 240);
+        bgCamera.position.z = 54;
 
         const cosmosGroup = new THREE.Group();
         bgScene.add(cosmosGroup);
 
-        // 1. 260 Colorful 3D Starfield Particles (Rose, Violet, Cyan, Amber)
-        const starCount = 260;
+        // 1. 420 Multi-Color 3D Starfield Particles (Rose, Violet, Cyan, Amber, Pink)
+        const starCount = 420;
         const starPos = new Float32Array(starCount * 3);
         const starColors = new Float32Array(starCount * 3);
         const palette = [
           new THREE.Color(0xf43f5e),
-          new THREE.Color(0xa855f7),
-          new THREE.Color(0x38bdf8),
-          new THREE.Color(0xfb923c),
-          new THREE.Color(0xe2e8f0),
+          new THREE.Color(0x9333ea),
+          new THREE.Color(0x06b6d4),
+          new THREE.Color(0xec4899),
+          new THREE.Color(0xf59e0b),
         ];
         for (let i = 0; i < starCount; i++) {
-          starPos[i * 3] = (Math.random() - 0.5) * 140;
-          starPos[i * 3 + 1] = (Math.random() - 0.5) * 110;
-          starPos[i * 3 + 2] = (Math.random() - 0.5) * 85;
+          starPos[i * 3] = (Math.random() - 0.5) * 155;
+          starPos[i * 3 + 1] = (Math.random() - 0.5) * 120;
+          starPos[i * 3 + 2] = (Math.random() - 0.5) * 95;
           const col = palette[i % palette.length];
           starColors[i * 3] = col.r;
           starColors[i * 3 + 1] = col.g;
@@ -3155,64 +3376,159 @@
         starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
         starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
         const starMat = new THREE.PointsMaterial({
-          size: 0.95,
+          size: 1.15,
           vertexColors: true,
           transparent: true,
-          opacity: 0.82,
-          blending: THREE.AdditiveBlending,
+          opacity: 0.88,
           depthWrite: false,
         });
         const starField = new THREE.Points(starGeo, starMat);
         cosmosGroup.add(starField);
 
-        // 2. Giant Neon Wireframe 3D Sculptures
-        const knotMesh = new THREE.Mesh(
-          new THREE.TorusKnotGeometry(12.5, 3.0, 96, 16),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.22 })
+        // 2. HUGE Dual-Layer Rose & Magenta 3D TorusKnot Sculpture (Right)
+        const knotGroup = new THREE.Group();
+        knotGroup.position.set(27, 6, -12);
+        const knotOuter = new THREE.Mesh(
+          new THREE.TorusKnotGeometry(14.5, 3.5, 112, 18),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.30 })
         );
-        knotMesh.position.set(28, 7, -14);
-        cosmosGroup.add(knotMesh);
+        const knotInner = new THREE.Mesh(
+          new THREE.TorusKnotGeometry(9.6, 2.1, 80, 14),
+          new THREE.MeshBasicMaterial({ color: 0xec4899, wireframe: true, transparent: true, opacity: 0.24 })
+        );
+        knotGroup.add(knotOuter, knotInner);
+        cosmosGroup.add(knotGroup);
 
+        // 3. HUGE Violet 3D Planet with Dual Counter-Rotating 3D Saturn Rings (Left)
+        const planetGroup = new THREE.Group();
+        planetGroup.position.set(-28, -4, -14);
         const icoMesh = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(11.0, 1),
-          new THREE.MeshBasicMaterial({ color: 0x8b5cf6, wireframe: true, transparent: true, opacity: 0.24 })
+          new THREE.IcosahedronGeometry(11.8, 1),
+          new THREE.MeshBasicMaterial({ color: 0x8b5cf6, wireframe: true, transparent: true, opacity: 0.32 })
         );
-        icoMesh.position.set(-29, -8, -16);
-        cosmosGroup.add(icoMesh);
-
-        const octaMesh = new THREE.Mesh(
-          new THREE.OctahedronGeometry(7.6, 0),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.22 })
+        const ringA = new THREE.Mesh(
+          new THREE.TorusGeometry(17.5, 0.38, 12, 84),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.40 })
         );
-        octaMesh.position.set(4, -22, -20);
-        cosmosGroup.add(octaMesh);
+        ringA.rotation.x = Math.PI * 0.36;
+        const ringB = new THREE.Mesh(
+          new THREE.TorusGeometry(21.2, 0.28, 10, 96),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.34 })
+        );
+        ringB.rotation.x = -Math.PI * 0.32;
+        ringB.rotation.y = Math.PI * 0.22;
+        planetGroup.add(icoMesh, ringA, ringB);
+        cosmosGroup.add(planetGroup);
 
-        // 3. Orbiting Mini 3D Crystals
-        const miniCrystals = [];
-        const miniGeo = new THREE.OctahedronGeometry(1.15, 0);
-        for (let i = 0; i < 14; i++) {
-          const c = new THREE.Mesh(
-            miniGeo,
+        // 4. Giant Cyan 3D Dodecahedron Crystal (Lower Center)
+        const dodecaMesh = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(9.2, 0),
+          new THREE.MeshBasicMaterial({ color: 0x06b6d4, wireframe: true, transparent: true, opacity: 0.28 })
+        );
+        dodecaMesh.position.set(2, -23, -18);
+        cosmosGroup.add(dodecaMesh);
+
+        // 5. 3D Holographic Twisting DNA Helix of 36 Glowing Orbs
+        const helixGroup = new THREE.Group();
+        helixGroup.position.set(0, 0, -24);
+        const orbGeo = new THREE.SphereGeometry(0.68, 10, 10);
+        const helixOrbs = [];
+        for (let i = 0; i < 36; i++) {
+          const strand = i % 2;
+          const step = Math.floor(i / 2);
+          const orb = new THREE.Mesh(
+            orbGeo,
             new THREE.MeshBasicMaterial({
-              color: palette[i % 4],
-              wireframe: i % 2 === 0,
+              color: strand === 0 ? 0xf43f5e : 0x38bdf8,
               transparent: true,
-              opacity: 0.42,
+              opacity: 0.56,
             })
           );
-          const angle = (Math.PI * 2 * i) / 14;
-          const radius = 20 + (i % 4) * 9;
-          c.userData = { angle, radius, yBase: ((i % 5) - 2) * 8, speed: 0.16 + (i % 3) * 0.07 };
-          c.position.set(Math.cos(angle) * radius, c.userData.yBase, Math.sin(angle) * radius - 12);
+          orb.userData = { step, strand };
+          helixGroup.add(orb);
+          helixOrbs.push(orb);
+        }
+        cosmosGroup.add(helixGroup);
+
+        // 6. 24 Orbiting 3D Gem Crystals (Octahedrons + Tetrahedrons)
+        const miniCrystals = [];
+        const octGeo = new THREE.OctahedronGeometry(1.35, 0);
+        const tetGeo = new THREE.TetrahedronGeometry(1.45, 0);
+        for (let i = 0; i < 24; i++) {
+          const c = new THREE.Mesh(
+            i % 2 === 0 ? octGeo : tetGeo,
+            new THREE.MeshBasicMaterial({
+              color: palette[i % palette.length],
+              wireframe: i % 3 !== 0,
+              transparent: true,
+              opacity: 0.48,
+            })
+          );
+          const angle = (Math.PI * 2 * i) / 24;
+          const radius = 18 + (i % 5) * 8.5;
+          c.userData = { angle, radius, yBase: ((i % 7) - 3) * 7.5, speed: 0.14 + (i % 4) * 0.06 };
+          c.position.set(Math.cos(angle) * radius, c.userData.yBase, Math.sin(angle) * radius - 10);
           cosmosGroup.add(c);
           miniCrystals.push(c);
         }
 
+        // 7. 3D Shooting Light Meteors
+        const meteors = [];
+        const meteorGeo = new THREE.CylinderGeometry(0.06, 0.34, 8.5, 6);
+        meteorGeo.rotateZ(Math.PI * 0.32);
+        for (let i = 0; i < 4; i++) {
+          const m = new THREE.Mesh(
+            meteorGeo,
+            new THREE.MeshBasicMaterial({
+              color: palette[i % 3],
+              transparent: true,
+              opacity: 0.65,
+            })
+          );
+          m.userData = {
+            speed: 36 + i * 9,
+            offset: i * 2.1,
+            yStart: 28 + (i % 3) * 10,
+            zPos: -10 - i * 4,
+          };
+          cosmosGroup.add(m);
+          meteors.push(m);
+        }
+
         let ptrX = 0;
         let ptrY = 0;
+        let lastTrailTs = 0;
+        const trailColors = ['#F43F5E', '#A855F7', '#38BDF8', '#EC4899', '#F59E0B'];
+        let trailIdx = 0;
+
         window.addEventListener('pointermove', (e) => {
           ptrX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
           ptrY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+
+          // Subtle Magic Cursor Star Trail (throttled for silky 60fps)
+          const now = performance.now();
+          if (now - lastTrailTs > 48) {
+            lastTrailTs = now;
+            const spark = document.createElement('span');
+            spark.className = 'cursor-star-trail';
+            const col = trailColors[trailIdx++ % trailColors.length];
+            const sz = 4 + Math.random() * 5;
+            spark.style.width = `${sz.toFixed(1)}px`;
+            spark.style.height = `${sz.toFixed(1)}px`;
+            spark.style.left = `${e.clientX}px`;
+            spark.style.top = `${e.clientY}px`;
+            spark.style.background = col;
+            spark.style.boxShadow = `0 0 12px ${col}, 0 0 22px ${col}`;
+            spark.style.opacity = '0.85';
+            document.body.appendChild(spark);
+            const dx = (Math.random() - 0.5) * 26;
+            const dy = -12 - Math.random() * 20;
+            requestAnimationFrame(() => {
+              spark.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px)) scale(0.1)`;
+              spark.style.opacity = '0';
+            });
+            setTimeout(() => spark.remove(), 600);
+          }
         }, { passive: true });
 
         window.addEventListener('resize', () => {
@@ -3230,34 +3546,62 @@
           const t = bgClock.getElapsedTime();
           const scrollNorm = (window.scrollY || 0) / Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
 
-          starField.rotation.y = t * 0.025 + ptrX * 0.12;
-          starField.rotation.x = t * 0.012 + ptrY * 0.08;
+          starField.rotation.y = t * 0.03 + ptrX * 0.14;
+          starField.rotation.x = t * 0.015 + ptrY * 0.09;
 
-          knotMesh.rotation.x = t * 0.18 + scrollNorm * 2.4;
-          knotMesh.rotation.y = t * 0.24;
-          knotMesh.position.y = 7 + Math.sin(t * 0.65) * 2.8 - scrollNorm * 14;
+          // Giant Dual-Layer TorusKnot
+          knotOuter.rotation.x = t * 0.20 + scrollNorm * 2.8;
+          knotOuter.rotation.y = t * 0.28;
+          knotInner.rotation.x = -t * 0.34;
+          knotInner.rotation.z = t * 0.25;
+          knotGroup.position.y = 6 + Math.sin(t * 0.72) * 3.4 - scrollNorm * 14;
 
-          icoMesh.rotation.x = -t * 0.14;
-          icoMesh.rotation.y = t * 0.21 - scrollNorm * 2.1;
-          icoMesh.position.y = -8 + Math.cos(t * 0.55) * 3.0 + scrollNorm * 12;
+          // Giant Saturn-Ringed Violet 3D Planet
+          icoMesh.rotation.x = -t * 0.16;
+          icoMesh.rotation.y = t * 0.26 - scrollNorm * 2.3;
+          ringA.rotation.z = t * 0.42;
+          ringB.rotation.z = -t * 0.34;
+          planetGroup.position.y = -4 + Math.cos(t * 0.60) * 3.5 + scrollNorm * 12;
 
-          octaMesh.rotation.y = t * 0.34;
-          octaMesh.rotation.z = t * 0.19;
-          octaMesh.position.x = 4 + Math.sin(t * 0.45) * 6;
+          // Giant Cyan Dodecahedron
+          dodecaMesh.rotation.x = t * 0.22;
+          dodecaMesh.rotation.y = t * 0.38;
+          dodecaMesh.position.x = 2 + Math.sin(t * 0.5) * 8;
 
+          // Twisting 3D DNA Helix
+          for (let i = 0; i < helixOrbs.length; i++) {
+            const o = helixOrbs[i];
+            const theta = o.userData.step * 0.48 + t * 0.95 + (o.userData.strand ? Math.PI : 0);
+            o.position.x = Math.cos(theta) * 14;
+            o.position.z = Math.sin(theta) * 14;
+            o.position.y = (o.userData.step - 9) * 3.2;
+          }
+          helixGroup.rotation.z = Math.sin(t * 0.35) * 0.28;
+
+          // 24 Orbiting Gem Crystals
           for (let i = 0; i < miniCrystals.length; i++) {
             const c = miniCrystals[i];
             const a = c.userData.angle + t * c.userData.speed;
             c.position.x = Math.cos(a) * c.userData.radius;
-            c.position.z = Math.sin(a) * c.userData.radius - 14;
-            c.position.y = c.userData.yBase + Math.sin(t * 1.1 + i) * 2.4;
-            c.rotation.x = t * 0.8 + i;
-            c.rotation.y = t * 0.6;
+            c.position.z = Math.sin(a) * c.userData.radius - 12;
+            c.position.y = c.userData.yBase + Math.sin(t * 1.2 + i) * 2.8;
+            c.rotation.x = t * 0.9 + i;
+            c.rotation.y = t * 0.7;
           }
 
-          cosmosGroup.rotation.y += (ptrX * 0.16 - cosmosGroup.rotation.y) * 0.04;
-          cosmosGroup.rotation.x += (-ptrY * 0.11 - cosmosGroup.rotation.x) * 0.04;
-          bgCamera.position.y += (-scrollNorm * 6 - bgCamera.position.y) * 0.05;
+          // Shooting Meteors
+          for (let i = 0; i < meteors.length; i++) {
+            const m = meteors[i];
+            const cycle = ((t + m.userData.offset) % 5.5) / 5.5;
+            m.position.x = 68 - cycle * 145;
+            m.position.y = m.userData.yStart - cycle * 66;
+            m.position.z = m.userData.zPos;
+            m.material.opacity = cycle < 0.15 ? cycle * 4 : cycle > 0.75 ? Math.max(0, (1 - cycle) * 2.6) : 0.65;
+          }
+
+          cosmosGroup.rotation.y += (ptrX * 0.19 - cosmosGroup.rotation.y) * 0.045;
+          cosmosGroup.rotation.x += (-ptrY * 0.13 - cosmosGroup.rotation.x) * 0.045;
+          bgCamera.position.y += (-scrollNorm * 7 - bgCamera.position.y) * 0.05;
 
           bgRenderer.render(bgScene, bgCamera);
         }
