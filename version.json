@@ -14,12 +14,13 @@
     "AI provider quota failures now show an actionable message and do not consume chat usage or credits",
     "Enter sends messages and launches agent missions; Shift+Enter inserts a new line in both composers",
     "Windows launcher opens the hosted Railway app when local AI configuration is unavailable",
-    "Windows installer continues in hosted mode when optional local Python setup is unavailable"
+    "Windows installer continues in hosted mode when optional local Python setup is unavailable",
+    "Google OAuth now uses the public HTTPS callback, CSRF state cookie, and verified-email checks"
   ],
   "download_url": "https://rosechat-production.up.railway.app/download/NebulaDesk_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "65b28c1b4236f665b0ef31052ac38805bd9e87ec30d282bdef3eb289812c215c",
+    "main.py": "b29556dc249d6b38be1e442da8d05bb1ce99d60aec4bc410cd85f003f7fe07dc",
     "index.html": "090c35aa497a4472e7fbb01f0b13b7b0881904766226920180bf38eabf0871d1",
     "landing.html": "024a32c31de8ad6310f9d044b13885a34a9f94d03863ed7766aeb5f94b557a6f",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",

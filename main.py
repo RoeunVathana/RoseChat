@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import html as html_lib
 import io
 import ipaddress
@@ -7018,7 +7019,15 @@ def get_google_oauth_config(request: Optional[Request] = None) -> Dict[str, Any]
 
     if not redirect_uri:
         if request is not None:
-            base = str(request.base_url).rstrip("/")
+            public_base = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
+            if public_base:
+                base = public_base
+            else:
+                forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+                forwarded_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+                scheme = forwarded_proto if forwarded_proto in {"http", "https"} else request.url.scheme
+                host = forwarded_host or request.url.netloc
+                base = f"{scheme}://{host}".rstrip("/")
             redirect_uri = f"{base}/api/auth/google/callback"
         else:
             redirect_uri = "http://localhost:8000/api/auth/google/callback"
@@ -7132,7 +7141,17 @@ async def google_oauth_start(request: Request) -> RedirectResponse:
             "prompt": "select_account",
         }
     )
-    return RedirectResponse(url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+    response = RedirectResponse(url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+    response.set_cookie(
+        key="google_oauth_state",
+        value=state_jwt,
+        max_age=600,
+        httponly=True,
+        secure=APP_ENV == "production",
+        samesite="lax",
+        path="/api/auth",
+    )
+    return response
 
 
 @app.get("/api/auth/google/callback", include_in_schema=False)
@@ -7147,6 +7166,10 @@ async def google_oauth_callback(
         return RedirectResponse(url=f"/auth/login?google_error={urllib.parse.quote(error)}", status_code=302)
     if not code or not state:
         return RedirectResponse(url="/auth/login?google_error=Missing+Google+OAuth+authorization+code", status_code=302)
+
+    state_cookie = request.cookies.get("google_oauth_state", "")
+    if not state_cookie or not hmac.compare_digest(state_cookie, state):
+        return RedirectResponse(url="/auth/login?google_error=Invalid+Google+sign-in+session.+Please+try+again.", status_code=302)
 
     # 1. Verify signed CSRF state JWT
     try:
@@ -7192,6 +7215,8 @@ async def google_oauth_callback(
 
     try:
         profile = await asyncio.to_thread(_exchange_code_with_google)
+        if str(profile.get("email_verified", "")).lower() != "true":
+            raise RuntimeError("Google account email is not verified.")
         g_email = str(profile.get("email") or "").strip().lower()
         if not g_email:
             raise RuntimeError("Google account did not share an email address.")
@@ -7208,6 +7233,7 @@ async def google_oauth_callback(
             samesite="lax",
             path="/",
         )
+        response.delete_cookie("google_oauth_state", path="/api/auth")
         return response
     except Exception as exc:
         logger.warning("Remote Google OAuth callback failed: %s", exc)
@@ -7255,6 +7281,8 @@ async def google_id_token_sign_in(
 
     if info.get("aud") != cfg["client_id"]:
         raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    if str(info.get("email_verified", "")).lower() != "true":
+        raise HTTPException(status_code=401, detail="Google account email is not verified.")
     email = str(info.get("email") or "").strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="Google token missing email.")

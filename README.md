@@ -40,3 +40,7 @@ In Railway, attach a Redis service or managed Redis provider and set `REDIS_URL`
 
 The Windows installer is Authenticode-signed when `WINDOWS_CODESIGN_PFX_BASE64`, `WINDOWS_CODESIGN_PFX_PASSWORD`, and `signtool.exe` are available during the build. Without a trusted publisher certificate, Windows SmartScreen may show an “unrecognized app” warning; verify the release SHA-256 before running it.
 
+### Google sign-in
+
+Create a Google OAuth 2.0 **Web application** client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials). Add `https://rosechat-production.up.railway.app/api/auth/google/callback` as an Authorized redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as Railway Variables. Leave `GOOGLE_REDIRECT_URI` empty to use the public Railway URL automatically, or set it to the same exact HTTPS callback URL. Never commit or paste the client secret into source files.
+
