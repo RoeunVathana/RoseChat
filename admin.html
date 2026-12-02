@@ -1311,6 +1311,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
         <span>Process Controls</span>
       </button>
+      <button type="button" class="admin-nav-btn" data-tab="support">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9.5 9.5 0 0 1-4-.9L3 21l1.9-4.9A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>
+        <span>AI Support &amp; Telegram</span>
+      </button>
       <button type="button" class="admin-nav-btn" data-tab="updates">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span>Releases &amp; Updates</span>
@@ -1543,6 +1547,7 @@
         overview: 'Overview & Analytics',
         models: 'AI Models & Ollama',
         controls: 'AI Process Controls',
+        support: 'AI Support & Telegram',
         updates: 'Releases & Safe Updates',
         users: 'Users & Subscription Plans',
         sessions: 'Conversations Inspector',
@@ -1562,6 +1567,7 @@
           if (tab === 'overview') return await loadOverview();
           if (tab === 'models') return await loadModels();
           if (tab === 'controls') return await loadControls();
+          if (tab === 'support') return await loadSupportTab();
           if (tab === 'updates') return await loadUpdatesTab();
           if (tab === 'users') return await loadUsers();
           if (tab === 'payments') return await loadPaymentsTab();
@@ -2071,6 +2077,127 @@
           });
           toast('Global AI prompts saved.');
         });
+      }
+
+      async function loadSupportTab() {
+        const [settings, articleData] = await Promise.all([
+          api('/api/admin/support/settings'),
+          api('/api/admin/support/articles'),
+        ]);
+        const articles = articleData.articles || [];
+        adminContent.innerHTML = `
+          <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">AI Support Widget</div>
+                  <div class="card-sub">Every website visitor can see the support button. Signed-in users can ask the AI dynamic questions; everyone can contact the Telegram administrator.</div>
+                </div>
+                <span class="badge ${settings.support_enabled ? 'badge-green' : 'badge-amber'}">${settings.support_enabled ? 'Enabled' : 'Disabled'}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+                <label style="display:flex;align-items:center;gap:9px;grid-column:1/-1;color:var(--text-sec);font-size:13px;"><input id="supportEnabledInput" type="checkbox" ${settings.support_enabled ? 'checked' : ''} /> Enable AI support widget</label>
+                <div><label class="form-label">Telegram username</label><input id="supportTelegramInput" class="input" value="${esc(settings.telegram_username)}" placeholder="@RoeunVathana" /></div>
+                <div><label class="form-label">Button label</label><input id="supportTelegramLabelInput" class="input" value="${esc(settings.telegram_label)}" placeholder="Telegram Admin Support" /></div>
+                <div style="grid-column:1/-1;"><label class="form-label">Welcome message</label><textarea id="supportWelcomeInput" class="input" style="min-height:75px;resize:vertical;">${esc(settings.welcome_message)}</textarea></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:14px;">
+                <button id="saveSupportSettingsBtn" type="button" class="btn btn-primary">Save Support Settings</button>
+                <a href="${esc(settings.telegram_url)}" target="_blank" rel="noopener noreferrer" class="btn">Open ${esc(settings.telegram_username)}</a>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Support Knowledge Articles</div>
+                  <div class="card-sub">Create, edit, publish, reorder, or delete the guidance used by the support AI.</div>
+                </div>
+              </div>
+              <form id="supportArticleForm" style="display:grid;grid-template-columns:1fr 190px 110px;gap:10px;align-items:end;margin-bottom:18px;">
+                <input id="supportArticleId" type="hidden" />
+                <div><label class="form-label">Title</label><input id="supportArticleTitle" class="input" required maxlength="180" placeholder="How do I reset my password?" /></div>
+                <div><label class="form-label">Category</label><input id="supportArticleCategory" class="input" maxlength="80" value="General" /></div>
+                <div><label class="form-label">Order</label><input id="supportArticleOrder" class="input" type="number" min="-1000" max="1000" value="0" /></div>
+                <div style="grid-column:1/-1;"><label class="form-label">Answer / article content</label><textarea id="supportArticleContent" class="input" required maxlength="12000" style="min-height:100px;resize:vertical;" placeholder="Write the answer the AI should use..."></textarea></div>
+                <label style="display:flex;align-items:center;gap:9px;color:var(--text-sec);font-size:13px;"><input id="supportArticlePublished" type="checkbox" checked /> Published for users</label>
+                <div style="grid-column:2/-1;display:flex;justify-content:flex-end;gap:8px;"><button id="resetSupportArticleBtn" type="button" class="btn">Clear</button><button type="submit" class="btn btn-primary">Save Article</button></div>
+              </form>
+              <div class="table-scroll">
+                <table><thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Order</th><th>Actions</th></tr></thead><tbody>
+                  ${articles.length ? articles.map((article) => `
+                    <tr>
+                      <td><strong>${esc(article.title)}</strong><div style="color:var(--text-muted);font-size:11px;margin-top:3px;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(article.content)}</div></td>
+                      <td>${esc(article.category)}</td>
+                      <td>${article.is_published ? '<span class="badge badge-green">Published</span>' : '<span class="badge badge-amber">Draft</span>'}</td>
+                      <td>${article.sort_order}</td>
+                      <td style="white-space:nowrap;"><button type="button" class="btn btn-sm" data-edit-support="${esc(article.id)}">Edit</button> <button type="button" class="btn btn-sm btn-danger" data-delete-support="${esc(article.id)}">Delete</button></td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">No support articles yet.</td></tr>'}
+                </tbody></table>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const articleForm = document.getElementById('supportArticleForm');
+        const resetArticleForm = () => {
+          document.getElementById('supportArticleId').value = '';
+          document.getElementById('supportArticleTitle').value = '';
+          document.getElementById('supportArticleCategory').value = 'General';
+          document.getElementById('supportArticleOrder').value = '0';
+          document.getElementById('supportArticleContent').value = '';
+          document.getElementById('supportArticlePublished').checked = true;
+        };
+        document.getElementById('saveSupportSettingsBtn').addEventListener('click', async () => {
+          await api('/api/admin/support/settings', {
+            method: 'PATCH',
+            body: JSON.stringify({
+              support_enabled: document.getElementById('supportEnabledInput').checked,
+              telegram_username: document.getElementById('supportTelegramInput').value.trim(),
+              telegram_label: document.getElementById('supportTelegramLabelInput').value.trim(),
+              welcome_message: document.getElementById('supportWelcomeInput').value.trim(),
+            }),
+          });
+          toast('Support settings saved.');
+          loadSupportTab();
+        });
+        document.getElementById('resetSupportArticleBtn').addEventListener('click', resetArticleForm);
+        articleForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const id = document.getElementById('supportArticleId').value.trim();
+          const body = {
+            title: document.getElementById('supportArticleTitle').value.trim(),
+            category: document.getElementById('supportArticleCategory').value.trim() || 'General',
+            content: document.getElementById('supportArticleContent').value.trim(),
+            sort_order: Number(document.getElementById('supportArticleOrder').value || 0),
+            is_published: document.getElementById('supportArticlePublished').checked,
+          };
+          await api(id ? `/api/admin/support/articles/${encodeURIComponent(id)}` : '/api/admin/support/articles', {
+            method: id ? 'PATCH' : 'POST',
+            body: JSON.stringify(body),
+          });
+          toast(id ? 'Support article updated.' : 'Support article created.');
+          loadSupportTab();
+        });
+        adminContent.querySelectorAll('[data-edit-support]').forEach((button) => button.addEventListener('click', () => {
+          const article = articles.find((item) => item.id === button.dataset.editSupport);
+          if (!article) return;
+          document.getElementById('supportArticleId').value = article.id;
+          document.getElementById('supportArticleTitle').value = article.title || '';
+          document.getElementById('supportArticleCategory').value = article.category || 'General';
+          document.getElementById('supportArticleOrder').value = article.sort_order || 0;
+          document.getElementById('supportArticleContent').value = article.content || '';
+          document.getElementById('supportArticlePublished').checked = Boolean(article.is_published);
+          document.getElementById('supportArticleTitle').focus();
+        }));
+        adminContent.querySelectorAll('[data-delete-support]').forEach((button) => button.addEventListener('click', async () => {
+          const article = articles.find((item) => item.id === button.dataset.deleteSupport);
+          if (!article || !window.confirm(`Delete support article "${article.title}"?`)) return;
+          await api(`/api/admin/support/articles/${encodeURIComponent(article.id)}`, { method: 'DELETE' });
+          toast('Support article deleted.');
+          loadSupportTab();
+        }));
       }
 
       async function loadUpdatesTab() {
