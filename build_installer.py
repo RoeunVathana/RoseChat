@@ -1,5 +1,5 @@
 """
-Build standalone Windows GUI installer: dist/NebulaDesk_<version>_x64-setup.exe
+Build standalone Windows GUI installer: dist/RoseChatAI_<version>_x64-setup.exe
 Uses Windows built-in .NET C# compiler (csc.exe) with embedded payload ZIP & custom .ico icon.
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 INSTALLER_DIR = BASE_DIR / "installer"
 DIST_DIR = BASE_DIR / "dist"
-PAYLOAD_ZIP = INSTALLER_DIR / "NebulaDeskPayload.zip"
+PAYLOAD_ZIP = INSTALLER_DIR / "RoseChatAIPayload.zip"
 CS_SOURCE = INSTALLER_DIR / "NebulaDeskSetup.cs"
 ICON_PATH = BASE_DIR / "nebuladesk.ico"
 VERSION_FILE = BASE_DIR / "version.json"
@@ -35,7 +35,7 @@ def get_app_version() -> str:
 
 
 APP_VERSION = get_app_version()
-OUTPUT_EXE = DIST_DIR / f"NebulaDesk_{APP_VERSION}_x64-setup.exe"
+OUTPUT_EXE = DIST_DIR / f"RoseChatAI_{APP_VERSION}_x64-setup.exe"
 
 CSC_CANDIDATES = [
     Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"),
@@ -132,7 +132,7 @@ def build_windows_exe() -> Path:
         "/target:winexe",
         "/platform:x64",
         f"/out:{OUTPUT_EXE}",
-        f"/resource:{PAYLOAD_ZIP},NebulaDeskPayload.zip",
+        f"/resource:{PAYLOAD_ZIP},RoseChatAIPayload.zip",
         "/reference:System.Windows.Forms.dll",
         "/reference:System.Drawing.dll",
         "/reference:System.IO.Compression.dll",

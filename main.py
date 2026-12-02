@@ -59,8 +59,9 @@ from slowapi.util import get_remote_address
 # ============================================================================
 
 BASE_DIR = Path(__file__).resolve().parent
-INSTALLER_FILENAME = "NebulaDesk_1.2.2_x64-setup.exe"
-LEGACY_INSTALLER_FILENAME = "NebulaDesk_1.0.0_x64-setup.exe"
+INSTALLER_FILENAME = "RoseChatAI_1.2.2_x64-setup.exe"
+LEGACY_INSTALLER_FILENAME = "NebulaDesk_1.2.2_x64-setup.exe"
+LEGACY_V1_INSTALLER_FILENAME = "NebulaDesk_1.0.0_x64-setup.exe"
 load_dotenv(BASE_DIR / ".env")
 
 logging.basicConfig(
@@ -1464,8 +1465,9 @@ async def download_windows_exe() -> FileResponse:
 
 
 @app.get(f"/download/{LEGACY_INSTALLER_FILENAME}", include_in_schema=False)
+@app.get(f"/download/{LEGACY_V1_INSTALLER_FILENAME}", include_in_schema=False)
 async def download_legacy_windows_exe() -> FileResponse:
-    """Serve the current installer for old v1.0.0 download links."""
+    """Serve the current RoseChatAI installer for legacy NebulaDesk download links."""
     return await download_windows_exe()
 
 
@@ -1491,17 +1493,17 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
 
     win_install_bat = (
         "@echo off\r\n"
-        "title Installing NebulaDesk AI Studio...\r\n"
+        "title Installing RoseChatAI Studio...\r\n"
         "cd /d \"%~dp0\"\r\n"
         "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%~dp0install-nebulachat.ps1\"\r\n"
         "pause\r\n"
     )
 
     win_install_ps1 = (
-        "# NebulaDesk Automated Windows Desktop Installer\r\n"
+        "# RoseChatAI Automated Windows Desktop Installer\r\n"
         "$ErrorActionPreference = 'Stop'\r\n"
         "$SourceDir = Split-Path -Parent $MyInvocation.MyCommand.Path\r\n"
-        "$InstallDir = Join-Path $env:LOCALAPPDATA 'NebulaDesk'\r\n"
+        "$InstallDir = Join-Path $env:LOCALAPPDATA 'RoseChatAI'\r\n"
         "Write-Host '=============================================' -ForegroundColor Cyan\r\n"
         "Write-Host '   Installing NebulaDesk AI Studio...' -ForegroundColor Cyan\r\n"
         "Write-Host '=============================================' -ForegroundColor Cyan\r\n"
@@ -1579,8 +1581,8 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
     )
 
     readme_txt = (
-        "NebulaDesk AI Studio — Local Installer Package\n"
-        "==============================================\n\n"
+        "RoseChatAI Studio — Local Installer Package\n"
+        "===========================================\n\n"
         "1. Create a PostgreSQL database named `nebulachat` and run `schema.sql`.\n"
         "2. Windows: run `.\\install-nebulachat.ps1`, edit `.env`, then double-click `start-nebulachat.bat`.\n"
         "   macOS/Linux: run `chmod +x install-nebulachat.sh start-nebulachat.sh && ./install-nebulachat.sh`.\n"
@@ -1588,7 +1590,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
     )
 
     buf = io.BytesIO()
-    package_root = f"NebulaDesk-{target_os}"
+    package_root = f"RoseChatAI-{target_os}"
     project_files = [
         "main.py",
         "index.html",
@@ -1610,7 +1612,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
 
         zf.writestr(f"{package_root}/README.txt", readme_txt)
         if target_os == "windows":
-            zf.writestr(f"{package_root}/Install-NebulaDesk.bat", win_install_bat)
+            zf.writestr(f"{package_root}/Install-RoseChatAI.bat", win_install_bat)
             zf.writestr(f"{package_root}/install-nebulachat.ps1", win_install_ps1)
             zf.writestr(f"{package_root}/start-nebulachat.bat", win_start_bat)
         else:

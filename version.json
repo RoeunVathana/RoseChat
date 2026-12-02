@@ -1,7 +1,7 @@
 {
   "version": "1.2.2",
   "released_at": "2026-12-02",
-  "title": "NebulaDesk v1.2.2 — Automatic Schema Initialization & Refreshed Installer",
+  "title": "RoseChatAI v1.2.2 — Native RoseChatAI Windows Installer",
   "notes": [
     "Autonomous multi-step AI Agent Engine (Plan -> Tool Call -> Observe -> Verified Report) with 6 sandboxed tools",
     "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents in PostgreSQL",
@@ -10,7 +10,7 @@
     "Windows taskbar app icon fixed (/favicon.ico, 256px PNG, Web App Manifest) & always-visible topbar profile avatar",
     "Removed Admin shortcut from user top bar & resolved all Pyright/HTML/JS IDE diagnostics",
     "Railway now applies the idempotent PostgreSQL schema before serving traffic and reports schema readiness in health checks",
-    "Windows download and installer metadata are aligned to v1.2.2 with optional Authenticode signing support",
+    "Windows download and installer application renamed to RoseChatAI (RoseChatAI_1.2.2_x64-setup.exe) with optional Authenticode signing support",
     "AI provider quota failures now show an actionable message and do not consume chat usage or credits",
     "Enter sends messages and launches agent missions; Shift+Enter inserts a new line in both composers",
     "Windows launcher opens the hosted Railway app when local AI configuration is unavailable",
@@ -18,14 +18,14 @@
     "Google OAuth now uses the public HTTPS callback, CSRF state cookie, and verified-email checks",
     "Visa and Mastercard checkout now uses Stripe-hosted payment pages and signed webhooks; raw card data never reaches RoseChat"
   ],
-  "download_url": "https://rosechat-production.up.railway.app/download/NebulaDesk_1.2.2_x64-setup.exe",
+  "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "602242fd010c28b45adbf529e15a5bad1ce38a8ec62b74cd205a09f7bba04585",
-    "index.html": "8fe90c0b99139b38da94a2d358bf41d0fe797a94aee14a9a104ea3f49d567185",
-    "landing.html": "024a32c31de8ad6310f9d044b13885a34a9f94d03863ed7766aeb5f94b557a6f",
+    "main.py": "02957d94421522889425949eb65d9f3d8c621364bc27b55c2cd3bec1caaaf3e9",
+    "index.html": "bcb228a36914c4897f5cdf1dee28329725caf4b000759db4fbce931d2fe7c1c1",
+    "landing.html": "e3a5a9155d4738c407c254b290de2069209da02521f14d4bce84b8bdf626f7d6",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
-    "admin.html": "bd6ba34ef516db8b46107d4a12b16ed3a37a7087094d9ca6bd9e213a0114785d",
+    "admin.html": "04c49ca2662eace53d902bc79b9d5d1b31d7025db0aae0571e64c58ab640fced",
     "schema.sql": "856b9bfcee9b207a7a07cce19f8cb1ffd34b7ae2e636fb9ca1ca6fc730646290",
     "requirements.txt": "4bbee0add560d1f1884cac2c2b66905ce268d0da8e889d583a3aa1d524c82e3a",
     "assets/nebuladesk-icon.png": "a64ee29db2ee0934c5b3e5088bd6f46c05857e1a1de4a103ab607f92708568b4",

@@ -74,14 +74,14 @@ namespace NebulaDeskSetup
         {
             _metaDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "NebulaDesk"
+                "RoseChatAI"
             );
             _metaPathFile = Path.Combine(_metaDir, "install_path.txt");
 
             _installDir = DetectPreviousInstallDir() ?? _metaDir;
             _isUpgrade = File.Exists(Path.Combine(_installDir, ".env")) || File.Exists(Path.Combine(_installDir, "main.py"));
 
-            Text = "NebulaDesk Setup Wizard v" + APP_VERSION;
+            Text = "RoseChatAI Setup Wizard v" + APP_VERSION;
             Size = new Size(600, 470);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -106,7 +106,7 @@ namespace NebulaDeskSetup
 
             _titleLabel = new Label
             {
-                Text = "NebulaDesk AI Studio Setup",
+                Text = "RoseChatAI Studio Setup",
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 ForeColor = Color.White,
                 AutoSize = true,
@@ -153,7 +153,7 @@ namespace NebulaDeskSetup
             _pageWelcome = new Panel { Bounds = bodyRect, BackColor = BackColor };
             var welcomeTitle = new Label
             {
-                Text = "Welcome to NebulaDesk AI Studio v" + APP_VERSION,
+                Text = "Welcome to RoseChatAI Studio v" + APP_VERSION,
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 ForeColor = Color.White,
                 Location = new Point(24, 20),
@@ -161,10 +161,10 @@ namespace NebulaDeskSetup
             };
             var welcomeDesc = new Label
             {
-                Text = "This wizard will install or safely upgrade NebulaDesk on any PC drive you choose.\r\n\r\n" +
+                Text = "This wizard will install or safely upgrade RoseChatAI on any PC drive you choose.\r\n\r\n" +
                        "• Multi-language AI Chat, Studio Hubs & Admin Console (/admin)\r\n" +
                        "• Local Ollama GPU support + Markdown-safe Khmer Neural Bridge\r\n" +
-                        "• Hosted Railway mode works even when Python, PostgreSQL, or Ollama is not installed\r\n" +
+                       "• Hosted Railway mode works even when Python, PostgreSQL, or Ollama is not installed\r\n" +
                        "• Safe Update Guarantee: Your .env, PostgreSQL database, accounts, chats,\r\n" +
                        "  and notebooks are NEVER deleted when updating to a new version.",
                 ForeColor = Color.FromArgb(204, 210, 226),
@@ -427,6 +427,16 @@ namespace NebulaDeskSetup
                     var saved = File.ReadAllText(_metaPathFile, Encoding.UTF8).Trim();
                     if (!string.IsNullOrEmpty(saved) && Directory.Exists(saved)) return saved;
                 }
+                var legacyMeta = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "NebulaDesk",
+                    "install_path.txt"
+                );
+                if (File.Exists(legacyMeta))
+                {
+                    var savedLegacy = File.ReadAllText(legacyMeta, Encoding.UTF8).Trim();
+                    if (!string.IsNullOrEmpty(savedLegacy) && Directory.Exists(savedLegacy)) return savedLegacy;
+                }
             }
             catch { }
             return null;
@@ -447,7 +457,7 @@ namespace NebulaDeskSetup
                 string label = string.IsNullOrWhiteSpace(drv.VolumeLabel) ? "Local Disk" : drv.VolumeLabel;
                 string defaultPath = drv.Name.Equals("C:\\", StringComparison.OrdinalIgnoreCase)
                     ? _metaDir
-                    : Path.Combine(drv.Name, "NebulaDesk");
+                    : Path.Combine(drv.Name, "RoseChatAI");
 
                 var opt = new DriveOption
                 {
@@ -481,13 +491,13 @@ namespace NebulaDeskSetup
                 }
                 bool existing = File.Exists(Path.Combine(path, ".env")) || File.Exists(Path.Combine(path, "main.py"));
                 _upgradeNoticeLabel.Text = existing
-                    ? "Existing NebulaDesk installation found here — Safe Upgrade will preserve .env & all user data!"
+                    ? "Existing RoseChatAI installation found here — Safe Upgrade will preserve .env & all user data!"
                     : "Fresh installation target folder.";
                 _upgradeNoticeLabel.ForeColor = existing ? Color.FromArgb(74, 222, 128) : Color.FromArgb(148, 163, 184);
             }
             catch
             {
-                _driveSpaceLabel.Text = "Enter a valid Windows folder path (e.g., D:\\NebulaDesk).";
+                _driveSpaceLabel.Text = "Enter a valid Windows folder path (e.g., D:\\RoseChatAI).";
             }
         }
 
@@ -495,13 +505,13 @@ namespace NebulaDeskSetup
         {
             using (var dlg = new FolderBrowserDialog())
             {
-                dlg.Description = "Choose a drive and folder to install or update NebulaDesk AI Studio";
+                dlg.Description = "Choose a drive and folder to install or update RoseChatAI Studio";
                 if (Directory.Exists(_pathTextBox.Text)) dlg.SelectedPath = _pathTextBox.Text;
                 if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(dlg.SelectedPath))
                 {
                     var chosen = dlg.SelectedPath;
-                    if (!chosen.EndsWith("NebulaDesk", StringComparison.OrdinalIgnoreCase))
-                        chosen = Path.Combine(chosen, "NebulaDesk");
+                    if (!chosen.EndsWith("RoseChatAI", StringComparison.OrdinalIgnoreCase) && !chosen.EndsWith("NebulaDesk", StringComparison.OrdinalIgnoreCase))
+                        chosen = Path.Combine(chosen, "RoseChatAI");
                     _pathTextBox.Text = chosen;
                     UpdateLocationStatus();
                 }
@@ -559,7 +569,7 @@ namespace NebulaDeskSetup
             }
             else if (step == 3)
             {
-                _nextBtn.Text = "Launch NebulaDesk";
+                _nextBtn.Text = "Launch RoseChatAI";
                 _nextBtn.BackColor = Color.FromArgb(22, 163, 74);
                 _nextBtn.Enabled = true;
             }
@@ -577,7 +587,7 @@ namespace NebulaDeskSetup
                 var target = (_pathTextBox.Text ?? "").Trim();
                 if (string.IsNullOrWhiteSpace(target) || target.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
                 {
-                    MessageBox.Show("Please enter a valid installation folder path.", "NebulaDesk Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Please enter a valid installation folder path.", "RoseChatAI Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
                 _installDir = target;
@@ -593,12 +603,12 @@ namespace NebulaDeskSetup
                     await Task.Run(() => RunInstallation(makeDesktop, makeStart, preserveData));
                     _isBusy = false;
                     _finishSummaryLabel.Text =
-                        "NebulaDesk AI Studio v" + APP_VERSION + " is ready!\r\n\r\n" +
+                        "RoseChatAI Studio v" + APP_VERSION + " is ready!\r\n\r\n" +
                         "• Installed Location:  " + _installDir + "\r\n" +
                         "• User Data Safety:    .env, PostgreSQL database, chats & notebooks preserved.\r\n" +
                         _runtimeNotice +
                         "• Auto-Update Ready:   Future versions will alert you right inside the app.\r\n\r\n" +
-                        "Click 'Launch NebulaDesk' below to open your AI Studio now.";
+                        "Click 'Launch RoseChatAI' below to open your AI Studio now.";
                     ShowStep(3);
                 }
                 catch (Exception ex)
@@ -606,7 +616,7 @@ namespace NebulaDeskSetup
                     _isBusy = false;
                     SetProgress(0, "Installation failed.");
                     Log("[ERROR] " + ex.Message);
-                    MessageBox.Show("Setup encountered an error:\n\n" + ex.Message, "NebulaDesk Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("Setup encountered an error:\n\n" + ex.Message, "RoseChatAI Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     ShowStep(1);
                 }
                 return;
@@ -651,10 +661,10 @@ namespace NebulaDeskSetup
                 Log("[Safe]   Preserving existing .env, .venv, and PostgreSQL user data.");
             }
 
-            SetProgress(25, "Extracting NebulaDesk v" + APP_VERSION + " files...");
-            Log("[1/4] Extracting NebulaDesk files to " + _installDir);
+            SetProgress(25, "Extracting RoseChatAI v" + APP_VERSION + " files...");
+            Log("[1/4] Extracting RoseChatAI files to " + _installDir);
 
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("NebulaDeskPayload.zip"))
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("RoseChatAIPayload.zip"))
             {
                 if (stream == null) throw new InvalidOperationException("Embedded payload archive was not found.");
                 using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
@@ -735,8 +745,8 @@ namespace NebulaDeskSetup
             // Shortcuts
             SetProgress(92, "Updating Desktop & Start Menu shortcuts...");
             var targetLinks = new List<string>();
-            if (makeDesktop) targetLinks.Add("(Join-Path ([Environment]::GetFolderPath('Desktop')) 'NebulaDesk.lnk')");
-            if (makeStart) targetLinks.Add("(Join-Path ([Environment]::GetFolderPath('Programs')) 'NebulaDesk.lnk')");
+            if (makeDesktop) targetLinks.Add("(Join-Path ([Environment]::GetFolderPath('Desktop')) 'RoseChatAI.lnk')");
+            if (makeStart) targetLinks.Add("(Join-Path ([Environment]::GetFolderPath('Programs')) 'RoseChatAI.lnk')");
 
             if (targetLinks.Count > 0)
             {
@@ -750,7 +760,7 @@ namespace NebulaDeskSetup
                     "  $s.Arguments = '\"' + (Join-Path '" + _installDir.Replace("'", "''") + "' 'launch-nebuladesk.vbs') + '\"'; " +
                     "  $s.WorkingDirectory = '" + _installDir.Replace("'", "''") + "'; " +
                     "  $s.IconLocation = (Join-Path '" + _installDir.Replace("'", "''") + "' 'nebuladesk.ico') + ',0'; " +
-                    "  $s.Description = 'NebulaDesk v" + APP_VERSION + " — Local AI Studio'; " +
+                    "  $s.Description = 'RoseChatAI v" + APP_VERSION + " — AI Studio'; " +
                     "  $s.Save(); " +
                     "}";
                 RunProcess("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + psScript.Replace("\"", "\\\"") + "\"", _installDir);
