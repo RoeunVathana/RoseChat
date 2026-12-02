@@ -721,6 +721,63 @@ def get_ai_config() -> Dict[str, str]:
     return {"api_key": api_key, "model": model, "base_url": base_url}
 
 
+def _ensure_local_ollama_running(base_url: str) -> str:
+    """
+    If base_url points to a local Ollama endpoint (localhost/127.0.0.1:11434),
+    normalize to IPv4 127.0.0.1 (avoids Windows IPv6 ::1 connection delays) and
+    automatically launch `ollama serve` in the background if port 11434 is down.
+    """
+    parsed = urllib.parse.urlparse(base_url)
+    host = (parsed.hostname or "").lower()
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    if host not in {"localhost", "127.0.0.1"} or port != 11434:
+        return base_url
+
+    normalized_url = base_url.replace("://localhost:11434", "://127.0.0.1:11434")
+
+    def _port_open() -> bool:
+        try:
+            with socket.create_connection(("127.0.0.1", 11434), timeout=0.6):
+                return True
+        except OSError:
+            return False
+
+    if _port_open():
+        return normalized_url
+
+    import shutil
+    import subprocess
+    import time
+
+    ollama_bin = shutil.which("ollama")
+    if not ollama_bin and os.name == "nt":
+        candidate = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
+        if candidate.is_file():
+            ollama_bin = str(candidate)
+
+    if ollama_bin:
+        try:
+            creationflags = 0
+            if os.name == "nt":
+                creationflags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            subprocess.Popen(
+                [ollama_bin, "serve"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+            logger.info("Auto-started local Ollama service (%s serve).", ollama_bin)
+            for _ in range(16):
+                time.sleep(0.25)
+                if _port_open():
+                    break
+        except Exception as exc:
+            logger.warning("Could not auto-start local Ollama: %s", exc)
+
+    return normalized_url
+
+
 def get_ai_client() -> tuple[AsyncOpenAI, str]:
     cfg = get_ai_config()
     if not cfg["api_key"] or cfg["api_key"] == "sk-your-openai-api-key-here":
@@ -728,9 +785,10 @@ def get_ai_client() -> tuple[AsyncOpenAI, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="OPENAI_API_KEY is not configured. Set it in Railway Variables or your local .env file.",
         )
+    resolved_base_url = _ensure_local_ollama_running(cfg["base_url"])
     client = AsyncOpenAI(
         api_key=cfg["api_key"],
-        base_url=cfg["base_url"],
+        base_url=resolved_base_url,
     )
     return client, cfg["model"]
 
