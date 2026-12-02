@@ -682,6 +682,28 @@ def get_ai_client() -> tuple[AsyncOpenAI, str]:
     return client, cfg["model"]
 
 
+def provider_limit_message(exc: RateLimitError) -> str:
+    """Return an actionable message for quota exhaustion vs temporary throttling."""
+    body = getattr(exc, "body", None)
+    error_body = body.get("error", body) if isinstance(body, dict) else {}
+    error_code = str(
+        getattr(exc, "code", None)
+        or (error_body.get("code") if isinstance(error_body, dict) else "")
+        or ""
+    ).strip().lower()
+    error_type = str(
+        getattr(exc, "type", None)
+        or (error_body.get("type") if isinstance(error_body, dict) else "")
+        or ""
+    ).strip().lower()
+    if error_code in {"insufficient_quota", "credit_balance_exhausted", "billing_hard_limit_reached"} or error_type == "insufficient_quota":
+        return (
+            "The configured AI provider has no credits remaining. "
+            "Add credits to the provider account or configure another AI provider in Railway Variables."
+        )
+    return "The AI provider is temporarily rate-limited. Please try again in a moment."
+
+
 # ============================================================================
 # Password Hashing & JWT Utilities
 # ============================================================================
@@ -3502,6 +3524,7 @@ async def chat_stream(
         )
 
     search_sources: List[Dict[str, str]] = []
+    usage_event_id: Optional[int] = None
 
     with get_db_cursor() as cur:
         # Check live plan quota (5-hour & weekly rolling windows) or fallback to credits
@@ -3608,9 +3631,12 @@ async def chat_stream(
             """
             INSERT INTO usage_events (user_id, session_id, thinking_effort, cost_units, used_credit)
             VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
             """,
             (user_id, session_uuid, effort_key, cost_units, used_credit),
         )
+        usage_event_row = cur.fetchone()
+        usage_event_id = int(usage_event_row["id"]) if usage_event_row else None
         updated_usage = compute_user_usage(cur, user_id)
 
         # Refresh session metadata after trigger updated `updated_at`
@@ -3631,6 +3657,27 @@ async def chat_stream(
         )
 
     session_meta = serialize_session(session_row)
+
+    def refund_failed_generation_charge() -> None:
+        """Undo usage reserved before an upstream provider failure."""
+        if usage_event_id is None:
+            return
+        try:
+            with get_db_cursor() as cur:
+                cur.execute(
+                    """
+                    DELETE FROM usage_events
+                     WHERE id = %s AND user_id = %s AND session_id = %s
+                    """,
+                    (usage_event_id, user_id, session_uuid),
+                )
+                if cur.rowcount and used_credit:
+                    cur.execute(
+                        "UPDATE users SET credits = credits + 1 WHERE id = %s",
+                        (user_id,),
+                    )
+        except Exception as refund_exc:
+            logger.error("Failed to refund usage after provider failure: %s", refund_exc)
 
     # Check if this is a direct "translate to khmer" request OR a Khmer-language conversation
     khmer_bridge_on = bool(admin_flags.get("feature_khmer_bridge", True))
@@ -4007,6 +4054,7 @@ async def chat_stream(
                             yield sse_event({"type": "delta", "content": addon})
 
         except AuthenticationError:
+            refund_failed_generation_charge()
             logger.error("AI provider authentication failed. Check OPENAI_API_KEY.")
             yield sse_event(
                 {
@@ -4015,16 +4063,18 @@ async def chat_stream(
                 }
             )
             return
-        except RateLimitError:
+        except RateLimitError as exc:
+            refund_failed_generation_charge()
             logger.warning("Upstream AI provider rate limit reached.")
             yield sse_event(
                 {
                     "type": "error",
-                    "error": "The AI provider is currently rate-limited. Please try again in a moment.",
+                    "error": provider_limit_message(exc),
                 }
             )
             return
         except APIConnectionError as exc:
+            refund_failed_generation_charge()
             logger.error("AI provider connection error: %s", exc)
             yield sse_event(
                 {
@@ -4034,6 +4084,7 @@ async def chat_stream(
             )
             return
         except APIError as exc:
+            refund_failed_generation_charge()
             logger.error("AI provider API error: %s", exc)
             yield sse_event(
                 {
