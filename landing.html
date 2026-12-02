@@ -2,7 +2,8 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta id="themeColorMeta" name="theme-color" content="#FFFFFF" />
   <title>RoseChatAI — Download Desktop AI Studio &amp; Coding Agents</title>
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
   <link rel="icon" type="image/png" sizes="256x256" href="/nebuladesk-icon.png?v=2" />
@@ -2138,6 +2139,376 @@
       0%, 100% { transform: translateY(0px) rotate(0deg); }
       50% { transform: translateY(-9px) rotate(5deg); }
     }
+
+    /* ======================================================================
+       COMPLETE MULTI-DEVICE RESPONSIVE SYSTEM (iPhone, Android, iPad, Desktop)
+       ====================================================================== */
+    html,
+    body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+
+    header.navbar {
+      max-width: 100%;
+      overflow-x: clip;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .nav-inner {
+      min-width: 0;
+      gap: 10px;
+    }
+
+    .nav-left {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .nav-right {
+      flex-shrink: 0;
+      min-width: 0;
+    }
+
+    .brand {
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .hero-grid > *,
+    .five-steps-grid > *,
+    .split-showcase > *,
+    .features-grid > *,
+    .bento-grid > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    @media (max-width: 920px) {
+      .hero-grid,
+      .five-steps-grid,
+      .split-showcase,
+      .features-grid,
+      .bento-grid,
+      .live-demo-grid,
+      .account-split-modal {
+        grid-template-columns: 1fr !important;
+      }
+
+      .hero-copy {
+        text-align: left;
+      }
+
+      .five-steps-grid {
+        gap: 28px;
+      }
+
+      .cta-band-3d {
+        padding: 56px 0 92px !important;
+      }
+
+      .cta-3d-shell {
+        max-width: 100%;
+      }
+
+      .theme-preview-card {
+        grid-template-columns: 1fr !important;
+      }
+
+      .account-split-modal {
+        padding: 24px 18px;
+        gap: 20px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding-left: max(12px, env(safe-area-inset-left, 12px));
+        padding-right: max(12px, env(safe-area-inset-right, 12px));
+      }
+
+      .navbar {
+        height: auto;
+        min-height: 58px;
+      }
+
+      .nav-inner {
+        height: 58px;
+        gap: 6px;
+        padding-left: max(12px, env(safe-area-inset-left, 12px));
+        padding-right: max(12px, env(safe-area-inset-right, 12px));
+      }
+
+      .brand {
+        font-size: 15px !important;
+        gap: 6px !important;
+      }
+
+      .brand img {
+        width: 26px !important;
+        height: 26px !important;
+        border-radius: 8px !important;
+      }
+
+      .nav-right {
+        gap: 5px !important;
+      }
+
+      #navCreateAcctBtn {
+        display: none !important;
+      }
+
+      #langToggleBtn {
+        height: 32px !important;
+        padding: 0 8px !important;
+        font-size: 11.5px !important;
+        gap: 4px !important;
+      }
+
+      #langToggleBtn svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      #themeToggleBtn {
+        width: 32px !important;
+        height: 32px !important;
+        padding: 0 !important;
+      }
+
+      #navDownloadBtn {
+        height: 32px !important;
+        padding: 0 10px !important;
+        font-size: 12px !important;
+        gap: 5px !important;
+      }
+
+      #mobileNavBtn {
+        width: 32px !important;
+        height: 32px !important;
+        flex-shrink: 0;
+      }
+
+      .mobile-nav-drawer {
+        top: calc(58px + env(safe-area-inset-top, 0px));
+        padding: 10px 14px 18px;
+      }
+
+      /* Sleek Mobile Hero Badge & Typography */
+      .hero {
+        padding: 24px 0 42px !important;
+      }
+
+      .hero-release-pill {
+        max-width: 100%;
+        padding: 6px 11px !important;
+        border-radius: 14px !important;
+        font-size: 11.5px !important;
+        line-height: 1.35;
+        gap: 7px;
+        margin-bottom: 14px;
+      }
+
+      .hero-release-pill img {
+        width: 16px !important;
+        height: 16px !important;
+        flex-shrink: 0;
+      }
+
+      .hero-title {
+        font-size: clamp(30px, 8.8vw, 42px) !important;
+        line-height: 1.08 !important;
+      }
+
+      .hero-subtitle {
+        font-size: 14px !important;
+        line-height: 1.58;
+      }
+
+      .hero-install-specs {
+        gap: 6px;
+        margin-top: 12px;
+      }
+
+      .hero-spec-chip {
+        padding: 6px 10px !important;
+        font-size: 11.5px !important;
+      }
+
+      .voxel-scene-wrap {
+        border-radius: 20px;
+      }
+
+      #voxelCanvas {
+        height: 300px !important;
+      }
+
+      /* Scale 3D Orbital Core cleanly to fit 360px-430px phones with zero overflow */
+      .orb-3d-stage {
+        width: 248px !important;
+        height: 248px !important;
+        margin: 18px auto 8px !important;
+      }
+
+      .orb-3d-glow {
+        width: 196px !important;
+        height: 196px !important;
+      }
+
+      .orb-3d-ring.r1 {
+        width: 222px !important;
+        height: 222px !important;
+      }
+
+      .orb-3d-ring.r2 {
+        width: 184px !important;
+        height: 184px !important;
+      }
+
+      .orb-3d-ring.r3 {
+        width: 146px !important;
+        height: 146px !important;
+      }
+
+      .orb-3d-core {
+        width: 74px !important;
+        height: 74px !important;
+        border-radius: 20px !important;
+      }
+
+      .orb-3d-chip {
+        padding: 6px 10px !important;
+        font-size: 10.5px !important;
+      }
+
+      .orb-3d-chip.c1 { top: 6px !important; left: 2px !important; }
+      .orb-3d-chip.c2 { bottom: 18px !important; right: 2px !important; }
+      .orb-3d-chip.c3 { bottom: 6px !important; left: 2px !important; }
+
+      /* Mobile 5-Step & FAQ Cards */
+      .five-step-row {
+        padding: 10px 12px !important;
+        gap: 10px !important;
+        border-radius: 16px;
+      }
+
+      .five-step-row > div {
+        padding: 6px 2px !important;
+      }
+
+      .faq-item {
+        padding: 10px 12px !important;
+        border-radius: 14px;
+      }
+
+      .faq-q {
+        font-size: 14px !important;
+        padding: 8px 2px !important;
+      }
+
+      .faq-a {
+        font-size: 13.5px !important;
+        padding: 8px 2px 10px !important;
+      }
+
+      /* Mobile Bottom 3D CTA Card — Zero Horizontal Overflow & Balanced Padding */
+      .cta-band-3d {
+        padding: 44px 0 76px !important;
+      }
+
+      .cta-3d-shell {
+        padding: 8px !important;
+        border-radius: 26px !important;
+      }
+
+      .sit-down-cta {
+        padding: 26px 16px 24px !important;
+        border-radius: 20px !important;
+      }
+
+      .cta-logo-3d {
+        width: 102px !important;
+        height: 102px !important;
+      }
+
+      .cta-logo-3d img {
+        width: 56px !important;
+        height: 56px !important;
+      }
+
+      .sit-down-cta h2 {
+        font-size: clamp(24px, 7.2vw, 34px) !important;
+        padding: 6px 4px !important;
+      }
+
+      .sit-down-cta p {
+        font-size: 13.8px !important;
+        padding: 6px 4px !important;
+        margin-bottom: 14px !important;
+      }
+
+      .cta-download-row {
+        padding: 6px 0 !important;
+        gap: 10px !important;
+      }
+
+      .cta-float-cube {
+        width: 34px !important;
+        height: 34px !important;
+        border-radius: 10px !important;
+      }
+
+      .cta-float-cube.cube-l {
+        top: -10px !important;
+        left: -4px !important;
+      }
+
+      .cta-float-cube.cube-r {
+        bottom: -10px !important;
+        right: -4px !important;
+      }
+
+      .sync-diagram-card,
+      .showcase-window {
+        border-radius: 18px;
+      }
+
+      .sync-diagram-card svg {
+        width: 100%;
+        height: auto;
+      }
+
+      .mock-code {
+        font-size: 11.5px;
+        overflow-x: auto;
+      }
+    }
+
+    @media (max-width: 430px) {
+      #navDownloadBtn svg {
+        display: none;
+      }
+
+      #navDownloadBtn {
+        padding: 0 9px !important;
+        font-size: 11.5px !important;
+      }
+    }
+
+    @media (max-width: 370px) {
+      #langToggleBtn svg {
+        display: none;
+      }
+
+      .brand {
+        font-size: 14px !important;
+      }
+
+      .brand img {
+        width: 24px !important;
+        height: 24px !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -2858,6 +3229,8 @@
         const isDark = resolved === 'dark';
         moonIcon.style.display = isDark ? 'none' : 'block';
         sunIcon.style.display = isDark ? 'block' : 'none';
+        const tcMeta = document.getElementById('themeColorMeta');
+        if (tcMeta) tcMeta.setAttribute('content', isDark ? '#0D0E12' : '#FFFFFF');
         if (typeof sceneThemeSetter === 'function') sceneThemeSetter(isDark);
       }
 
