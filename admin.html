@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-u<html lang="en">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -1106,6 +1106,108 @@ u<html lang="en">
       background: #FFFFFF;
       border-color: rgba(124, 58, 237, 0.24);
     }
+
+    /* Payments (KHQR & Visa) Manager Polish */
+    .pay-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+    }
+
+    .pay-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .pay-filter-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pay-filter-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-sec);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .pay-filter-pill:hover {
+      color: var(--text);
+      border-color: rgba(167, 139, 250, 0.45);
+    }
+
+    .pay-filter-pill.active {
+      background: linear-gradient(135deg, #7C3AED 0%, #6366F1 100%);
+      border-color: transparent;
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.30);
+    }
+
+    .pay-config-section {
+      padding: 15px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .pay-config-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .pay-config-heading {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pay-toggle-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    html[data-theme="light"] .pay-filter-pill {
+      background: #FFFFFF;
+      color: #475569;
+    }
+
+    html[data-theme="light"] .pay-filter-pill.active {
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .pay-config-section {
+      background: #F8FAFC;
+      border-color: rgba(15, 23, 42, 0.08);
+    }
+
+    html[data-theme="light"] .pay-toggle-tile {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.09);
+    }
   </style>
 </head>
 <body>
@@ -1275,6 +1377,7 @@ u<html lang="en">
         const d = new Date(iso);
         return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       }
+      const fmtTime = fmtDate;
 
       function toast(msg) {
         const el = document.createElement('div');
@@ -1888,144 +1991,62 @@ u<html lang="en">
         };
         const bakongLive = Boolean(gw.bakong_api_enabled && gw.has_bakong_api_token);
         const stripeLive = Boolean(gw.stripe_configured && gw.stripe_webhook_configured);
+        let activePayFilter = 'all';
+        let paySearchQuery = '';
+
         adminContent.innerHTML = `
           <div class="section-wrap">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:4px;">
-              <div class="card" style="padding:14px 16px;">
-                <div style="font-size:12px;color:var(--text-sec);">Total Revenue (Paid)</div>
-                <div style="font-size:22px;font-weight:700;margin-top:4px;color:#4ADE80;">$${Number(summary.total_revenue_usd || 0).toFixed(2)}</div>
-              </div>
-              <div class="card" style="padding:14px 16px;">
-                <div style="font-size:12px;color:var(--text-sec);">Paid Orders</div>
-                <div style="font-size:22px;font-weight:700;margin-top:4px;">${Number(summary.paid_orders || 0)}</div>
-              </div>
-              <div class="card" style="padding:14px 16px;">
-                <div style="font-size:12px;color:var(--text-sec);">Pending / Awaiting</div>
-                <div style="font-size:22px;font-weight:700;margin-top:4px;color:#FBBF24;">${Number(summary.pending_orders || 0)}</div>
-              </div>
-              <div class="card" style="padding:14px 16px;">
-                <div style="font-size:12px;color:var(--text-sec);">NBC Bakong Open API</div>
-                <div style="margin-top:6px;">
-                  <span class="badge ${bakongLive ? 'badge-green' : 'badge-amber'}">${bakongLive ? '● Live Auto-Verify ON' : '○ Disabled / No Token'}</span>
+            <div class="admin-hero-banner">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge ${bakongLive ? 'badge-green' : 'badge-amber'}">${bakongLive ? '● NBC Bakong Live ON' : '○ Bakong Disabled'}</span>
+                  <span class="badge ${stripeLive ? 'badge-green' : 'badge-purple'}">${stripeLive ? `● Stripe ${esc(gw.stripe_mode || 'live')} ON` : '○ Stripe Keys Pending'}</span>
+                  ${gw.bakong_account_id ? `<span class="badge badge-purple">${esc(gw.bakong_account_id)}</span>` : ''}
                 </div>
+                <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">Payments &amp; Bakong KHQR Control Center</div>
+                <div style="font-size:13px;color:var(--text-sec);margin-top:3px;">Monitor paid upgrades, verify KHQR Bakong receipts live, and manage merchant settings in one place.</div>
               </div>
-              <div class="card" style="padding:14px 16px;">
-                <div style="font-size:12px;color:var(--text-sec);">Stripe Visa / Mastercard</div>
-                <div style="margin-top:6px;">
-                  <span class="badge ${stripeLive ? 'badge-green' : 'badge-amber'}">${stripeLive ? `● Checkout ${esc(gw.stripe_mode || 'live')} + webhook ON` : '○ Configure Railway keys'}</span>
-                </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button id="testBakongApiBtn" type="button" class="btn btn-sm">&#9889; Test Bakong API</button>
+                <button id="refreshPaymentsBtn" type="button" class="btn btn-sm">Refresh</button>
+                <button id="saveGwCfgTopBtn" type="button" class="btn btn-sm btn-primary">Save Settings</button>
               </div>
             </div>
 
-            <div class="card">
-              <div class="card-head">
-                <div>
-                  <div class="card-title">Bakong KHQR Open API &amp; Merchant Manager</div>
-                  <div class="card-sub">Manage your NBC Bakong API token, account ID, merchant profile, QR expiry, registration fee &amp; OTP settings live</div>
+            <div id="bakongTestResult" style="display:none;padding:11px 14px;border-radius:12px;font-size:13px;"></div>
+
+            <div class="pay-kpi-grid">
+              <div class="card kpi-card" style="--kpi-accent: linear-gradient(90deg, #10B981, #34D399); --kpi-bg: rgba(16,185,129,0.14); --kpi-fg: #34D399; --kpi-border: rgba(16,185,129,0.28);">
+                <div class="kpi-top-row">
+                  <span style="font-size:12.5px;color:var(--text-sec);font-weight:600;">Total Revenue (Paid)</span>
+                  <span class="kpi-icon-badge">$</span>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                  <button id="testBakongApiBtn" type="button" class="btn btn-sm">⚡ Test Bakong API</button>
-                  <button id="saveGwCfgBtn" type="button" class="btn btn-sm btn-primary">Save All Settings</button>
-                </div>
+                <div class="kpi-value" style="color:#4ADE80;">$${Number(summary.total_revenue_usd || 0).toFixed(2)}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">Across ${Number(summary.paid_orders || 0)} verified orders</div>
               </div>
-
-              <div id="bakongTestResult" style="display:none;margin-bottom:12px;padding:10px 13px;border-radius:10px;font-size:12.5px;"></div>
-
-              <div style="font-size:11.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);margin:6px 0 8px;">1. NBC Bakong Open API Connection</div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,0.02);">
-                  <div>
-                    <div style="font-size:13px;font-weight:600;">Bakong API Enabled</div>
-                    <div style="font-size:11.5px;color:var(--text-sec);">Auto-verify KHQR via MD5</div>
-                  </div>
-                  <label class="switch">
-                    <input id="gwBakongApiEnabled" type="checkbox" ${gw.bakong_api_enabled ? 'checked' : ''} />
-                    <span class="slider"></span>
-                  </label>
+              <div class="card kpi-card" style="--kpi-accent: linear-gradient(90deg, #7C3AED, #A855F7); --kpi-bg: rgba(124,58,237,0.14); --kpi-fg: #C4B5FD; --kpi-border: rgba(124,58,237,0.28);">
+                <div class="kpi-top-row">
+                  <span style="font-size:12.5px;color:var(--text-sec);font-weight:600;">Paid Orders</span>
+                  <span class="kpi-icon-badge">&#10003;</span>
                 </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong API URL</label>
-                  <input id="gwBakongApiUrl" class="input" value="${esc(gw.bakong_api_url || 'https://api-bakong.nbc.gov.kh')}" placeholder="https://api-bakong.nbc.gov.kh" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">
-                    Bakong API Token ${gw.has_bakong_api_token ? `<span style="color:#4ADE80;">(Saved: ${esc(gw.bakong_api_token_preview || '••••')})</span>` : '<span style="color:#FBBF24;">(Not set)</span>'}
-                  </label>
-                  <input id="gwBakongApiToken" type="password" class="input" placeholder="${gw.has_bakong_api_token ? 'Leave blank to keep saved JWT token' : 'Paste NBC Bakong JWT Bearer token'}" style="width:100%;" />
-                </div>
+                <div class="kpi-value">${Number(summary.paid_orders || 0)}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">Total created: ${Number(summary.total_orders || orders.length)}</div>
               </div>
-
-              <div style="font-size:11.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);margin:6px 0 8px;">2. Bakong Account &amp; Merchant Profile</div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px;">
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Account ID</label>
-                  <input id="gwBakongId" class="input" value="${esc(gw.bakong_account_id || '')}" placeholder="your_account@bkrt" style="width:100%;" />
+              <div class="card kpi-card" style="--kpi-accent: linear-gradient(90deg, #F59E0B, #FBBF24); --kpi-bg: rgba(245,158,11,0.14); --kpi-fg: #FBBF24; --kpi-border: rgba(245,158,11,0.28);">
+                <div class="kpi-top-row">
+                  <span style="font-size:12.5px;color:var(--text-sec);font-weight:600;">Pending / Awaiting</span>
+                  <span class="kpi-icon-badge">&#9203;</span>
                 </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Merchant Name</label>
-                  <input id="gwMerchantName" class="input" value="${esc(gw.bakong_merchant_name || '')}" placeholder="Merchant Name" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Merchant Name (KM)</label>
-                  <input id="gwMerchantNameKm" class="input" value="${esc(gw.bakong_merchant_name_km || '')}" placeholder="Merchant Name (KM)" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Merchant City</label>
-                  <input id="gwCity" class="input" value="${esc(gw.bakong_merchant_city || gw.bakong_city || 'Phnom Penh')}" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Display Merchant Name</label>
-                  <input id="gwDisplayMerchantName" class="input" value="${esc(gw.merchant_name || '')}" placeholder="Display Name" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Merchant City</label>
-                  <input id="gwMerchantCity" class="input" value="${esc(gw.merchant_city || 'Phnom Penh')}" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Merchant Phone</label>
-                  <input id="gwMerchantPhone" class="input" value="${esc(gw.merchant_phone || '')}" placeholder="855XXXXXXXXX" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Store Label</label>
-                  <input id="gwStoreLabel" class="input" value="${esc(gw.store_label || 'POS Store')}" placeholder="POS Store" style="width:100%;" />
-                </div>
+                <div class="kpi-value" style="color:#FBBF24;">${Number(summary.pending_orders || 0)}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">Ready for live verify or approval</div>
               </div>
-
-              <div style="font-size:11.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);margin:6px 0 8px;">3. Payment, Registration &amp; Security Rules</div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:6px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,0.02);">
-                  <div>
-                    <div style="font-size:12.5px;font-weight:600;">Registration Fee</div>
-                    <div style="font-size:11px;color:var(--text-sec);">Require payment on signup</div>
-                  </div>
-                  <label class="switch">
-                    <input id="gwRegPayReq" type="checkbox" ${gw.registration_payment_required ? 'checked' : ''} />
-                    <span class="slider"></span>
-                  </label>
+              <div class="card kpi-card" style="--kpi-accent: linear-gradient(90deg, #F43F5E, #FB7185); --kpi-bg: rgba(244,63,94,0.14); --kpi-fg: #FDA4AF; --kpi-border: rgba(244,63,94,0.28);">
+                <div class="kpi-top-row">
+                  <span style="font-size:12.5px;color:var(--text-sec);font-weight:600;">Active Merchant</span>
+                  <span class="kpi-icon-badge">QR</span>
                 </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Registration Fee Amount</label>
-                  <input id="gwRegFee" type="number" step="0.01" min="0" class="input" value="${Number(gw.registration_fee ?? 1).toFixed(2)}" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Registration Currency</label>
-                  <select id="gwRegCurrency" class="input" style="width:100%;">
-                    <option value="USD" ${(gw.registration_currency || 'USD') === 'USD' ? 'selected' : ''}>USD ($)</option>
-                    <option value="KHR" ${(gw.registration_currency || 'USD') === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
-                  </select>
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">USD → KHR Rate</label>
-                  <input id="gwRate" type="number" class="input" value="${Number(gw.usd_to_khr || 4100)}" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Payment QR Expiry (min)</label>
-                  <input id="gwQrExpMin" type="number" min="1" max="120" class="input" value="${Number(gw.payment_qr_expires_minutes || 10)}" style="width:100%;" />
-                </div>
-                <div>
-                  <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Password Reset OTP (min)</label>
-                  <input id="gwOtpExpMin" type="number" min="1" max="120" class="input" value="${Number(gw.password_reset_otp_expires_minutes || 10)}" style="width:100%;" />
-                </div>
+                <div class="kpi-value" style="font-size:20px;margin-top:12px;">${esc(gw.bakong_merchant_name || gw.merchant_name || 'RoseChatAI')}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">1 USD = ${Number(gw.usd_to_khr || 4100).toLocaleString()} KHR</div>
               </div>
             </div>
 
@@ -2033,46 +2054,242 @@ u<html lang="en">
               <div class="card-head">
                 <div>
                   <div class="card-title">Payment Verification Queue (${orders.length})</div>
-                  <div class="card-sub">Stripe orders unlock from signed webhooks; Bakong orders can be checked live or approved manually</div>
+                  <div class="card-sub">Filter orders by status, verify KHQR Bakong payments live, or approve/reject manually</div>
                 </div>
-                <button id="refreshPaymentsBtn" type="button" class="btn btn-sm">Refresh Queue</button>
+                <input id="payOrderSearchInput" type="search" class="input" placeholder="Search ref, user, email, plan..." style="width:240px;max-width:100%;" />
               </div>
+
+              <div class="pay-filter-bar">
+                <div class="pay-filter-pills" id="payFilterPills">
+                  <button type="button" class="pay-filter-pill active" data-pay-filter="all">All (${orders.length})</button>
+                  <button type="button" class="pay-filter-pill" data-pay-filter="pending">Pending (${orders.filter((o) => o.status === 'pending' || o.status === 'submitted').length})</button>
+                  <button type="button" class="pay-filter-pill" data-pay-filter="paid">Paid (${orders.filter((o) => o.status === 'paid').length})</button>
+                  <button type="button" class="pay-filter-pill" data-pay-filter="rejected">Rejected (${orders.filter((o) => o.status === 'rejected').length})</button>
+                </div>
+              </div>
+
               <div class="table-scroll">
                 <table>
-                  <thead><tr><th>Order Ref</th><th>User</th><th>Item</th><th>Amount</th><th>Method &amp; Ref</th><th>Status</th><th>Actions</th></tr></thead>
-                  <tbody>
-                    ${orders.length ? orders.map((o) => `
-                      <tr>
-                        <td>
-                          <code style="font-size:12px;">${esc(o.order_ref)}</code>
-                          <div style="font-size:11px;color:var(--text-muted);">${fmtTime(o.created_at)}</div>
-                          ${o.khqr_md5 ? `<div style="font-size:10.5px;color:var(--text-muted);font-family:monospace;" title="${esc(o.khqr_md5)}">MD5: ${esc(o.khqr_md5.slice(0, 10))}…</div>` : ''}
-                        </td>
-                        <td><strong>${esc(o.username || 'User')}</strong><div style="font-size:11.5px;color:var(--text-muted);">${esc(o.email || '')}</div></td>
-                        <td>${esc(o.target_label)}</td>
-                        <td><strong>$${Number(o.amount_usd).toFixed(2)}</strong><div style="font-size:11.5px;color:var(--text-muted);">${Number(o.amount_khr).toLocaleString()} KHR</div></td>
-                        <td>
-                          <span class="badge ${o.payment_method === 'khqr_bakong' ? 'badge-red' : 'badge-purple'}">${o.payment_method === 'khqr_bakong' ? 'KHQR Bakong' : 'Visa / MC'}</span>
-                          <div style="font-size:11.5px;color:var(--text-sec);margin-top:3px;">${esc(o.payer_reference || (o.card_last4 ? `${o.card_brand} •••• ${o.card_last4}` : '—'))}</div>
-                        </td>
-                        <td>${statusBadge(o.status)}</td>
-                        <td>
-                          ${o.status !== 'paid' ? `
-                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                              ${o.khqr_md5 ? `<button type="button" class="btn btn-sm" data-pay-bakong="${o.id}" title="Check live against NBC Bakong API">⚡ Bakong</button>` : ''}
-                              <button type="button" class="btn btn-sm btn-primary" data-pay-approve="${o.id}">✓ Approve</button>
-                              <button type="button" class="btn btn-sm btn-danger" data-pay-reject="${o.id}">✕ Reject</button>
-                            </div>
-                          ` : '<span style="font-size:12px;color:#4ADE80;">✓ Unlocked</span>'}
-                        </td>
-                      </tr>
-                    `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:26px;">No payment orders yet.</td></tr>'}
-                  </tbody>
+                  <thead><tr><th>Order Ref &amp; Time</th><th>User</th><th>Item</th><th>Amount</th><th>Method &amp; Ref</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody id="payOrdersTbody"></tbody>
                 </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Bakong KHQR Open API &amp; Merchant Manager</div>
+                  <div class="card-sub">Manage NBC Bakong API credentials, merchant identity, QR expiry, registration fee &amp; OTP settings live</div>
+                </div>
+                <button id="saveGwCfgBtn" type="button" class="btn btn-sm btn-primary">Save All Settings</button>
+              </div>
+
+              <div class="pay-config-section">
+                <div class="pay-config-heading"><span>1. NBC Bakong Open API Connection</span></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                  <div class="pay-toggle-tile">
+                    <div>
+                      <div style="font-size:13px;font-weight:600;">Bakong API Enabled</div>
+                      <div style="font-size:11.5px;color:var(--text-sec);">Auto-verify KHQR via MD5</div>
+                    </div>
+                    <label class="switch">
+                      <input id="gwBakongApiEnabled" type="checkbox" ${gw.bakong_api_enabled ? 'checked' : ''} />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong API URL</label>
+                    <input id="gwBakongApiUrl" class="input" value="${esc(gw.bakong_api_url || 'https://api-bakong.nbc.gov.kh')}" placeholder="https://api-bakong.nbc.gov.kh" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">
+                      Bakong API Token ${gw.has_bakong_api_token ? `<span style="color:#4ADE80;">(Saved: ${esc(gw.bakong_api_token_preview || '••••')})</span>` : '<span style="color:#FBBF24;">(Not set)</span>'}
+                    </label>
+                    <input id="gwBakongApiToken" type="password" class="input" placeholder="${gw.has_bakong_api_token ? 'Leave blank to keep saved JWT token' : 'Paste NBC Bakong JWT Bearer token'}" style="width:100%;" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="pay-config-section">
+                <div class="pay-config-heading"><span>2. Bakong Account &amp; Merchant Profile</span></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Account ID</label>
+                    <input id="gwBakongId" class="input" value="${esc(gw.bakong_account_id || '')}" placeholder="your_account@bkrt" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Merchant Name</label>
+                    <input id="gwMerchantName" class="input" value="${esc(gw.bakong_merchant_name || '')}" placeholder="Merchant Name" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Merchant Name (KM)</label>
+                    <input id="gwMerchantNameKm" class="input" value="${esc(gw.bakong_merchant_name_km || '')}" placeholder="Merchant Name (KM)" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Bakong Merchant City</label>
+                    <input id="gwCity" class="input" value="${esc(gw.bakong_merchant_city || gw.bakong_city || 'Phnom Penh')}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Display Merchant Name</label>
+                    <input id="gwDisplayMerchantName" class="input" value="${esc(gw.merchant_name || '')}" placeholder="Display Name" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Merchant City</label>
+                    <input id="gwMerchantCity" class="input" value="${esc(gw.merchant_city || 'Phnom Penh')}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Merchant Phone</label>
+                    <input id="gwMerchantPhone" class="input" value="${esc(gw.merchant_phone || '')}" placeholder="855XXXXXXXXX" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Store Label</label>
+                    <input id="gwStoreLabel" class="input" value="${esc(gw.store_label || 'POS Store')}" placeholder="POS Store" style="width:100%;" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="pay-config-section">
+                <div class="pay-config-heading"><span>3. Payment, Registration &amp; Security Rules</span></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
+                  <div class="pay-toggle-tile">
+                    <div>
+                      <div style="font-size:12.5px;font-weight:600;">Registration Fee</div>
+                      <div style="font-size:11px;color:var(--text-sec);">Require payment on signup</div>
+                    </div>
+                    <label class="switch">
+                      <input id="gwRegPayReq" type="checkbox" ${gw.registration_payment_required ? 'checked' : ''} />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Registration Fee Amount</label>
+                    <input id="gwRegFee" type="number" step="0.01" min="0" class="input" value="${Number(gw.registration_fee ?? 1).toFixed(2)}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Registration Currency</label>
+                    <select id="gwRegCurrency" class="input" style="width:100%;">
+                      <option value="USD" ${(gw.registration_currency || 'USD') === 'USD' ? 'selected' : ''}>USD ($)</option>
+                      <option value="KHR" ${(gw.registration_currency || 'USD') === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">USD &rarr; KHR Rate</label>
+                    <input id="gwRate" type="number" class="input" value="${Number(gw.usd_to_khr || 4100)}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Payment QR Expiry (min)</label>
+                    <input id="gwQrExpMin" type="number" min="1" max="120" class="input" value="${Number(gw.payment_qr_expires_minutes || 10)}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px;">Password Reset OTP (min)</label>
+                    <input id="gwOtpExpMin" type="number" min="1" max="120" class="input" value="${Number(gw.password_reset_otp_expires_minutes || 10)}" style="width:100%;" />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         `;
+
+        function renderPayOrdersTable() {
+          const tbody = document.getElementById('payOrdersTbody');
+          if (!tbody) return;
+          const q = paySearchQuery.trim().toLowerCase();
+          const filtered = orders.filter((o) => {
+            if (activePayFilter === 'pending' && !(o.status === 'pending' || o.status === 'submitted')) return false;
+            if (activePayFilter === 'paid' && o.status !== 'paid') return false;
+            if (activePayFilter === 'rejected' && o.status !== 'rejected') return false;
+            if (!q) return true;
+            const hay = `${o.order_ref || ''} ${o.username || ''} ${o.email || ''} ${o.target_label || ''} ${o.payer_reference || ''}`.toLowerCase();
+            return hay.includes(q);
+          });
+
+          tbody.innerHTML = filtered.length ? filtered.map((o) => `
+            <tr>
+              <td>
+                <code style="font-size:12px;">${esc(o.order_ref)}</code>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${esc(fmtDate(o.created_at))}</div>
+                ${o.khqr_md5 ? `<div style="font-size:10.5px;color:var(--text-muted);font-family:monospace;" title="${esc(o.khqr_md5)}">MD5: ${esc(o.khqr_md5.slice(0, 10))}…</div>` : ''}
+              </td>
+              <td><strong>${esc(o.username || 'User')}</strong><div style="font-size:11.5px;color:var(--text-muted);">${esc(o.email || '')}</div></td>
+              <td>${esc(o.target_label)}</td>
+              <td><strong>$${Number(o.amount_usd || 0).toFixed(2)}</strong><div style="font-size:11.5px;color:var(--text-muted);">${Number(o.amount_khr || 0).toLocaleString()} KHR</div></td>
+              <td>
+                <span class="badge ${o.payment_method === 'khqr_bakong' ? 'badge-red' : 'badge-purple'}">${o.payment_method === 'khqr_bakong' ? 'KHQR Bakong' : 'Visa / MC'}</span>
+                <div style="font-size:11.5px;color:var(--text-sec);margin-top:3px;">${esc(o.payer_reference || (o.card_last4 ? `${o.card_brand} •••• ${o.card_last4}` : '—'))}</div>
+              </td>
+              <td>${statusBadge(o.status)}</td>
+              <td>
+                ${o.status !== 'paid' ? `
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${o.khqr_md5 ? `<button type="button" class="btn btn-sm" data-pay-bakong="${o.id}" title="Check live against NBC Bakong API">&#9889; Bakong</button>` : ''}
+                    <button type="button" class="btn btn-sm btn-primary" data-pay-approve="${o.id}">&#10003; Approve</button>
+                    <button type="button" class="btn btn-sm btn-danger" data-pay-reject="${o.id}">&#10005; Reject</button>
+                  </div>
+                ` : '<span style="font-size:12px;color:#4ADE80;font-weight:600;">&#10003; Unlocked</span>'}
+              </td>
+            </tr>
+          `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:26px;">No matching payment orders.</td></tr>';
+
+          tbody.querySelectorAll('[data-pay-bakong]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              btn.disabled = true;
+              const prev = btn.textContent;
+              btn.textContent = 'Checking...';
+              try {
+                const res = await api(`/api/admin/payments/${btn.dataset.payBakong}/verify-bakong`, { method: 'POST' });
+                toast(res.message);
+                if (res.paid) loadPaymentsTab();
+              } catch (err) {
+                toast(err.message);
+              } finally {
+                btn.disabled = false;
+                btn.textContent = prev;
+              }
+            });
+          });
+
+          tbody.querySelectorAll('[data-pay-approve]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              try {
+                const res = await api(`/api/admin/payments/${btn.dataset.payApprove}/decision`, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'approve', admin_note: 'Verified in Admin Console' }),
+                });
+                toast(res.message);
+                loadPaymentsTab();
+              } catch (err) { toast(err.message); }
+            });
+          });
+
+          tbody.querySelectorAll('[data-pay-reject]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              try {
+                const res = await api(`/api/admin/payments/${btn.dataset.payReject}/decision`, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'reject', admin_note: 'Payment not received' }),
+                });
+                toast(res.message);
+                loadPaymentsTab();
+              } catch (err) { toast(err.message); }
+            });
+          });
+        }
+
+        renderPayOrdersTable();
+
+        document.querySelectorAll('[data-pay-filter]').forEach((pill) => {
+          pill.addEventListener('click', () => {
+            activePayFilter = pill.dataset.payFilter;
+            document.querySelectorAll('[data-pay-filter]').forEach((p) => p.classList.toggle('active', p === pill));
+            renderPayOrdersTable();
+          });
+        });
+
+        document.getElementById('payOrderSearchInput').addEventListener('input', (e) => {
+          paySearchQuery = e.target.value;
+          renderPayOrdersTable();
+        });
 
         document.getElementById('refreshPaymentsBtn').addEventListener('click', () => loadPaymentsTab());
 
@@ -2100,7 +2317,7 @@ u<html lang="en">
           }
         });
 
-        document.getElementById('saveGwCfgBtn').addEventListener('click', async () => {
+        const saveGatewaySettings = async () => {
           try {
             const cityVal = document.getElementById('gwCity').value.trim() || 'Phnom Penh';
             const res = await api('/api/admin/payments/config', {
@@ -2129,51 +2346,10 @@ u<html lang="en">
             toast(res.message);
             loadPaymentsTab();
           } catch (err) { toast(err.message); }
-        });
+        };
 
-        adminContent.querySelectorAll('[data-pay-bakong]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            btn.disabled = true;
-            const prev = btn.textContent;
-            btn.textContent = 'Checking...';
-            try {
-              const res = await api(`/api/admin/payments/${btn.dataset.payBakong}/verify-bakong`, { method: 'POST' });
-              toast(res.message);
-              if (res.paid) loadPaymentsTab();
-            } catch (err) {
-              toast(err.message);
-            } finally {
-              btn.disabled = false;
-              btn.textContent = prev;
-            }
-          });
-        });
-
-        adminContent.querySelectorAll('[data-pay-approve]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            try {
-              const res = await api(`/api/admin/payments/${btn.dataset.payApprove}/decision`, {
-                method: 'POST',
-                body: JSON.stringify({ action: 'approve', admin_note: 'Verified in Admin Console' }),
-              });
-              toast(res.message);
-              loadPaymentsTab();
-            } catch (err) { toast(err.message); }
-          });
-        });
-
-        adminContent.querySelectorAll('[data-pay-reject]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            try {
-              const res = await api(`/api/admin/payments/${btn.dataset.payReject}/decision`, {
-                method: 'POST',
-                body: JSON.stringify({ action: 'reject', admin_note: 'Payment not received' }),
-              });
-              toast(res.message);
-              loadPaymentsTab();
-            } catch (err) { toast(err.message); }
-          });
-        });
+        document.getElementById('saveGwCfgBtn').addEventListener('click', saveGatewaySettings);
+        document.getElementById('saveGwCfgTopBtn').addEventListener('click', saveGatewaySettings);
       }
 
       async function loadUsers(searchQuery = '') {
