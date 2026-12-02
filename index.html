@@ -9075,10 +9075,14 @@
           : usage.plan_name;
         const sidebarPlanEl = document.getElementById('sidebarProfilePlan');
         if (sidebarPlanEl) {
-          sidebarPlanEl.textContent = usage.plan_name || 'Pro';
+          sidebarPlanEl.textContent = usage.plan_is_locked && usage.plan_deadline_label
+            ? `${usage.plan_name} · ${usage.plan_days_left}d left`
+            : (usage.plan_name || 'Gold');
         }
 
-        els.usageSourceLabel.textContent = `Usage source: ${usage.usage_source}`;
+        els.usageSourceLabel.textContent = usage.plan_is_locked && usage.plan_deadline_label
+          ? `Usage source: ${usage.usage_source} (Active until ${usage.plan_deadline_label})`
+          : `Usage source: ${usage.usage_source}`;
         els.usage5hVal.textContent = `${usage.five_hour_pct_left}% left`;
         els.usage7dVal.textContent = `${usage.weekly_pct_left}% left`;
         els.usageCreditsVal.textContent = `${usage.credits} credit${usage.credits === 1 ? '' : 's'}`;
@@ -9165,7 +9169,27 @@
 
         const cards = PRICING_CATALOG[state.planScope] || PRICING_CATALOG.personal;
         const activePlanId = (state.usage?.plan_id === 'go' ? 'gold' : state.usage?.plan_id) || 'gold';
+        const currentPrice = Number(state.usage?.plan_price || 0);
+        const planIsLocked = Boolean(state.usage?.plan_is_locked);
+        const deadlineLabel = state.usage?.plan_deadline_label || '';
+        const daysLeft = Number(state.usage?.plan_days_left || 0);
         els.plansGrid.innerHTML = '';
+
+        let lockBanner = document.getElementById('planDeadlineBanner');
+        if (!lockBanner && els.plansGrid.parentElement) {
+          lockBanner = document.createElement('div');
+          lockBanner.id = 'planDeadlineBanner';
+          lockBanner.style.cssText = 'display:none;margin-bottom:14px;padding:11px 14px;border-radius:12px;background:rgba(124,58,237,0.12);border:1px solid rgba(139,92,246,0.32);font-size:12.8px;color:var(--text-primary);line-height:1.45;';
+          els.plansGrid.parentElement.insertBefore(lockBanner, els.plansGrid);
+        }
+        if (lockBanner) {
+          if (planIsLocked && deadlineLabel) {
+            lockBanner.style.display = 'block';
+            lockBanner.innerHTML = `<strong>&#128274; Active ${escapeHtml(state.usage?.plan_name || 'Paid')} Subscription</strong> — Active until <strong>${escapeHtml(deadlineLabel)}</strong> (${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining). Your plan cannot reset to Gold before this deadline; you can upgrade to a higher tier or renew +30 days anytime.`;
+          } else {
+            lockBanner.style.display = 'none';
+          }
+        }
 
         for (const plan of cards) {
           const isProMulti = Boolean(plan.tiers);
@@ -9174,6 +9198,9 @@
           const displayPrice = isProMulti ? resolvedTier.price : plan.price;
           const isFreePlan = Boolean(plan.isFree) || displayPrice === 0;
           const isCurrent = activePlanId === targetPlanId;
+          const isLockedDowngrade = !isCurrent && planIsLocked && displayPrice < currentPrice;
+          const isUpgrade = !isCurrent && !isFreePlan && displayPrice > currentPrice;
+          const isRenewCurrentPaid = isCurrent && !isFreePlan && planIsLocked;
 
           const card = document.createElement('div');
           card.className = `plan-card${plan.featured ? ' featured' : ''}`;
@@ -9191,12 +9218,28 @@
                 ? '<span class="plan-free-pill">★ FREE</span>'
                 : '<span class="plan-paid-pill">🔒 Visa / KHQR</span>');
 
-          const ctaClass = isCurrent ? 'current' : plan.ctaStyle;
-          const ctaText = isCurrent
-            ? 'Your current plan'
-            : isFreePlan
-              ? `★ Activate ${plan.name} (Free)`
-              : `🔒 Pay & Upgrade ($${displayPrice}/mo)`;
+          let ctaClass = isCurrent ? 'current' : plan.ctaStyle;
+          let ctaText = '';
+          let ctaDisabled = false;
+          if (isRenewCurrentPaid) {
+            ctaClass = plan.ctaStyle;
+            ctaText = `✓ Active until ${deadlineLabel} · Renew +30d ($${displayPrice})`;
+          } else if (isCurrent) {
+            ctaText = 'Your current plan';
+            ctaDisabled = true;
+          } else if (isLockedDowngrade) {
+            ctaClass = 'current';
+            ctaText = isFreePlan
+              ? `🔒 Locked until ${deadlineLabel}`
+              : `🔒 Higher plan active until ${deadlineLabel}`;
+            ctaDisabled = true;
+          } else if (isFreePlan) {
+            ctaText = `★ Activate ${plan.name} (Free)`;
+          } else if (isUpgrade) {
+            ctaText = `⬆ Upgrade to ${plan.name} ($${displayPrice}/mo)`;
+          } else {
+            ctaText = `🔒 Pay & Upgrade ($${displayPrice}/mo)`;
+          }
 
           const featuresList = isProMulti
             ? [resolvedTier.limits, ...plan.features]
@@ -9222,7 +9265,7 @@
             </div>
             <div class="plan-headline">${escapeHtml(plan.headline)}</div>
             <div class="plan-tagline">${escapeHtml(plan.tagline)}</div>
-            <button type="button" class="plan-cta ${ctaClass}" ${isCurrent ? 'disabled' : ''} data-plan-id="${targetPlanId}">
+            <button type="button" class="plan-cta ${ctaClass}" ${ctaDisabled ? 'disabled' : ''} data-plan-id="${targetPlanId}">
               ${escapeHtml(ctaText)}
             </button>
             <div class="plan-price">
@@ -9243,7 +9286,7 @@
           });
 
           const ctaBtn = card.querySelector('.plan-cta');
-          if (ctaBtn && !isCurrent) {
+          if (ctaBtn && !ctaDisabled) {
             ctaBtn.addEventListener('click', () => {
               if (isFreePlan) {
                 switchPlan(targetPlanId, ctaBtn);

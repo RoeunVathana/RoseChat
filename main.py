@@ -357,11 +357,15 @@ def resolve_model_execution(
     }
 
 
+SUBSCRIPTION_PERIOD_DAYS = 30
+
+
 def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
-    """Compute live 5-hour and 7-day rolling usage limits and credit balance from PostgreSQL."""
+    """Compute live 5-hour and 7-day rolling usage limits, subscription deadline, and credit balance."""
+    ensure_admin_schema(cur)
     cur.execute(
         """
-        SELECT plan_id, plan_scope, credits
+        SELECT plan_id, plan_scope, credits, plan_updated_at, plan_expires_at
           FROM users
          WHERE id = %s
         """,
@@ -371,6 +375,46 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
     plan_id = (user_row["plan_id"] if user_row and user_row["plan_id"] in PLANS else "gold")
     plan = PLANS[plan_id]
     credits = int(user_row["credits"]) if user_row and user_row["credits"] is not None else 0
+    now_utc = datetime.now(timezone.utc)
+    plan_expires_at: Optional[datetime] = user_row.get("plan_expires_at") if user_row else None
+    is_paid_plan = (not plan.get("is_free", False)) and float(plan.get("price", 0)) > 0
+
+    if is_paid_plan:
+        if plan_expires_at is None:
+            base_dt = (user_row.get("plan_updated_at") if user_row else None) or now_utc
+            plan_expires_at = base_dt + timedelta(days=SUBSCRIPTION_PERIOD_DAYS)
+            cur.execute(
+                "UPDATE users SET plan_expires_at = %s WHERE id = %s",
+                (plan_expires_at, user_id),
+            )
+        if plan_expires_at is not None and plan_expires_at <= now_utc:
+            # Deadline has passed -> automatically reset subscription to FREE Gold plan
+            cur.execute(
+                """
+                UPDATE users
+                   SET plan_id = 'gold',
+                       plan_scope = 'personal',
+                       plan_updated_at = NOW(),
+                       plan_expires_at = NULL
+                 WHERE id = %s
+                """,
+                (user_id,),
+            )
+            plan_id = "gold"
+            plan = PLANS["gold"]
+            plan_expires_at = None
+            is_paid_plan = False
+    else:
+        plan_expires_at = None
+
+    plan_days_left = 0
+    plan_deadline_label = ""
+    plan_is_locked = False
+    if is_paid_plan and plan_expires_at is not None and plan_expires_at > now_utc:
+        remaining_secs = (plan_expires_at - now_utc).total_seconds()
+        plan_days_left = max(1, int((remaining_secs + 86399) // 86400))
+        plan_deadline_label = plan_expires_at.strftime("%b %d, %Y")
+        plan_is_locked = True
 
     cur.execute(
         """
@@ -400,6 +444,10 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
         "plan_scope": plan["scope"],
         "plan_price": plan["price"],
         "pro_tier": plan.get("pro_tier"),
+        "plan_expires_at": plan_expires_at.isoformat() if plan_expires_at else None,
+        "plan_deadline_label": plan_deadline_label,
+        "plan_days_left": plan_days_left,
+        "plan_is_locked": plan_is_locked,
         "usage_source": f"Your {plan['name']} plan",
         "five_hour_used": used_5h,
         "five_hour_limit": limit_5h,
@@ -835,9 +883,14 @@ def ensure_admin_schema(cur: Any) -> None:
         return
     cur.execute(
         """
-        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin   BOOLEAN NOT NULL DEFAULT FALSE;
-        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active  BOOLEAN NOT NULL DEFAULT TRUE;
-        ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT    NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin        BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active       BOOLEAN NOT NULL DEFAULT TRUE;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url      TEXT    NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TIMESTAMPTZ;
+        UPDATE users
+           SET plan_expires_at = COALESCE(plan_updated_at, NOW()) + INTERVAL '30 days'
+         WHERE plan_id NOT IN ('gold', 'go')
+           AND plan_expires_at IS NULL;
         CREATE TABLE IF NOT EXISTS admin_settings (
             key        VARCHAR(80) PRIMARY KEY,
             value      TEXT        NOT NULL DEFAULT '',
@@ -2305,20 +2358,39 @@ async def update_plan(
             detail="Invalid plan selected.",
         )
 
-    # STRICT PAYMENT PROTECTION: Only Gold (free plan) can be activated without payment!
-    if not plan.get("is_free", False) and float(plan.get("price", 0)) > 0:
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=f"{plan['name']} (${plan['price']}/mo) requires verified payment via Visa Card or KHQR Bakong.",
-        )
-
     with get_db_cursor() as cur:
+        current_usage = compute_user_usage(cur, current_user["id"])
+        current_price = float(current_usage.get("plan_price") or 0)
+        target_price = float(plan.get("price") or 0)
+
+        # STRICT SUBSCRIPTION DEADLINE LOCK:
+        # Cannot reset to Gold (or downgrade) while an active paid plan has NOT passed its deadline!
+        if current_usage.get("plan_is_locked") and target_price < current_price:
+            deadline = current_usage.get("plan_deadline_label") or "the end of your billing period"
+            days_left = int(current_usage.get("plan_days_left") or 1)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Your active {current_usage['plan_name']} plan is active until {deadline} "
+                    f"({days_left} day{'s' if days_left != 1 else ''} remaining). "
+                    "You cannot reset to Gold or downgrade before the deadline — you can only upgrade to a higher plan."
+                ),
+            )
+
+        # STRICT PAYMENT PROTECTION: Only Gold (free plan) can be activated without payment!
+        if not plan.get("is_free", False) and target_price > 0:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"{plan['name']} (${plan['price']}/mo) requires verified payment via Visa Card or KHQR Bakong to upgrade.",
+            )
+
         cur.execute(
             """
             UPDATE users
                SET plan_id = %s,
                    plan_scope = %s,
-                   plan_updated_at = NOW()
+                   plan_updated_at = NOW(),
+                   plan_expires_at = NULL
               WHERE id = %s
             """,
             (plan["id"], plan["scope"], current_user["id"]),
@@ -4201,6 +4273,7 @@ class AdminUpdateUserRequest(BaseModel):
     is_admin: Optional[bool] = None
     is_active: Optional[bool] = None
     new_password: Optional[str] = Field(default=None, min_length=6, max_length=72)
+    force_reset: bool = False
 
 
 class AdminSelectModelRequest(BaseModel):
@@ -4357,7 +4430,7 @@ async def admin_list_users(
             cur.execute(
                 """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.auth_provider,
-                       u.plan_id, u.credits, u.is_admin, u.is_active, u.created_at,
+                       u.plan_id, u.plan_expires_at, u.credits, u.is_admin, u.is_active, u.created_at,
                        (SELECT COUNT(*) FROM chat_sessions s WHERE s.user_id = u.id) AS sessions_count,
                        (SELECT COUNT(*) FROM chat_messages m JOIN chat_sessions s ON s.id = m.session_id WHERE s.user_id = u.id) AS messages_count,
                        (SELECT COALESCE(SUM(e.cost_units), 0) FROM usage_events e WHERE e.user_id = u.id AND e.created_at >= NOW() - INTERVAL '7 days') AS units_7d
@@ -4372,7 +4445,7 @@ async def admin_list_users(
             cur.execute(
                 """
                 SELECT u.id, u.username, u.display_name, u.email, u.phone, u.auth_provider,
-                       u.plan_id, u.credits, u.is_admin, u.is_active, u.created_at,
+                       u.plan_id, u.plan_expires_at, u.credits, u.is_admin, u.is_active, u.created_at,
                        (SELECT COUNT(*) FROM chat_sessions s WHERE s.user_id = u.id) AS sessions_count,
                        (SELECT COUNT(*) FROM chat_messages m JOIN chat_sessions s ON s.id = m.session_id WHERE s.user_id = u.id) AS messages_count,
                        (SELECT COALESCE(SUM(e.cost_units), 0) FROM usage_events e WHERE e.user_id = u.id AND e.created_at >= NOW() - INTERVAL '7 days') AS units_7d
@@ -4383,9 +4456,19 @@ async def admin_list_users(
             )
         rows = cur.fetchall()
 
+    now_utc = datetime.now(timezone.utc)
     users_out = []
     for r in rows:
-        pid = r.get("plan_id") or "plus"
+        pid = r.get("plan_id") or "gold"
+        exp_dt: Optional[datetime] = r.get("plan_expires_at")
+        is_paid = pid not in {"gold", "go"} and float(PLANS.get(pid, {}).get("price", 0)) > 0
+        days_left = 0
+        deadline_lbl = ""
+        is_locked = False
+        if is_paid and exp_dt is not None and exp_dt > now_utc:
+            days_left = max(1, int(((exp_dt - now_utc).total_seconds() + 86399) // 86400))
+            deadline_lbl = exp_dt.strftime("%b %d, %Y")
+            is_locked = True
         users_out.append({
             "id": str(r["id"]),
             "username": r["username"],
@@ -4395,6 +4478,10 @@ async def admin_list_users(
             "auth_provider": r.get("auth_provider") or "email",
             "plan_id": pid,
             "plan_name": PLANS.get(pid, {"name": pid})["name"],
+            "plan_expires_at": exp_dt.isoformat() if exp_dt else None,
+            "plan_deadline_label": deadline_lbl,
+            "plan_days_left": days_left,
+            "plan_is_locked": is_locked,
             "credits": int(r.get("credits") or 0),
             "is_admin": bool(r.get("is_admin", False)),
             "is_active": bool(r.get("is_active", True)),
@@ -4419,44 +4506,76 @@ async def admin_update_user(
         if payload.is_active is False:
             raise HTTPException(status_code=400, detail="You cannot suspend your own account.")
 
-    updates: List[str] = []
-    values: List[Any] = []
-    if payload.plan_id is not None:
-        if payload.plan_id not in PLANS:
-            raise HTTPException(status_code=400, detail="Invalid plan_id.")
-        updates.append("plan_id = %s")
-        values.append(payload.plan_id)
-        updates.append("plan_scope = %s")
-        values.append(PLANS[payload.plan_id]["scope"])
-        updates.append("plan_updated_at = NOW()")
-    if payload.credits is not None:
-        updates.append("credits = %s")
-        values.append(payload.credits)
-    elif payload.add_credits is not None:
-        updates.append("credits = GREATEST(0, credits + %s)")
-        values.append(payload.add_credits)
-    if payload.is_admin is not None:
-        updates.append("is_admin = %s")
-        values.append(payload.is_admin)
-    if payload.is_active is not None:
-        updates.append("is_active = %s")
-        values.append(payload.is_active)
-    if payload.new_password:
-        updates.append("password_hash = %s")
-        values.append(hash_password(payload.new_password))
-
-    if not updates:
-        raise HTTPException(status_code=400, detail="No valid fields provided to update.")
-    values.append(target_uuid)
-
     with get_db_cursor() as cur:
         ensure_admin_schema(cur)
+        updates: List[str] = []
+        values: List[Any] = []
+        if payload.plan_id is not None:
+            if payload.plan_id not in PLANS:
+                raise HTTPException(status_code=400, detail="Invalid plan_id.")
+            target_plan = PLANS[payload.plan_id]
+            target_is_free = bool(target_plan.get("is_free", False)) or float(target_plan.get("price", 0)) <= 0
+            cur.execute(
+                "SELECT plan_id, plan_expires_at FROM users WHERE id = %s",
+                (target_uuid,),
+            )
+            existing_u = cur.fetchone()
+            if not existing_u:
+                raise HTTPException(status_code=404, detail="User not found.")
+            cur_exp = existing_u.get("plan_expires_at")
+            cur_pid = str(existing_u.get("plan_id") or "gold")
+            cur_price = float(PLANS.get(cur_pid, {}).get("price", 0))
+            if (
+                target_is_free
+                and cur_price > 0
+                and cur_exp is not None
+                and cur_exp > datetime.now(timezone.utc)
+                and not payload.force_reset
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=(
+                        f"User's active paid plan ({PLANS.get(cur_pid, {}).get('name', cur_pid)}) is locked until "
+                        f"{cur_exp.strftime('%b %d, %Y')}. Cannot reset to Gold before the deadline unless force_reset is confirmed."
+                    ),
+                )
+            updates.append("plan_id = %s")
+            values.append(payload.plan_id)
+            updates.append("plan_scope = %s")
+            values.append(target_plan["scope"])
+            updates.append("plan_updated_at = NOW()")
+            if target_is_free:
+                updates.append("plan_expires_at = NULL")
+            else:
+                updates.append(
+                    f"plan_expires_at = GREATEST(COALESCE(plan_expires_at, NOW()), NOW()) + INTERVAL '{SUBSCRIPTION_PERIOD_DAYS} days'"
+                )
+        if payload.credits is not None:
+            updates.append("credits = %s")
+            values.append(payload.credits)
+        elif payload.add_credits is not None:
+            updates.append("credits = GREATEST(0, credits + %s)")
+            values.append(payload.add_credits)
+        if payload.is_admin is not None:
+            updates.append("is_admin = %s")
+            values.append(payload.is_admin)
+        if payload.is_active is not None:
+            updates.append("is_active = %s")
+            values.append(payload.is_active)
+        if payload.new_password:
+            updates.append("password_hash = %s")
+            values.append(hash_password(payload.new_password))
+
+        if not updates:
+            raise HTTPException(status_code=400, detail="No valid fields provided to update.")
+        values.append(target_uuid)
+
         cur.execute(
             f"""
             UPDATE users
                SET {', '.join(updates)}
              WHERE id = %s
-            RETURNING id, username, display_name, email, plan_id, credits, is_admin, is_active, created_at
+            RETURNING id, username, display_name, email, plan_id, plan_expires_at, credits, is_admin, is_active, created_at
             """,
             tuple(values),
         )
@@ -6285,7 +6404,11 @@ def _public_app_url(request: Optional[Request] = None) -> str:
     return ""
 
 
-def _stripe_api_request(method: str, path: str, params: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+def _stripe_api_request(
+    method: str,
+    path: str,
+    params: Optional[Mapping[str, Any] | Sequence[tuple[str, Any]]] = None,
+) -> Dict[str, Any]:
     """Call Stripe's API without accepting or handling raw card data in RoseChat."""
     secret = os.getenv("STRIPE_SECRET_KEY", "").strip()
     if not secret:
@@ -6447,7 +6570,8 @@ def _detect_card_brand(digits: str) -> str:
 
 
 def _apply_paid_order_benefits(cur: Any, order_row: Mapping[str, Any]) -> Dict[str, Any]:
-    """Unlock the purchased plan or credits for the user inside PostgreSQL."""
+    """Unlock or upgrade the purchased plan (+30 days deadline) or credits inside PostgreSQL."""
+    ensure_admin_schema(cur)
     uid = str(order_row["user_id"])
     ttype = str(order_row["target_type"])
     tkey = str(order_row["target_key"])
@@ -6458,16 +6582,36 @@ def _apply_paid_order_benefits(cur: Any, order_row: Mapping[str, Any]) -> Dict[s
     else:
         plan = PLANS.get(tkey)
         if plan:
-            cur.execute(
-                """
-                UPDATE users
-                   SET plan_id = %s,
-                       plan_scope = %s,
-                       plan_updated_at = NOW()
-                 WHERE id = %s
-                """,
-                (plan["id"], plan["scope"], uid),
-            )
+            cur.execute("SELECT plan_id, plan_expires_at FROM users WHERE id = %s", (uid,))
+            u_row = cur.fetchone()
+            cur_pid = str(u_row["plan_id"]) if u_row and u_row.get("plan_id") in PLANS else "gold"
+            cur_exp = u_row.get("plan_expires_at") if u_row else None
+            cur_price = float(PLANS[cur_pid].get("price", 0))
+            new_price = float(plan.get("price", 0))
+            now_utc = datetime.now(timezone.utc)
+            # Never downgrade an active unexpired paid plan; always upgrade & extend +30 days
+            if cur_exp is not None and cur_exp > now_utc and cur_price > new_price:
+                cur.execute(
+                    f"""
+                    UPDATE users
+                       SET plan_updated_at = NOW(),
+                           plan_expires_at = GREATEST(COALESCE(plan_expires_at, NOW()), NOW()) + INTERVAL '{SUBSCRIPTION_PERIOD_DAYS} days'
+                     WHERE id = %s
+                    """,
+                    (uid,),
+                )
+            else:
+                cur.execute(
+                    f"""
+                    UPDATE users
+                       SET plan_id = %s,
+                           plan_scope = %s,
+                           plan_updated_at = NOW(),
+                           plan_expires_at = GREATEST(COALESCE(plan_expires_at, NOW()), NOW()) + INTERVAL '{SUBSCRIPTION_PERIOD_DAYS} days'
+                     WHERE id = %s
+                    """,
+                    (plan["id"], plan["scope"], uid),
+                )
     return compute_user_usage(cur, uid)
 
 
@@ -6497,11 +6641,12 @@ def _serialize_payment_order(row: Mapping[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _mark_stripe_order_paid(order_uuid: uuid.UUID, session: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+def _mark_stripe_order_paid(order_uuid: str, session: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     """Fulfill a Stripe Checkout order exactly once after Stripe confirms payment."""
     session_id = str(session.get("id") or "").strip()
     if not session_id:
         return None
+    normalized_order_id = str(uuid.UUID(str(order_uuid)))
     payment_intent = session.get("payment_intent")
     if isinstance(payment_intent, Mapping):
         payment_intent = payment_intent.get("id")
@@ -6511,7 +6656,7 @@ def _mark_stripe_order_paid(order_uuid: uuid.UUID, session: Mapping[str, Any]) -
         ensure_payments_schema(cur)
         cur.execute(
             "SELECT * FROM payment_orders WHERE id = %s AND stripe_session_id = %s FOR UPDATE",
-            (order_uuid, session_id),
+            (normalized_order_id, session_id),
         )
         order = cur.fetchone()
         if not order:
@@ -6531,7 +6676,7 @@ def _mark_stripe_order_paid(order_uuid: uuid.UUID, session: Mapping[str, Any]) -
              WHERE id = %s
             RETURNING *
             """,
-            (payment_intent_id, f"Stripe Checkout {order['order_ref']}", order_uuid),
+            (payment_intent_id, f"Stripe Checkout {order['order_ref']}", normalized_order_id),
         )
         paid_order = cur.fetchone()
         usage = _apply_paid_order_benefits(cur, paid_order) if paid_order else compute_user_usage(cur, str(order["user_id"]))
@@ -6586,9 +6731,24 @@ async def create_payment_order(
         if not plan:
             raise HTTPException(status_code=400, detail="Invalid subscription plan.")
         if plan.get("is_free", False) or float(plan["price"]) <= 0:
-            raise HTTPException(status_code=400, detail="Gold plan is free — activate it directly without payment.")
+            raise HTTPException(status_code=400, detail="Gold plan is free — cannot create a payment order for Gold.")
         amount_usd = float(plan["price"])
-        target_label = f"{plan['name']} Plan (${int(amount_usd)}/month)"
+        with get_db_cursor() as cur:
+            cur_usage = compute_user_usage(cur, current_user["id"])
+        cur_price = float(cur_usage.get("plan_price") or 0)
+        if cur_usage.get("plan_is_locked") and amount_usd < cur_price:
+            deadline = cur_usage.get("plan_deadline_label") or "the end of your billing cycle"
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Your active {cur_usage['plan_name']} plan (${int(cur_price)}/mo) is locked until {deadline}. "
+                    "You cannot downgrade before the deadline — pick a higher plan to upgrade or renew your current plan."
+                ),
+            )
+        if cur_usage.get("plan_id") == plan["id"] and cur_usage.get("plan_is_locked"):
+            target_label = f"Renew {plan['name']} Plan (+{SUBSCRIPTION_PERIOD_DAYS} days, ${int(amount_usd)})"
+        else:
+            target_label = f"Upgrade to {plan['name']} Plan (${int(amount_usd)}/month)"
 
     gw = get_payment_gateway_config()
     amount_khr = int(round(amount_usd * int(gw["usd_to_khr"])))
@@ -6794,7 +6954,7 @@ async def stripe_session_status(
         raise HTTPException(status_code=502, detail="Could not verify the Stripe payment yet.") from exc
 
     if session.get("payment_status") == "paid":
-        fulfilled = _mark_stripe_order_paid(uuid.UUID(str(order["id"])), session)
+        fulfilled = _mark_stripe_order_paid(str(order["id"]), session)
         if fulfilled:
             return {
                 "status": "paid",
@@ -6834,7 +6994,7 @@ async def stripe_webhook(request: Request) -> JSONResponse:
             order_id = str(metadata.get("order_id") or "").strip()
             if order_id:
                 try:
-                    fulfilled = _mark_stripe_order_paid(uuid.UUID(order_id), session)
+                    fulfilled = _mark_stripe_order_paid(str(uuid.UUID(order_id)), session)
                     if not fulfilled:
                         logger.warning("Stripe webhook did not match an order: %s", order_id)
                 except (ValueError, TypeError):

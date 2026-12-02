@@ -2202,9 +2202,12 @@ u<html lang="en">
                           <div style="font-size:12px;color:var(--text-muted);">${esc(u.email)} &middot; @${esc(u.username)}</div>
                         </td>
                         <td>
-                          <select class="select select-sm" data-user-plan="${u.id}">
+                          <select class="select select-sm" data-user-plan="${u.id}" data-locked="${u.plan_is_locked ? '1' : '0'}" data-deadline="${esc(u.plan_deadline_label || '')}">
                             ${cachedPlans.map((p) => `<option value="${p.id}"${p.id === u.plan_id ? ' selected' : ''}>${esc(p.name)} ($${p.price})</option>`).join('')}
                           </select>
+                          <div style="font-size:11px;margin-top:4px;color:${u.plan_is_locked ? '#4ADE80' : 'var(--text-muted)'};">
+                            ${u.plan_is_locked ? `🔒 Active until ${esc(u.plan_deadline_label)} (${u.plan_days_left}d left)` : 'Free (No deadline)'}
+                          </div>
                         </td>
                         <td>
                           <strong>${u.credits}</strong>
@@ -2233,9 +2236,24 @@ u<html lang="en">
         document.getElementById('userSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadUsers(e.target.value.trim()); });
 
         adminContent.querySelectorAll('[data-user-plan]').forEach((sel) => sel.addEventListener('change', async () => {
+          const isResettingToGold = sel.value === 'gold' || sel.value === 'go';
+          const isLocked = sel.dataset.locked === '1';
+          let forceReset = false;
+          if (isResettingToGold && isLocked) {
+            const ok = window.confirm(`This user's paid plan is still active until ${sel.dataset.deadline}. Are you sure you want to force-reset them to Gold before the deadline?`);
+            if (!ok) {
+              loadUsers(searchQuery);
+              return;
+            }
+            forceReset = true;
+          }
           try {
-            await api(`/api/admin/users/${sel.dataset.userPlan}`, { method: 'PATCH', body: JSON.stringify({ plan_id: sel.value }) });
-            toast('User plan updated.');
+            await api(`/api/admin/users/${sel.dataset.userPlan}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ plan_id: sel.value, force_reset: forceReset }),
+            });
+            toast('User plan & deadline updated.');
+            loadUsers(searchQuery);
           } catch (err) { toast(err.message); loadUsers(searchQuery); }
         }));
         adminContent.querySelectorAll('[data-add-cred]').forEach((b) => b.addEventListener('click', async () => {

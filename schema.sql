@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
     is_admin            BOOLEAN      NOT NULL DEFAULT FALSE,
     is_active           BOOLEAN      NOT NULL DEFAULT TRUE,
     plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    plan_expires_at     TIMESTAMPTZ,
     created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
@@ -50,6 +51,11 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS credits             INTEGER      NOT 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin            BOOLEAN      NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active           BOOLEAN      NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at     TIMESTAMPTZ;
+UPDATE users
+   SET plan_expires_at = COALESCE(plan_updated_at, NOW()) + INTERVAL '30 days'
+ WHERE plan_id NOT IN ('gold', 'go')
+   AND plan_expires_at IS NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_unique
     ON users (phone) WHERE phone IS NOT NULL;
