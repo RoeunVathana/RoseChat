@@ -7516,6 +7516,33 @@
       border-color: rgba(15, 23, 42, 0.08);
     }
 
+    .ai-boosters-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .ai-booster-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      background: rgba(124, 58, 237, 0.14);
+      border: 1px solid rgba(167, 139, 250, 0.30);
+      color: #DDD6FE;
+    }
+
+    html[data-theme="light"] .ai-booster-pill {
+      background: rgba(124, 58, 237, 0.08);
+      border-color: rgba(124, 58, 237, 0.22);
+      color: #6D28D9;
+    }
+
     @media (max-width: 640px) {
       .quick-guide-grid {
         grid-template-columns: 1fr;
@@ -8731,9 +8758,10 @@
         modelCatalog: {
           active_model: 'qwen2.5-coder:7b',
           profiles: [
-            { id: 'auto', label: 'Auto', pill_label: 'Auto', subtitle: 'Adapts to your needs' },
+            { id: 'auto', label: 'Auto', pill_label: 'Auto', subtitle: 'Smart precision routing' },
             { id: 'everyday', label: 'Everyday help', pill_label: 'Everyday', subtitle: 'qwen2.5-coder:7b' },
             { id: 'deeper', label: 'Deeper analysis', pill_label: 'Deeper', subtitle: 'qwen2.5-coder:7b · Pro' },
+            { id: 'ultra', label: 'Ultra Architect', pill_label: 'Ultra', subtitle: '2-Pass Think & Verify' },
           ],
           efforts: [
             { id: 'low', label: 'Low', subtitle: 'Fast and efficient' },
@@ -12228,6 +12256,20 @@ ${S_CLOSE}`;
                   state.activeSessionId = evt.session.id;
                   els.activeChatTitle.textContent = evt.session.title;
                   upsertSession(evt.session);
+                  if (Array.isArray(evt.boosters) && evt.boosters.length > 0 && !assistantBubble.querySelector('.ai-boosters-bar')) {
+                    const boosterIcons = {
+                      'Live Web': '🌐',
+                      'Verified Math': '🧮',
+                      'Notebook Memory': '📓',
+                      'Ultra Think & Verify': '⚡',
+                    };
+                    const bbar = document.createElement('div');
+                    bbar.className = 'ai-boosters-bar';
+                    bbar.innerHTML = evt.boosters
+                      .map((b) => `<span class="ai-booster-pill">${boosterIcons[b] || '✨'} ${escapeHtml(b)}</span>`)
+                      .join('');
+                    assistantBubble.insertBefore(bbar, assistantMd);
+                  }
                 } else if (evt.type === 'sources' && Array.isArray(evt.sources) && evt.sources.length > 0) {
                   const sbar = document.createElement('div');
                   sbar.className = 'sources-bar';

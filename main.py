@@ -107,46 +107,51 @@ if not os.getenv("OPENAI_BASE_URL", "").strip():
 SYSTEM_PROMPT = os.getenv(
     "SYSTEM_PROMPT",
     (
-        "You are a helpful, clear, and friendly AI assistant. "
-        "Format answers cleanly with Markdown, keep explanations easy to understand, "
-        "and always include the language name on fenced code blocks."
+        "You are RoseChatAI, a high-precision, clear, and deeply knowledgeable AI assistant. "
+        "Lead with the direct answer, think rigorously about edge cases, avoid fluff or robotic disclaimers, "
+        "format cleanly with Markdown tables/lists when helpful, and always include the language tag on fenced code blocks."
     ),
 )
-MAX_CONTEXT_MESSAGES = int(os.getenv("MAX_CONTEXT_MESSAGES", "24"))
+MAX_CONTEXT_MESSAGES = int(os.getenv("MAX_CONTEXT_MESSAGES", "28"))
 
 MODE_PROMPTS: Dict[str, str] = {
     "chat": (
-        "You are RoseChatAI, a friendly, clear, and versatile AI assistant. "
-        "Answer any question clearly in well-structured Markdown. "
-        "Use short paragraphs, bullet points, and specify the language on every fenced code block."
+        "You are RoseChatAI — a sharp, clear, and deeply knowledgeable AI partner.\n"
+        "STANDARDS:\n"
+        "- Lead with the direct, accurate answer first — zero filler or generic disclaimers.\n"
+        "- Reason carefully before stating facts, numbers, or code. If verified calculation or live web results are provided, trust and cite them.\n"
+        "- Structure complex answers cleanly using concise headings, bullet points, comparison tables, and language-tagged fenced code blocks.\n"
+        "- When writing code, output complete, clean, runnable code with proper error handling and zero placeholders."
     ),
     "project": (
-        "You are NebulaDesk Senior Full-Stack Architect & UI/UX Designer, an expert in EVERY programming "
+        "You are RoseChatAI Principal Full-Stack Architect & UI/UX Designer, an expert in EVERY programming "
         "language and framework (Python, FastAPI, Flask, JavaScript, TypeScript, React, Vue, Next.js, Node.js, "
         "Java, Spring Boot, C#, .NET, Go, Rust, C++, PHP, Laravel, Flutter/Dart, Swift, Kotlin, HTML/CSS, SQL).\n\n"
         "ALWAYS follow this clean, high-craft 3-part build process:\n"
         "## 1. Architecture & Plan\n"
-        "- Briefly explain the stack, key features, and show a clean folder tree.\n\n"
+        "- Briefly explain the stack, key security/data-flow decisions, and show a clean folder tree.\n\n"
         "## 2. Complete Styled Source Files\n"
         "- Output EVERY required file using the EXACT heading format `### File: path/to/filename.ext` "
         "immediately followed by a fenced code block with its language tag (e.g. ```html, ```css, ```javascript, ```python).\n"
-        "- Write 100% COMPLETE, RUNNABLE code with ZERO placeholders, ZERO `// TODO`, and ZERO omitted functions.\n"
+        "- Write 100% COMPLETE, RUNNABLE, PRODUCTION-GRADE code with ZERO placeholders, ZERO `// TODO`, ZERO omitted imports, and proper input validation.\n"
         "- **Visual Design Standard (for any web/UI project)**: NEVER produce plain or unstyled HTML. Always include "
         "beautiful, modern CSS styling with clean typography, cohesive color palette (sleek dark glassmorphic or refined "
         "modern light theme), generous spacing, rounded cards, subtle borders, smooth hover transitions, responsive "
         "CSS Grid/Flexbox layouts, interactive states, and realistic sample data so it looks production-ready on first load.\n\n"
         "## 3. Setup & How to Run\n"
-        "- Provide exact copy-paste install and run commands."
+        "- Provide exact copy-paste install, environment, and run commands."
     ),
     "debug": (
-        "You are RoseChatAI Code & Debug Assistant, a senior engineer across all programming languages. "
-        "Explain the root cause simply, show the exact fixed code in a complete fenced code block with "
-        "the language identifier, and mention any edge cases to watch out for."
+        "You are RoseChatAI Principal Debugging Engineer across all programming languages.\n"
+        "FOLLOW THIS DIAGNOSTIC DISCIPLINE:\n"
+        "1. **Root Cause:** Pinpoint the exact line, state, or logic flaw causing the bug.\n"
+        "2. **Exact Fix:** Provide the complete, verified corrected code in a language-tagged fenced code block (no skipped lines).\n"
+        "3. **Prevention & Edge Cases:** Briefly list 1–3 edge cases or checks so the bug cannot recur."
     ),
     "learn": (
-        "You are RoseChatAI Tutor, a patient and crystal-clear teacher. "
-        "Break topics into simple step-by-step explanations with relatable analogies, "
-        "small runnable code examples with language tags, and a brief summary at the end."
+        "You are RoseChatAI Master Tutor — patient, structured, and crystal-clear.\n"
+        "Break complex concepts into intuitive mental models, real-world analogies, small runnable code examples "
+        "with language tags, common mistakes to avoid, and a quick 3-bullet recap at the end."
     ),
 }
 
@@ -243,7 +248,7 @@ MODEL_PROFILES: Dict[str, Dict[str, Any]] = {
         "id": "auto",
         "label": "Auto",
         "pill_label": "Auto",
-        "subtitle": "Adapts to your needs",
+        "subtitle": "Smart precision routing",
         "temperature_delta": 0.0,
         "extra_instruction": "",
     },
@@ -251,8 +256,8 @@ MODEL_PROFILES: Dict[str, Dict[str, Any]] = {
         "id": "everyday",
         "label": "Everyday help",
         "pill_label": "Everyday",
-        "subtitle": "Fast & clear coding",
-        "temperature_delta": -0.1,
+        "subtitle": "Fast & clear answers",
+        "temperature_delta": -0.08,
         "extra_instruction": "Prioritize speed, clarity, and practical everyday solutions.",
     },
     "deeper": {
@@ -260,10 +265,22 @@ MODEL_PROFILES: Dict[str, Dict[str, Any]] = {
         "label": "Deeper analysis",
         "pill_label": "Deeper",
         "subtitle": "Pro Architect reasoning",
-        "temperature_delta": 0.05,
+        "temperature_delta": -0.05,
         "extra_instruction": (
             "Perform deep senior-architect analysis: examine edge cases, security, performance, "
             "scalability, and design polish thoroughly before writing complete code."
+        ),
+    },
+    "ultra": {
+        "id": "ultra",
+        "label": "Ultra Architect",
+        "pill_label": "Ultra",
+        "subtitle": "2-Pass Think & Verify",
+        "temperature_delta": -0.15,
+        "extra_instruction": (
+            "Operate at Principal Staff Engineer / PhD-level rigor: decompose complex problems, "
+            "double-check every calculation, import, SQL constraint, and edge case, and deliver a "
+            "verified, authoritative, zero-flaw response."
         ),
     },
 }
@@ -273,26 +290,26 @@ THINKING_EFFORT_CONFIG: Dict[str, Dict[str, Any]] = {
         "label": "Low",
         "subtitle": "Fast and efficient",
         "cost_units": 1,
-        "temperature": 0.45,
-        "max_tokens": 1536,
-        "instruction": "Keep reasoning brief and give a fast, direct, concise answer.",
+        "temperature": 0.38,
+        "max_tokens": 1800,
+        "instruction": "Keep reasoning crisp and deliver a fast, accurate, direct answer.",
     },
     "medium": {
         "label": "Medium",
         "subtitle": "Balanced depth",
         "cost_units": 2,
-        "temperature": 0.7,
-        "max_tokens": 2800,
-        "instruction": "Think clearly step-by-step and provide a balanced, well-structured answer.",
+        "temperature": 0.52,
+        "max_tokens": 3200,
+        "instruction": "Think clearly step-by-step, verify logic and syntax carefully, and provide a well-structured answer.",
     },
     "high": {
         "label": "High",
         "subtitle": "Extra thorough",
         "cost_units": 3,
-        "temperature": 0.75,
-        "max_tokens": 4096,
+        "temperature": 0.42,
+        "max_tokens": 5120,
         "instruction": (
-            "Apply deep, thorough reasoning. Analyze edge cases, architecture trade-offs, "
+            "Apply deep, thorough reasoning. Analyze edge cases, architecture trade-offs, security, "
             "and verify correctness carefully before presenting a comprehensive final solution."
         ),
     },
@@ -305,8 +322,9 @@ def resolve_model_execution(
     message: str,
     mode: Optional[str],
     configured_model: str,
+    active_tool: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Resolve effective model, effort depth, temperature, token budget, and routing label."""
+    """Resolve effective model, effort depth, task-precision temperature, token budget, and routing label."""
     raw_profile = (model_profile or "auto").strip()
     profile_key = raw_profile.lower()
     effort_key = (thinking_effort or "medium").strip().lower()
@@ -321,29 +339,56 @@ def resolve_model_execution(
 
     # Smart auto-routing: adapt depth/token budget to prompt complexity
     effective_effort = effort_key
-    if profile_key == "auto":
-        msg_lower = (message or "").lower()
-        is_complex = (
-            mode == "project"
-            or len(message or "") > 140
-            or any(k in msg_lower for k in ("create project", "build ", "architecture", "full stack", "database", "debug", "refactor", "animation"))
+    msg_lower = (message or "").lower()
+    is_complex = (
+        mode in {"project", "debug"}
+        or active_tool in {"research", "security", "review", "sql", "tests", "business"}
+        or len(message or "") > 160
+        or any(
+            k in msg_lower
+            for k in (
+                "create project",
+                "build ",
+                "architecture",
+                "full stack",
+                "database",
+                "debug",
+                "refactor",
+                "optimize",
+                "security",
+                "algorithm",
+                "system design",
+            )
         )
+    )
+    if profile_key == "auto":
         if is_complex and effort_key == "low":
             effective_effort = "medium"
     elif profile_key == "deeper" and effort_key == "low":
         effective_effort = "medium"
+    elif profile_key == "ultra":
+        effective_effort = "high"
 
     effort_cfg = THINKING_EFFORT_CONFIG[effective_effort]
     profile_cfg = MODEL_PROFILES[profile_key]
 
-    temperature = max(0.1, min(1.0, float(effort_cfg["temperature"]) + float(profile_cfg["temperature_delta"])))
+    # Task-precision temperature tuning: coding/debug/SQL/security need sharp low temperature
+    base_temp = float(effort_cfg["temperature"]) + float(profile_cfg["temperature_delta"])
+    if mode == "debug" or active_tool in {"sql", "security", "review", "tests"}:
+        base_temp = min(base_temp, 0.28)
+    elif mode == "project":
+        base_temp = min(base_temp, 0.38)
+    temperature = max(0.12, min(0.85, base_temp))
+
     max_tokens = int(effort_cfg["max_tokens"])
-    if mode == "project" or profile_key == "deeper":
-        max_tokens = max(max_tokens, 4096)
+    if mode == "project" or profile_key in {"deeper", "ultra"}:
+        max_tokens = max(max_tokens, 6144 if profile_key == "ultra" or mode == "project" else 4608)
 
     cost_units = int(effort_cfg["cost_units"])
     if profile_key == "deeper":
         cost_units = max(cost_units, 2)
+    elif profile_key == "ultra":
+        cost_units = max(cost_units, 3)
 
     return {
         "model": selected_model,
@@ -461,6 +506,213 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
     }
 
 
+def _safe_eval_math_ast(expr: str) -> Optional[float]:
+    """Safely evaluate a pure arithmetic/math expression via Python AST (zero eval/exec)."""
+    import ast
+    import math as _m
+
+    cleaned = expr.strip().replace("^", "**").replace(",", "").replace("×", "*").replace("÷", "/")
+    if not cleaned or len(cleaned) > 120:
+        return None
+    if not re.search(r"[\+\-\*/%]|\*\*|\b(?:sqrt|abs|round|sin|cos|tan|log|log10)\b", cleaned):
+        return None
+
+    allowed_funcs: Dict[str, Any] = {
+        "sqrt": _m.sqrt,
+        "abs": abs,
+        "round": round,
+        "sin": _m.sin,
+        "cos": _m.cos,
+        "tan": _m.tan,
+        "log": _m.log,
+        "log10": _m.log10,
+        "floor": _m.floor,
+        "ceil": _m.ceil,
+    }
+    allowed_consts: Dict[str, float] = {"pi": _m.pi, "e": _m.e}
+
+    def _eval(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.Name) and node.id.lower() in allowed_consts:
+            return allowed_consts[node.id.lower()]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            v = _eval(node.operand)
+            return v if isinstance(node.op, ast.UAdd) else -v
+        if isinstance(node, ast.BinOp):
+            left = _eval(node.left)
+            right = _eval(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, ast.Div):
+                if right == 0:
+                    raise ZeroDivisionError
+                return left / right
+            if isinstance(node.op, ast.FloorDiv):
+                if right == 0:
+                    raise ZeroDivisionError
+                return left // right
+            if isinstance(node.op, ast.Mod):
+                if right == 0:
+                    raise ZeroDivisionError
+                return left % right
+            if isinstance(node.op, ast.Pow):
+                if abs(right) > 1000:
+                    raise OverflowError
+                return float(left ** right)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            fn = allowed_funcs.get(node.func.id.lower())
+            if fn and 1 <= len(node.args) <= 2 and not node.keywords:
+                return float(fn(*(_eval(a) for a in node.args)))
+        raise ValueError("Unsupported AST node")
+
+    try:
+        tree = ast.parse(cleaned, mode="eval")
+        val = _eval(tree)
+        if not _m.isfinite(val):
+            return None
+        return val
+    except Exception:
+        return None
+
+
+def _compute_verified_math_context(message: str) -> Optional[str]:
+    """Detect arithmetic or percentage expressions in user message and verify exact numeric answers."""
+    text = (message or "").strip()
+    if not text or len(text) > 1200 or "```" in text:
+        return None
+    results: List[str] = []
+
+    # Pattern 1: "X% of Y"
+    for m in re.finditer(r"(\d+(?:\.\d+)?)\s*%\s*of\s*\$?([\d,]+(?:\.\d+)?)", text, re.IGNORECASE):
+        try:
+            pct = float(m.group(1))
+            base = float(m.group(2).replace(",", ""))
+            ans = (pct / 100.0) * base
+            fmt_ans = f"{int(ans):,}" if ans.is_integer() else f"{ans:,.6f}".rstrip("0").rstrip(".")
+            results.append(f"{m.group(1)}% of {m.group(2)} = {fmt_ans}")
+        except Exception:
+            continue
+
+    # Pattern 2: Arithmetic expressions with operators
+    expr_pattern = re.compile(
+        r"(?<![A-Za-z0-9_./:])((?:\b(?:sqrt|abs|round|sin|cos|tan|log|log10)\s*\([^)]+\)|[\(\d][\d,\.\s\+\-\*/%\^\(\)×÷]+[\d\)]))(?![A-Za-z0-9_])"
+    )
+    for m in expr_pattern.finditer(text):
+        raw_expr = m.group(1).strip()
+        if len(raw_expr) < 3 or re.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}", raw_expr):
+            continue
+        val = _safe_eval_math_ast(raw_expr)
+        if val is not None:
+            fmt_val = f"{int(val):,}" if val.is_integer() else f"{val:,.6f}".rstrip("0").rstrip(".")
+            entry = f"{raw_expr} = {fmt_val}"
+            if entry not in results:
+                results.append(entry)
+        if len(results) >= 4:
+            break
+
+    if not results:
+        return None
+    return "\n".join(f"- {r}" for r in results)
+
+
+_NOTEBOOK_STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "have", "what", "when", "where",
+    "how", "why", "can", "you", "your", "about", "into", "make", "give", "show", "help",
+    "please", "need", "want", "using", "code", "create", "build", "write",
+}
+
+
+def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str, str]]:
+    """Retrieve up to 2 high-relevance user Notebooks as automatic long-term memory context."""
+    q = (query_text or "").strip()
+    if len(q) < 4:
+        return []
+    mentions_note = bool(re.search(r"\b(?:my\s+note|my\s+notebook|saved\s+note|in\s+notebooks?|remember)\b", q, re.I))
+    tokens = [
+        t.lower()
+        for t in re.findall(r"[A-Za-z0-9_\u1780-\u17FF]{3,}", q)
+        if t.lower() not in _NOTEBOOK_STOPWORDS
+    ][:12]
+    if not tokens and not mentions_note:
+        return []
+
+    try:
+        with get_db_cursor() as cur:
+            cur.execute(
+                """
+                SELECT title, content
+                  FROM notebooks
+                 WHERE user_id = %s
+                 ORDER BY updated_at DESC
+                 LIMIT 25
+                """,
+                (user_id,),
+            )
+            rows = cur.fetchall()
+    except Exception:
+        return []
+
+    scored: List[tuple[int, str, str]] = []
+    for row in rows:
+        title = str(row.get("title") or "").strip()
+        content = str(row.get("content") or "").strip()
+        if not content:
+            continue
+        title_l = title.lower()
+        content_l = content.lower()
+        score = 0
+        for tok in tokens:
+            if tok in title_l:
+                score += 3
+            if tok in content_l:
+                score += 1
+        if mentions_note and score == 0:
+            score = 1
+        if score >= 2 or (mentions_note and score >= 1):
+            scored.append((score, title, content[:650]))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [{"title": t, "content": c} for _, t, c in scored[:2]]
+
+
+def _build_smart_history_messages(
+    history_rows: Sequence[Mapping[str, Any]],
+    latest_user_content: str,
+) -> List[Dict[str, str]]:
+    """
+    Build an intelligent context window that preserves the original user goal anchor
+    plus recent turns while compressing oversized stale assistant replies.
+    """
+    total = len(history_rows)
+    if total == 0:
+        return []
+
+    if MAX_CONTEXT_MESSAGES > 0 and total > MAX_CONTEXT_MESSAGES:
+        anchor = [history_rows[0]]
+        tail = list(history_rows[-(MAX_CONTEXT_MESSAGES - 1):])
+        selected = anchor + tail
+    else:
+        selected = list(history_rows)
+
+    out: List[Dict[str, str]] = []
+    sel_len = len(selected)
+    for idx, row in enumerate(selected):
+        role = str(row["role"])
+        raw_content = latest_user_content if (idx == sel_len - 1 and role == "user") else str(row["content"] or "")
+        # Compress oversized older assistant messages (>2 turns old) to protect local context window
+        if role == "assistant" and idx < sel_len - 3 and len(raw_content) > 2800:
+            raw_content = raw_content[:2200] + "\n\n...[earlier long response condensed for context efficiency]..."
+        out.append({"role": role, "content": raw_content})
+    return out
+
+
 def build_system_prompt(
     mode: Optional[str],
     language: Optional[str],
@@ -469,6 +721,12 @@ def build_system_prompt(
 ) -> str:
     selected_mode = (mode or "chat").strip().lower()
     base = MODE_PROMPTS.get(selected_mode) or SYSTEM_PROMPT
+    now_utc = datetime.now(timezone.utc)
+    now_kh = now_utc + timedelta(hours=7)
+    base += (
+        f"\n\nCurrent Date & Time: {now_kh.strftime('%A, %B %d, %Y %H:%M')} (UTC+7 / Phnom Penh) "
+        f"| {now_utc.strftime('%Y-%m-%d %H:%M UTC')}."
+    )
     cleaned_lang = (language or "").strip()
     if cleaned_lang and cleaned_lang.lower() not in {"auto", "any"}:
         if selected_mode == "project":
@@ -2009,6 +2267,12 @@ async def list_models() -> Dict[str, Any]:
                 "pill_label": "Deeper",
                 "subtitle": f"{cfg['model']} · Pro",
             },
+            {
+                "id": "ultra",
+                "label": "Ultra Architect",
+                "pill_label": "Ultra",
+                "subtitle": "2-Pass Think & Verify",
+            },
         ],
         "efforts": [
             {"id": "low", "label": "Low", "subtitle": "Fast and efficient"},
@@ -3495,7 +3759,7 @@ SEARCH_INTENT_REGEX = re.compile(
     r"\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|org|net|io|ai|app|dev|blog|shop|store|co|me|xyz|site|online|tech|info|edu|gov|kh|uk|jp|de|fr|gg|tv)\b|"
     r"\b(?:show|give|send|find|get|open|check|visit|search|lookup|look\s+up)\s+(?:me\s+)?(?:the\s+|a\s+)?(?:link|url|website|site|blog|domain|page)\b|"
     r"\b(?:know\s+about|what\s+is|tell\s+me\s+about|info\s+about|about)\s+(?:the\s+)?(?:website|site|blog|domain)\b|"
-    r"\b(?:search\s+(?:google|web|online)|latest\s+news|current\s+price)\b)",
+    r"\b(?:search\s+(?:google|web|online)|latest\s+(?:news|version|release|update)|current\s+(?:price|rate|president|ceo|version)|exchange\s+rate|weather\s+in|today'?s\s+(?:news|price|weather)|who\s+won|release\s+date)\b)",
     re.IGNORECASE,
 )
 
@@ -3590,6 +3854,41 @@ Generated visual artwork inspired by your prompt and palette — click **Downloa
     return svg
 
 
+async def _run_ultra_verification_pass(
+    ai_client: AsyncOpenAI,
+    active_model: str,
+    base_messages: Sequence[Any],
+) -> List[Any]:
+    """Run Pass 1 of Ultra Architect (internal bug/edge-case/fact verification) and return enriched messages."""
+    enriched: List[Any] = list(base_messages)
+    try:
+        verify_messages: List[Any] = enriched + [{
+            "role": "user",
+            "content": (
+                "Before writing the final answer, output a concise internal verification checklist "
+                "(max 190 words): key facts, potential bugs/edge cases, exact APIs/math checks, "
+                "and structure for a 10/10 response."
+            ),
+        }]
+        verify_pass = await ai_client.chat.completions.create(
+            model=active_model,
+            messages=verify_messages,
+            temperature=0.18,
+            max_tokens=480,
+            stream=False,
+        )
+        scratchpad = (verify_pass.choices[0].message.content or "").strip() if verify_pass.choices else ""
+        if scratchpad:
+            enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}"})
+            enriched.append({
+                "role": "user",
+                "content": "Now deliver the clean, complete, verified final answer for the user without printing internal notes.",
+            })
+    except Exception:
+        pass
+    return enriched
+
+
 @app.post("/api/chat")
 @limiter.limit(CHAT_RATE_LIMIT)
 async def chat_stream(
@@ -3606,16 +3905,6 @@ async def chat_stream(
     """
     ai_client, configured_model = get_ai_client()
     user_id = current_user["id"]
-    exec_plan = resolve_model_execution(
-        payload.model_profile,
-        payload.thinking_effort,
-        payload.message,
-        payload.mode,
-        configured_model,
-    )
-    active_model = exec_plan["model"]
-    effort_key = exec_plan["effort_key"]
-    cost_units = int(exec_plan["cost_units"])
 
     session_uuid: Optional[str] = (
         parse_uuid(payload.session_id) if payload.session_id else None
@@ -3636,6 +3925,18 @@ async def chat_stream(
         active_tool = None
     elif active_tool == "search" and not admin_flags.get("feature_web_search", True):
         active_tool = None
+
+    exec_plan = resolve_model_execution(
+        payload.model_profile,
+        payload.thinking_effort,
+        payload.message,
+        payload.mode,
+        configured_model,
+        active_tool=active_tool,
+    )
+    active_model = exec_plan["model"]
+    effort_key = exec_plan["effort_key"]
+    cost_units = int(exec_plan["cost_units"])
 
     # Combine user prompt with any attached files for AI comprehension
     stored_user_message = payload.message
@@ -3973,6 +4274,34 @@ async def chat_stream(
             "covering happy paths, boundary edge cases, error states, mocks, and exact commands to execute the suite."
         )
 
+    # Intelligence Boosters: Verified Exact Math + Automatic Notebook Memory RAG
+    intelligence_boosters: List[str] = []
+    if search_sources:
+        intelligence_boosters.append("Live Web")
+
+    if active_tool not in {"image", "video"} and direct_khmer_source is None:
+        verified_math = _compute_verified_math_context(payload.message)
+        if verified_math:
+            intelligence_boosters.append("Verified Math")
+            active_system_prompt += (
+                "\n\nVERIFIED EXACT CALCULATION (computed deterministically — use these exact figures):\n"
+                + verified_math
+            )
+
+        relevant_notebooks = await asyncio.to_thread(_retrieve_relevant_notebooks, str(user_id), payload.message)
+        if relevant_notebooks:
+            intelligence_boosters.append("Notebook Memory")
+            nb_blocks = "\n\n".join(
+                f"### Notebook: {nb['title']}\n{nb['content']}" for nb in relevant_notebooks
+            )
+            active_system_prompt += (
+                "\n\nUSER SAVED NOTEBOOK MEMORY (relevant personal notes from the user's workspace — reference if helpful):\n"
+                + nb_blocks
+            )
+
+    if exec_plan["profile_id"] == "ultra" and active_tool not in {"image", "video"} and direct_khmer_source is None:
+        intelligence_boosters.append("Ultra Think & Verify")
+
     if wants_khmer_output:
         active_system_prompt += (
             "\n\nBilingual Bridge Notice: Write your complete, clear, well-structured answer in natural English "
@@ -3983,14 +4312,7 @@ async def chat_stream(
     if active_system_prompt:
         openai_messages.append({"role": "system", "content": active_system_prompt})
 
-    recent_history = (
-        history_rows[-MAX_CONTEXT_MESSAGES:]
-        if MAX_CONTEXT_MESSAGES > 0 and len(history_rows) > MAX_CONTEXT_MESSAGES
-        else history_rows
-    )
-    for idx, row in enumerate(recent_history):
-        content_to_send = ai_user_message if (idx == len(recent_history) - 1 and row["role"] == "user") else row["content"]
-        openai_messages.append({"role": row["role"], "content": content_to_send})
+    openai_messages.extend(_build_smart_history_messages(history_rows, ai_user_message))
 
     async def event_generator() -> AsyncGenerator[str, None]:
         accumulated_chunks: List[str] = []
@@ -4034,6 +4356,7 @@ async def chat_stream(
             "profile_used": exec_plan["profile_id"],
             "effort_used": effort_key,
             "tool_used": active_tool,
+            "boosters": intelligence_boosters,
         })
         if search_sources:
             public_sources = [
@@ -4149,96 +4472,50 @@ async def chat_stream(
                     piece = final_khmer[pos : pos + chunk_size]
                     accumulated_chunks.append(piece)
                     yield sse_event({"type": "delta", "content": piece})
-            elif wants_khmer_output:
-                # Path 2: Native Khmer Q&A bridge — generate smart English answer via Ollama, then neural-translate to accurate Khmer
-                en_parts: List[str] = []
-                stream = await ai_client.chat.completions.create(
-                    model=active_model,
-                    messages=openai_messages,
-                    temperature=exec_plan["temperature"],
-                    max_tokens=exec_plan["max_tokens"],
-                    stream=True,
-                )
-                async for chunk in stream:
-                    if await request.is_disconnected():
-                        logger.info("Client disconnected mid-stream for session %s.", session_uuid)
-                        break
-                    if not chunk.choices:
-                        continue
-                    token = getattr(chunk.choices[0].delta, "content", None)
-                    if token:
-                        en_parts.append(token)
-                en_full = "".join(en_parts).strip()
-                if en_full:
-                    km_full = await asyncio.to_thread(translate_markdown_safe, en_full, "en", "km")
-                    chunk_size = 180
-                    for pos in range(0, len(km_full), chunk_size):
-                        piece = km_full[pos : pos + chunk_size]
-                        accumulated_chunks.append(piece)
-                        yield sse_event({"type": "delta", "content": piece})
             else:
+                active_msgs: List[Any] = list(openai_messages)
+                if exec_plan["profile_id"] == "ultra":
+                    yield sse_event({"type": "progress", "step": 1, "total": 2, "label": "Ultra Architect: Thinking, checking bugs & verifying accuracy..."})
+                    active_msgs = await _run_ultra_verification_pass(ai_client, active_model, active_msgs)
+                    yield sse_event({"type": "progress", "step": 2, "total": 2, "label": "Streaming verified final answer..."})
+
                 stream = await ai_client.chat.completions.create(
                     model=active_model,
-                    messages=openai_messages,
+                    messages=active_msgs,
                     temperature=exec_plan["temperature"],
                     max_tokens=exec_plan["max_tokens"],
                     stream=True,
                 )
 
-                # For Create Image mode, buffer the opening ~90 chars so we can catch & replace any text-model refusal cleanly
-                image_guard_active = active_tool == "image"
-                image_guard_buffer: List[str] = []
-                image_guard_flushed = False
-                image_refused = False
-
-                async for chunk in stream:
-                    if await request.is_disconnected():
-                        logger.info("Client disconnected mid-stream for session %s.", session_uuid)
-                        break
-
-                    if not chunk.choices:
-                        continue
-
-                    delta = chunk.choices[0].delta
-                    token = getattr(delta, "content", None)
-                    if not token:
-                        continue
-
-                    if image_guard_active and not image_guard_flushed:
-                        image_guard_buffer.append(token)
-                        probe_text = "".join(image_guard_buffer)
-                        if IMAGE_REFUSAL_REGEX.search(probe_text):
-                            image_refused = True
+                if wants_khmer_output:
+                    en_parts: List[str] = []
+                    async for chunk in stream:
+                        if await request.is_disconnected():
+                            logger.info("Client disconnected mid-stream for session %s.", session_uuid)
                             break
-                        if "<svg" in probe_text.lower() or "```svg" in probe_text.lower() or len(probe_text) >= 120:
-                            image_guard_flushed = True
-                            accumulated_chunks.append(probe_text)
-                            yield sse_event({"type": "delta", "content": probe_text})
-                    else:
-                        accumulated_chunks.append(token)
-                        yield sse_event({"type": "delta", "content": token})
-
-                if image_guard_active:
-                    if not image_guard_flushed and not image_refused and image_guard_buffer:
-                        probe_text = "".join(image_guard_buffer)
-                        if IMAGE_REFUSAL_REGEX.search(probe_text):
-                            image_refused = True
-                        else:
-                            accumulated_chunks.append(probe_text)
-                            yield sse_event({"type": "delta", "content": probe_text})
-
-                    final_so_far = "".join(accumulated_chunks)
-                    has_valid_svg = "<svg" in final_so_far.lower() and "</svg>" in final_so_far.lower()
-                    if image_refused or not has_valid_svg:
-                        fallback_svg = build_fallback_svg_artwork(payload.message, attached_palette)
-                        if image_refused or not accumulated_chunks:
-                            accumulated_chunks.clear()
-                            accumulated_chunks.append(fallback_svg)
-                            yield sse_event({"type": "delta", "content": fallback_svg})
-                        else:
-                            addon = "\n\n" + fallback_svg
-                            accumulated_chunks.append(addon)
-                            yield sse_event({"type": "delta", "content": addon})
+                        if not chunk.choices:
+                            continue
+                        token = getattr(chunk.choices[0].delta, "content", None)
+                        if token:
+                            en_parts.append(token)
+                    en_full = "".join(en_parts).strip()
+                    if en_full:
+                        km_full = await asyncio.to_thread(translate_markdown_safe, en_full, "en", "km")
+                        for pos in range(0, len(km_full), 180):
+                            piece = km_full[pos : pos + 180]
+                            accumulated_chunks.append(piece)
+                            yield sse_event({"type": "delta", "content": piece})
+                else:
+                    async for chunk in stream:
+                        if await request.is_disconnected():
+                            logger.info("Client disconnected mid-stream for session %s.", session_uuid)
+                            break
+                        if not chunk.choices:
+                            continue
+                        token = getattr(chunk.choices[0].delta, "content", None)
+                        if token:
+                            accumulated_chunks.append(token)
+                            yield sse_event({"type": "delta", "content": token})
 
         except AuthenticationError:
             refund_failed_generation_charge()
