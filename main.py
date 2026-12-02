@@ -2146,7 +2146,7 @@ def resolve_windows_installer() -> Path:
         ) from exc
 
 
-@app.get(f"/download/{INSTALLER_FILENAME}", include_in_schema=False)
+@app.api_route(f"/download/{INSTALLER_FILENAME}", methods=["GET", "HEAD"], include_in_schema=False)
 async def download_windows_exe() -> FileResponse:
     """Serve the current native Windows GUI Setup executable."""
     exe_path = resolve_windows_installer()
@@ -2157,14 +2157,14 @@ async def download_windows_exe() -> FileResponse:
     )
 
 
-@app.get(f"/download/{LEGACY_INSTALLER_FILENAME}", include_in_schema=False)
-@app.get(f"/download/{LEGACY_V1_INSTALLER_FILENAME}", include_in_schema=False)
+@app.api_route(f"/download/{LEGACY_INSTALLER_FILENAME}", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route(f"/download/{LEGACY_V1_INSTALLER_FILENAME}", methods=["GET", "HEAD"], include_in_schema=False)
 async def download_legacy_windows_exe() -> FileResponse:
     """Serve the current RoseChatAI installer for legacy NebulaDesk download links."""
     return await download_windows_exe()
 
 
-@app.get("/api/download-installer")
+@app.api_route("/api/download-installer", methods=["GET", "HEAD"])
 async def download_installer(os_name: str = "windows", os: Optional[str] = None) -> Response:
     """Serve native Windows .exe installer, or macOS/Linux ZIP installer bundle."""
     target_os = (os or os_name or "windows").strip().lower()
@@ -2198,14 +2198,16 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "$SourceDir = Split-Path -Parent $MyInvocation.MyCommand.Path\r\n"
         "$InstallDir = Join-Path $env:LOCALAPPDATA 'RoseChatAI'\r\n"
         "Write-Host '=============================================' -ForegroundColor Cyan\r\n"
-        "Write-Host '   Installing NebulaDesk AI Studio...' -ForegroundColor Cyan\r\n"
+        "Write-Host '   Installing RoseChatAI Desktop Studio...' -ForegroundColor Cyan\r\n"
         "Write-Host '=============================================' -ForegroundColor Cyan\r\n"
         "New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null\r\n"
-        "$filesToCopy = @('main.py','index.html','landing.html','schema.sql','requirements.txt','.env.example','nebuladesk.ico','launch-nebuladesk.ps1','launch-nebuladesk.vbs')\r\n"
+        "$filesToCopy = @('main.py','index.html','landing.html','auth.html','admin.html','version.json','schema.sql','requirements.txt','.env.example','nebuladesk.ico','launch-nebuladesk.ps1','launch-nebuladesk.vbs')\r\n"
         "foreach ($f in $filesToCopy) {\r\n"
         "    $src = Join-Path $SourceDir $f\r\n"
         "    if (Test-Path $src) { Copy-Item -Path $src -Destination (Join-Path $InstallDir $f) -Force }\r\n"
         "}\r\n"
+        "$assetsSrc = Join-Path $SourceDir 'assets'\r\n"
+        "if (Test-Path $assetsSrc) { Copy-Item -Path $assetsSrc -Destination (Join-Path $InstallDir 'assets') -Recurse -Force }\r\n"
         "Set-Location $InstallDir\r\n"
         "if (-not (Test-Path '.venv')) {\r\n"
         "    Write-Host '[1/4] Creating Python virtual environment...' -ForegroundColor Yellow\r\n"
@@ -2224,26 +2226,26 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "Write-Host '[4/4] Creating Desktop & Start Menu shortcuts...' -ForegroundColor Yellow\r\n"
         "$WshShell = New-Object -ComObject WScript.Shell\r\n"
         "$DesktopPath = [Environment]::GetFolderPath('Desktop')\r\n"
-        "$StartMenuPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'NebulaDesk.lnk'\r\n"
-        "foreach ($lnkPath in @((Join-Path $DesktopPath 'NebulaDesk.lnk'), $StartMenuPath)) {\r\n"
+        "$StartMenuPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'RoseChatAI.lnk'\r\n"
+        "foreach ($lnkPath in @((Join-Path $DesktopPath 'RoseChatAI.lnk'), $StartMenuPath)) {\r\n"
         "    $sc = $WshShell.CreateShortcut($lnkPath)\r\n"
         "    $sc.TargetPath = Join-Path $env:WINDIR 'System32\\wscript.exe'\r\n"
         "    $sc.Arguments = '\"' + (Join-Path $InstallDir 'launch-nebuladesk.vbs') + '\"'\r\n"
         "    $sc.WorkingDirectory = $InstallDir\r\n"
         "    $sc.IconLocation = (Join-Path $InstallDir 'nebuladesk.ico') + ',0'\r\n"
-        "    $sc.Description = 'NebulaDesk — Local AI Coding Studio'\r\n"
+        "    $sc.Description = 'RoseChatAI — AI Coding & Research Studio'\r\n"
         "    $sc.Save()\r\n"
         "}\r\n"
         "Write-Host ''\r\n"
-        "Write-Host '[OK] NebulaDesk installed to:' $InstallDir -ForegroundColor Green\r\n"
-        "Write-Host '[OK] Desktop shortcut created: NebulaDesk' -ForegroundColor Green\r\n"
+        "Write-Host '[OK] RoseChatAI installed to:' $InstallDir -ForegroundColor Green\r\n"
+        "Write-Host '[OK] Desktop shortcut created: RoseChatAI' -ForegroundColor Green\r\n"
         "Write-Host 'Tip: Run schema.sql in pgAdmin and verify DB_PASSWORD / AI settings in .env.' -ForegroundColor Gray\r\n"
         "Start-Process -FilePath (Join-Path $env:WINDIR 'System32\\wscript.exe') -ArgumentList ('\"' + (Join-Path $InstallDir 'launch-nebuladesk.vbs') + '\"')\r\n"
     )
 
     win_start_bat = (
         "@echo off\r\n"
-        "title NebulaDesk AI Studio\r\n"
+        "title RoseChatAI Studio\r\n"
         "cd /d \"%~dp0\"\r\n"
         "if exist \"%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe\" (\r\n"
         "    start /B \"\" \"%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe\" serve >nul 2>&1\r\n"
@@ -2255,15 +2257,16 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
     unix_install_sh = (
         "#!/usr/bin/env bash\n"
         "set -e\n"
-        "echo '=== Installing NebulaDesk AI Studio ==='\n"
+        "echo '=== Installing RoseChatAI Studio ==='\n"
         "python3 -m venv .venv\n"
         "./.venv/bin/pip install --upgrade pip\n"
         "./.venv/bin/pip install -r requirements.txt\n"
         "if [ ! -f .env ]; then\n"
         "  SECRET=$(./.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))')\n"
-        "  sed \"s/replace-with-a-long-random-secret-key-at-least-32-chars/${SECRET}/\" .env.example > .env\n"
+        "  sed \"s|replace-with-a-long-random-secret-key-at-least-32-chars|${SECRET}|\" .env.example > .env\n"
         "  echo '[OK] Created .env with fresh JWT_SECRET_KEY.'\n"
         "fi\n"
+        "chmod +x start-nebulachat.sh 2>/dev/null || true\n"
         "echo 'Run schema.sql in PostgreSQL, edit .env, then run ./start-nebulachat.sh'\n"
     )
 
@@ -2289,6 +2292,8 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "index.html",
         "landing.html",
         "auth.html",
+        "admin.html",
+        "version.json",
         "schema.sql",
         "requirements.txt",
         ".env.example",
@@ -2303,14 +2308,23 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
             if fpath.exists():
                 zf.write(fpath, arcname=f"{package_root}/{fname}")
 
+        assets_dir = BASE_DIR / "assets"
+        if assets_dir.exists():
+            for asset_path in sorted(assets_dir.rglob("*")):
+                if asset_path.is_file() and asset_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".svg", ".webp", ".ico"}:
+                    rel = asset_path.relative_to(BASE_DIR).as_posix()
+                    zf.write(asset_path, arcname=f"{package_root}/{rel}")
+
         zf.writestr(f"{package_root}/README.txt", readme_txt)
         if target_os == "windows":
             zf.writestr(f"{package_root}/Install-RoseChatAI.bat", win_install_bat)
             zf.writestr(f"{package_root}/install-nebulachat.ps1", win_install_ps1)
             zf.writestr(f"{package_root}/start-nebulachat.bat", win_start_bat)
         else:
-            zf.writestr(f"{package_root}/install-nebulachat.sh", unix_install_sh)
-            zf.writestr(f"{package_root}/start-nebulachat.sh", unix_start_sh)
+            for sh_name, sh_body in [("install-nebulachat.sh", unix_install_sh), ("start-nebulachat.sh", unix_start_sh)]:
+                zinfo = zipfile.ZipInfo(f"{package_root}/{sh_name}")
+                zinfo.external_attr = 0o100755 << 16
+                zf.writestr(zinfo, sh_body)
 
     buf.seek(0)
     return Response(
