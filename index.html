@@ -7214,6 +7214,316 @@
         height: 310px;
       }
     }
+
+    /* =====================================================================
+       Easy-Use UX System: Quick Actions Bar, Slash Commands, Drop Zone & Guide
+       ===================================================================== */
+    .sidebar-nav-item.sidebar-new-chat-cta {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.22) 0%, rgba(236, 72, 153, 0.14) 100%);
+      border: 1px solid rgba(167, 139, 250, 0.34);
+      color: var(--text-primary);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .sidebar-nav-item.sidebar-new-chat-cta:hover {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.34) 0%, rgba(236, 72, 153, 0.22) 100%);
+      border-color: rgba(192, 132, 252, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .sidebar-kbd {
+      margin-left: auto;
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 6px;
+      padding: 2px 5px;
+    }
+
+    .composer-toolbar.hidden-on-welcome {
+      display: none;
+    }
+
+    .composer-quick-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 0 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .composer-quick-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .quick-action-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(26, 25, 36, 0.78);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 550;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.16s ease;
+    }
+
+    .quick-action-chip:hover {
+      color: var(--text-primary);
+      border-color: rgba(167, 139, 250, 0.42);
+      background: rgba(124, 58, 237, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .quick-action-chip.active {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.30) 0%, rgba(236, 72, 153, 0.22) 100%);
+      border-color: rgba(192, 132, 252, 0.65);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.26);
+    }
+
+    .quick-action-chip.agent-shortcut {
+      border-color: rgba(168, 85, 247, 0.30);
+      color: #DDD6FE;
+    }
+
+    .lang-more-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px dashed rgba(167, 139, 250, 0.42);
+      background: transparent;
+      color: var(--accent-light);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .lang-more-btn:hover {
+      background: rgba(124, 58, 237, 0.14);
+    }
+
+    .composer-inner {
+      position: relative;
+    }
+
+    .slash-popover {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: calc(100% + 6px);
+      max-height: 290px;
+      overflow-y: auto;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(20, 19, 29, 0.96);
+      border: 1px solid rgba(167, 139, 250, 0.34);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(18px);
+      display: none;
+      z-index: 60;
+    }
+
+    .slash-popover.open {
+      display: block;
+    }
+
+    .slash-popover-head {
+      padding: 6px 10px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .slash-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 11px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .slash-item:hover,
+    .slash-item.selected {
+      background: rgba(124, 58, 237, 0.22);
+    }
+
+    .slash-item-cmd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.2px;
+      font-weight: 700;
+      color: var(--accent-light);
+      min-width: 96px;
+    }
+
+    .slash-item-desc {
+      flex: 1;
+      font-size: 12.3px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drop-zone-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(9, 8, 15, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+
+    .drop-zone-overlay.active {
+      display: flex;
+    }
+
+    .drop-zone-card {
+      padding: 36px 46px;
+      border-radius: 24px;
+      border: 2px dashed rgba(192, 132, 252, 0.75);
+      background: linear-gradient(155deg, rgba(124, 58, 237, 0.24), rgba(18, 17, 28, 0.94));
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .quick-guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .quick-guide-card {
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .quick-guide-card h4 {
+      font-size: 13.2px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .quick-guide-card p {
+      font-size: 12.2px;
+      color: var(--text-secondary);
+      line-height: 1.48;
+      margin: 0;
+    }
+
+    .kbd-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      background: rgba(167, 139, 250, 0.16);
+      border: 1px solid rgba(167, 139, 250, 0.34);
+      color: var(--accent-light);
+    }
+
+    html[data-theme="light"] .sidebar-nav-item.sidebar-new-chat-cta {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.11) 0%, rgba(236, 72, 153, 0.08) 100%);
+      border-color: rgba(124, 58, 237, 0.24);
+      color: #4C1D95;
+    }
+
+    html[data-theme="light"] .sidebar-nav-item.sidebar-new-chat-cta:hover {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.18) 0%, rgba(236, 72, 153, 0.13) 100%);
+    }
+
+    html[data-theme="light"] .sidebar-kbd {
+      background: rgba(15, 23, 42, 0.05);
+      border-color: rgba(15, 23, 42, 0.10);
+      color: #64748B;
+    }
+
+    html[data-theme="light"] .quick-action-chip {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.10);
+      color: #334155;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    html[data-theme="light"] .quick-action-chip:hover {
+      background: rgba(124, 58, 237, 0.07);
+      border-color: rgba(124, 58, 237, 0.34);
+      color: #5B21B6;
+    }
+
+    html[data-theme="light"] .quick-action-chip.active {
+      background: linear-gradient(135deg, #7C3AED 0%, #9333EA 100%);
+      border-color: #7C3AED;
+      color: #FFFFFF;
+    }
+
+    html[data-theme="light"] .quick-action-chip.agent-shortcut {
+      border-color: rgba(124, 58, 237, 0.26);
+      color: #6D28D9;
+    }
+
+    html[data-theme="light"] .slash-popover {
+      background: rgba(255, 255, 255, 0.98);
+      border-color: rgba(124, 58, 237, 0.22);
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+    }
+
+    html[data-theme="light"] .slash-item:hover,
+    html[data-theme="light"] .slash-item.selected {
+      background: rgba(124, 58, 237, 0.09);
+    }
+
+    html[data-theme="light"] .slash-item-cmd,
+    html[data-theme="light"] .kbd-badge {
+      color: #6D28D9;
+    }
+
+    html[data-theme="light"] .quick-guide-card {
+      background: #F8FAFC;
+      border-color: rgba(15, 23, 42, 0.08);
+    }
+
+    @media (max-width: 640px) {
+      .quick-guide-grid {
+        grid-template-columns: 1fr;
+      }
+      .sidebar-kbd {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -7250,12 +7560,13 @@
       <div class="sidebar-scroll-body">
         <!-- Main Navigation Items (Matching Screenshot) -->
         <nav class="sidebar-nav" aria-label="Main tools">
-          <button id="newChatBtn" type="button" class="sidebar-nav-item" data-snav="new">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <button id="newChatBtn" type="button" class="sidebar-nav-item sidebar-new-chat-cta" data-snav="new" title="Start a new chat (Ctrl+Shift+O)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 20h9" />
               <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
             </svg>
             <span>New chat</span>
+            <span class="sidebar-kbd">Ctrl+Shift+O</span>
           </button>
 
           <button id="navAgentsBtn" type="button" class="sidebar-nav-item" data-snav="agents">
@@ -7386,6 +7697,13 @@
             <span class="model-dot"></span>
             <span id="modelNameLabel">AI Ready</span>
           </div>
+          <button id="openQuickGuideBtn" type="button" class="theme-toggle-btn" title="Quick Guide & Keyboard Shortcuts" aria-label="Open Quick Guide">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          </button>
           <button id="themeToggleBtn" type="button" class="theme-toggle-btn" title="Switch to Light Mode" aria-label="Toggle dark and light mode">
             <svg id="themeSunIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="5" />
@@ -7437,17 +7755,17 @@
 
             <!-- Clear Mode Tabs -->
             <div class="mode-switcher" role="tablist" aria-label="Assistant mode">
-              <button class="mode-pill-btn active" data-mode="project" role="tab" aria-selected="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                </svg>
-                <span>Build Project</span>
-              </button>
-              <button class="mode-pill-btn" data-mode="chat" role="tab" aria-selected="false">
+              <button class="mode-pill-btn active" data-mode="chat" role="tab" aria-selected="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
                 <span>General Chat</span>
+              </button>
+              <button class="mode-pill-btn" data-mode="project" role="tab" aria-selected="false">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>Build Project</span>
               </button>
               <button class="mode-pill-btn" data-mode="debug" role="tab" aria-selected="false">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -7492,18 +7810,32 @@
           </svg>
         </button>
         <div class="composer-inner">
-          <div class="composer-toolbar">
+          <div id="composerToolbar" class="composer-toolbar hidden-on-welcome">
             <div class="composer-mode-group" aria-label="Quick mode switcher">
-              <button class="mini-mode-btn active" data-mode="project">Build Project</button>
-              <button class="mini-mode-btn" data-mode="chat">Chat</button>
+              <button class="mini-mode-btn active" data-mode="chat">Chat</button>
+              <button class="mini-mode-btn" data-mode="project">Build Project</button>
               <button class="mini-mode-btn" data-mode="debug">Debug</button>
               <button class="mini-mode-btn" data-mode="learn">Learn</button>
             </div>
             <select id="composerLangSelect" class="composer-lang-select" aria-label="Target programming language"></select>
           </div>
 
+          <!-- 1-Click Everyday Quick Actions Bar -->
+          <div id="composerQuickBar" class="composer-quick-bar" aria-label="Quick AI actions">
+            <button id="quickAttachBtn" type="button" class="quick-action-chip" title="Attach files, code, or images">&#128206; Attach</button>
+            <button type="button" class="quick-action-chip" data-tool-select="search" title="Search the live web">&#127760; Web Search</button>
+            <button type="button" class="quick-action-chip" data-tool-select="image" title="Generate artwork or illustrations">&#127912; Image</button>
+            <button type="button" class="quick-action-chip" data-tool-select="translate" title="Translate English, Khmer & more">&#127759; Translate</button>
+            <button type="button" class="quick-action-chip" data-tool-select="summarize" title="Summarize text or documents">&#128203; Summarize</button>
+            <button type="button" class="quick-action-chip" data-tool-select="research" title="Deep web-verified research report">&#128270; Research</button>
+            <button id="quickAgentsBtn" type="button" class="quick-action-chip agent-shortcut" title="Open Autonomous AI Agents Studio">&#129302; AI Agents</button>
+          </div>
+
           <!-- Active Tool & Attached Files Strip -->
           <div id="composerContextBar" class="composer-context-bar" aria-live="polite"></div>
+
+          <!-- Instant `/` Slash Command Palette -->
+          <div id="slashPopover" class="slash-popover" role="listbox" aria-label="Quick AI commands"></div>
 
           <!-- Hidden File & Folder Upload Inputs -->
           <input id="fileUploadInput" type="file" multiple style="display: none;" />
@@ -7657,7 +7989,7 @@
               </button>
             </div>
           </div>
-          <div class="composer-hint">Press <strong>&uarr; / &darr;</strong> for previous text &bull; <strong>Enter</strong> to send &bull; <strong>Shift + Enter</strong> for new line</div>
+          <div class="composer-hint">Type <strong>/</strong> for quick AI tools &bull; Drag &amp; drop files anywhere &bull; <strong>Enter</strong> to send &bull; <strong>Shift + Enter</strong> for new line</div>
         </div>
       </div>
     </main>
@@ -7989,6 +8321,56 @@
       <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
         <button id="cancelAgentBuilderBtn" type="button" class="btn-add-credits">Cancel</button>
         <button id="saveAgentBuilderBtn" type="button" class="btn-primary-sm" style="height: 36px; padding: 0 18px;">Save AI Agent</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Window Drag & Drop Upload Overlay -->
+  <div id="dropZoneOverlay" class="drop-zone-overlay" aria-hidden="true">
+    <div class="drop-zone-card">
+      <div style="font-size: 38px; margin-bottom: 10px;">&#128206;</div>
+      <div style="font-size: 18px; font-weight: 700; color: #FFFFFF; margin-bottom: 6px;">Drop files here to attach</div>
+      <div style="font-size: 13px; color: #CBD5E1;">Images, code files, JSON, CSV, or text docs — ready to analyze instantly</div>
+    </div>
+  </div>
+
+  <!-- Quick Guide & Keyboard Shortcuts Modal -->
+  <div id="quickGuideModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="quickGuideHeading">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header" style="margin-bottom: 6px;">
+        <div>
+          <h2 id="quickGuideHeading" class="modal-title" style="font-size: 19px;">Quick Guide — Easy Tips</h2>
+          <p style="font-size: 12.5px; color: var(--text-secondary); margin-top: 2px;">Everything you can do in RoseChatAI in one click</p>
+        </div>
+        <button id="closeQuickGuideBtn" type="button" class="icon-btn" aria-label="Close Quick Guide">&times;</button>
+      </div>
+      <div class="quick-guide-grid">
+        <div class="quick-guide-card">
+          <h4>&#9889; 1-Click Quick Tools</h4>
+          <p>Tap <strong>Web Search</strong>, <strong>Image</strong>, <strong>Translate</strong>, <strong>Summarize</strong>, or <strong>Research</strong> right above the message box — no hunting in menus.</p>
+        </div>
+        <div class="quick-guide-card">
+          <h4>&#128187; Type <span class="kbd-badge">/</span> Commands</h4>
+          <p>Start typing <span class="kbd-badge">/</span> in the message box for instant shortcuts like <span class="kbd-badge">/search</span>, <span class="kbd-badge">/image</span>, <span class="kbd-badge">/translate</span>, or <span class="kbd-badge">/agent</span>.</p>
+        </div>
+        <div class="quick-guide-card">
+          <h4>&#128206; Drag &amp; Drop or Paste</h4>
+          <p>Drag any file or screenshot onto the window, or press <span class="kbd-badge">Ctrl+V</span> to paste an image directly into your prompt.</p>
+        </div>
+        <div class="quick-guide-card">
+          <h4>&#127472;&#127469; Khmer &amp; English Ready</h4>
+          <p>Write in Khmer or English naturally — RoseChatAI automatically understands and replies in your language.</p>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(124,58,237,0.08); border: 1px solid rgba(167,139,250,0.22); font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">
+        <span><span class="kbd-badge">Enter</span> Send</span>
+        <span><span class="kbd-badge">Shift+Enter</span> New line</span>
+        <span><span class="kbd-badge">Ctrl+K</span> Search chats</span>
+        <span><span class="kbd-badge">Ctrl+Shift+O</span> New chat</span>
+        <span><span class="kbd-badge">&uarr; / &darr;</span> Prompt history</span>
+      </div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button id="doneQuickGuideBtn" type="button" class="btn-primary-sm" style="height: 36px; padding: 0 20px;">Got it</button>
       </div>
     </div>
   </div>
@@ -8339,8 +8721,9 @@
         sessionSearch: '',
         activeSessionId: null,
         messages: [],
-        mode: 'project', // 'project' | 'chat' | 'debug' | 'learn'
+        mode: 'chat', // 'chat' | 'project' | 'debug' | 'learn'
         language: 'Auto',
+        showAllLanguages: false,
         activeTool: null, // 'search' | 'image' | 'video' | 'research' | 'review' | 'sql'
         attachments: [], // [{ name, content, mime }]
         modelProfile: localStorage.getItem('nebulachat_model_profile') || 'auto',
@@ -8668,16 +9051,33 @@
         els.langChipsContainer.innerHTML = '';
         els.composerLangSelect.innerHTML = '';
 
-        for (const lang of LANGUAGES) {
-          // Welcome chip
+        const POPULAR_COUNT = 7;
+        const selectedIdx = LANGUAGES.indexOf(state.language);
+        const expandAll = Boolean(state.showAllLanguages) || selectedIdx >= POPULAR_COUNT;
+        const visibleLangs = expandAll ? LANGUAGES : LANGUAGES.slice(0, POPULAR_COUNT);
+
+        for (const lang of visibleLangs) {
           const chip = document.createElement('button');
           chip.type = 'button';
           chip.className = `lang-chip${state.language === lang ? ' active' : ''}`;
           chip.textContent = lang;
           chip.addEventListener('click', () => setLanguage(lang));
           els.langChipsContainer.appendChild(chip);
+        }
 
-          // Composer compact select
+        if (LANGUAGES.length > POPULAR_COUNT) {
+          const moreBtn = document.createElement('button');
+          moreBtn.type = 'button';
+          moreBtn.className = 'lang-more-btn';
+          moreBtn.textContent = expandAll ? 'Show less' : `+ ${LANGUAGES.length - POPULAR_COUNT} more`;
+          moreBtn.addEventListener('click', () => {
+            state.showAllLanguages = !expandAll;
+            buildLanguageControls();
+          });
+          els.langChipsContainer.appendChild(moreBtn);
+        }
+
+        for (const lang of LANGUAGES) {
           const opt = document.createElement('option');
           opt.value = lang;
           opt.textContent = lang === 'Auto' ? 'Language: Auto' : `Language: ${lang}`;
@@ -11588,6 +11988,8 @@ ${S_CLOSE}`;
         const hasMessages = visibleMsgs.length > 0;
         els.welcomeScreen.style.display = hasMessages ? 'none' : 'flex';
         els.messagesList.hidden = !hasMessages;
+        const toolbarEl = document.getElementById('composerToolbar');
+        if (toolbarEl) toolbarEl.classList.toggle('hidden-on-welcome', !hasMessages);
         els.messagesList.innerHTML = '';
 
         let lastAssistantIdx = -1;
@@ -12111,10 +12513,162 @@ ${S_CLOSE}`;
       els.tabRegister.addEventListener('click', () => setAuthMode('register'));
       els.authForm.addEventListener('submit', handleAuthSubmit);
 
+      // Easy-Use Quick Actions, Slash Commands (`/`), Drag & Drop, Quick Guide & Shortcuts
+      const quickAttachBtn = document.getElementById('quickAttachBtn');
+      const quickAgentsBtn = document.getElementById('quickAgentsBtn');
+      const slashPopover = document.getElementById('slashPopover');
+      const dropZoneOverlay = document.getElementById('dropZoneOverlay');
+      const quickGuideModal = document.getElementById('quickGuideModal');
+      const openQuickGuideBtn = document.getElementById('openQuickGuideBtn');
+      const closeQuickGuideBtn = document.getElementById('closeQuickGuideBtn');
+      const doneQuickGuideBtn = document.getElementById('doneQuickGuideBtn');
+
+      if (quickAttachBtn) {
+        quickAttachBtn.addEventListener('click', () => els.fileUploadInput.click());
+      }
+      if (quickAgentsBtn) {
+        quickAgentsBtn.addEventListener('click', () => renderAgentsHub());
+      }
+
+      const openQuickGuide = () => quickGuideModal && quickGuideModal.classList.add('open');
+      const closeQuickGuide = () => quickGuideModal && quickGuideModal.classList.remove('open');
+      if (openQuickGuideBtn) openQuickGuideBtn.addEventListener('click', openQuickGuide);
+      if (closeQuickGuideBtn) closeQuickGuideBtn.addEventListener('click', closeQuickGuide);
+      if (doneQuickGuideBtn) doneQuickGuideBtn.addEventListener('click', closeQuickGuide);
+      if (quickGuideModal) {
+        quickGuideModal.addEventListener('click', (e) => {
+          if (e.target === quickGuideModal) closeQuickGuide();
+        });
+      }
+
+      // Full-window Drag & Drop file upload
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        e.preventDefault();
+        dragDepth += 1;
+        if (dropZoneOverlay) dropZoneOverlay.classList.add('active');
+      });
+      window.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        e.preventDefault();
+      });
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0 && dropZoneOverlay) dropZoneOverlay.classList.remove('active');
+      });
+      window.addEventListener('drop', (e) => {
+        if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        dragDepth = 0;
+        if (dropZoneOverlay) dropZoneOverlay.classList.remove('active');
+        handleFileSelection(e.dataTransfer.files);
+        els.messageInput.focus();
+      });
+
+      // Instant `/` Slash Command Palette
+      const SLASH_COMMANDS = [
+        { cmd: '/search', desc: 'Search the live web and answer with sources', tool: 'search' },
+        { cmd: '/image', desc: 'Create artwork, illustrations, or UI graphics', tool: 'image' },
+        { cmd: '/video', desc: 'Generate an animated motion video scene', tool: 'video' },
+        { cmd: '/translate', desc: 'Translate between English, Khmer & more', tool: 'translate' },
+        { cmd: '/summarize', desc: 'TL;DR, key points & action items from text', tool: 'summarize' },
+        { cmd: '/research', desc: 'Deep live-web verified research report', tool: 'research' },
+        { cmd: '/diagram', desc: 'Create Mermaid architecture & flowcharts', tool: 'diagram' },
+        { cmd: '/security', desc: 'Run OWASP security & vulnerability audit', tool: 'security' },
+        { cmd: '/review', desc: 'Senior code review for bugs & performance', tool: 'review' },
+        { cmd: '/sql', desc: 'Design or optimize PostgreSQL schemas & queries', tool: 'sql' },
+        { cmd: '/tests', desc: 'Generate runnable Pytest / Jest unit tests', tool: 'tests' },
+        { cmd: '/business', desc: 'Build startup strategy, pricing & GTM plan', tool: 'business' },
+        { cmd: '/agent', desc: 'Open Autonomous AI Agents Studio', action: 'agents' },
+        { cmd: '/new', desc: 'Start a fresh New Chat conversation', action: 'new_chat' },
+      ];
+      let slashMatches = [];
+      let slashActiveIdx = 0;
+
+      function closeSlashPopover() {
+        slashMatches = [];
+        slashActiveIdx = 0;
+        if (slashPopover) {
+          slashPopover.classList.remove('open');
+          slashPopover.innerHTML = '';
+        }
+      }
+
+      function applySlashCommand(item) {
+        if (!item) return;
+        const val = els.messageInput.value || '';
+        const spaceIdx = val.indexOf(' ');
+        const remainder = spaceIdx !== -1 ? val.slice(spaceIdx + 1) : '';
+        els.messageInput.value = remainder;
+        autoResizeTextarea();
+        closeSlashPopover();
+        if (item.tool) {
+          if (state.activeTool !== item.tool) setActiveTool(item.tool);
+          els.messageInput.focus();
+        } else if (item.action === 'agents') {
+          renderAgentsHub();
+        } else if (item.action === 'new_chat') {
+          startNewChat();
+        }
+      }
+
+      function renderSlashPopover(queryText) {
+        if (!slashPopover) return;
+        const q = queryText.toLowerCase();
+        slashMatches = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(q) || c.desc.toLowerCase().includes(q.slice(1)));
+        if (slashMatches.length === 0) {
+          closeSlashPopover();
+          return;
+        }
+        slashActiveIdx = Math.min(slashActiveIdx, slashMatches.length - 1);
+        slashPopover.innerHTML = `<div class="slash-popover-head">Quick AI Commands &bull; Enter or click to select</div>` + slashMatches.map((item, idx) => `
+          <button type="button" class="slash-item${idx === slashActiveIdx ? ' selected' : ''}" data-slash-idx="${idx}" role="option">
+            <span class="slash-item-cmd">${escapeHtml(item.cmd)}</span>
+            <span class="slash-item-desc">${escapeHtml(item.desc)}</span>
+          </button>
+        `).join('');
+        slashPopover.classList.add('open');
+        slashPopover.querySelectorAll('[data-slash-idx]').forEach((btn) => {
+          btn.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            applySlashCommand(slashMatches[Number(btn.dataset.slashIdx)]);
+          });
+        });
+      }
+
+      // Global Easy-Use Keyboard Shortcuts
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          const inlineSearch = document.getElementById('sidebarInlineSearch');
+          if (inlineSearch) inlineSearch.classList.add('open');
+          if (els.sidebar.classList.contains('collapsed')) toggleSidebar(true);
+          els.sessionSearchInput.focus();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
+          e.preventDefault();
+          startNewChat();
+          els.messageInput.focus();
+          return;
+        }
+        if (e.key === 'Escape') {
+          closeSlashPopover();
+          closeQuickGuide();
+        }
+      });
+
       els.messageInput.addEventListener('input', () => {
         state.historyIndex = -1;
         sessionStorage.setItem(STORAGE_DRAFT_KEY, els.messageInput.value);
         autoResizeTextarea();
+        const rawVal = els.messageInput.value;
+        if (rawVal.startsWith('/') && !rawVal.includes(' ') && !rawVal.includes('\n')) {
+          renderSlashPopover(rawVal.trim());
+        } else {
+          closeSlashPopover();
+        }
       });
       els.messageInput.addEventListener('paste', (e) => {
         const items = Array.from(e.clipboardData?.items || []);
@@ -12128,6 +12682,31 @@ ${S_CLOSE}`;
         }
       });
       els.messageInput.addEventListener('keydown', (e) => {
+        if (slashMatches.length > 0 && slashPopover && slashPopover.classList.contains('open')) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            slashActiveIdx = (slashActiveIdx + 1) % slashMatches.length;
+            renderSlashPopover(els.messageInput.value.trim());
+            return;
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            slashActiveIdx = (slashActiveIdx - 1 + slashMatches.length) % slashMatches.length;
+            renderSlashPopover(els.messageInput.value.trim());
+            return;
+          }
+          if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault();
+            applySlashCommand(slashMatches[slashActiveIdx]);
+            return;
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeSlashPopover();
+            return;
+          }
+        }
+
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           if (!state.isStreaming) sendMessage();
