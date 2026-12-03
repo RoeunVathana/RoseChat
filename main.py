@@ -3068,7 +3068,7 @@ async def download_legacy_windows_exe() -> FileResponse:
     return await download_windows_exe()
 
 
-@app.api_route("/api/download-installer", methods=["GET", "HEAD"])
+@app.get("/api/download-installer")
 async def download_installer(os_name: str = "windows", os: Optional[str] = None) -> Response:
     """Serve native Windows .exe installer, or macOS/Linux ZIP installer bundle."""
     target_os = (os or os_name or "windows").strip().lower()
@@ -3238,6 +3238,12 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
             "Content-Disposition": f'attachment; filename="{package_root}.zip"',
         },
     )
+
+
+@app.head("/api/download-installer", include_in_schema=False)
+async def head_download_installer(os_name: str = "windows", os: Optional[str] = None) -> Response:
+    """Keep HEAD checks working without creating a duplicate OpenAPI operation."""
+    return await download_installer(os_name=os_name, os=os)
 
 
 # ============================================================================
