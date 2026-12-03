@@ -8274,6 +8274,327 @@
       .support-widget { right: 14px; bottom: 14px; }
       .support-panel { bottom: 64px; }
     }
+
+    /* ======================================================================
+       DESKTOP INSTALL MODAL OVERFLOW FIX + ALL-DEVICE & LAPTOP DASHBOARD POLISH
+       ====================================================================== */
+    #desktopInstallModal .modal-card {
+      max-width: 640px !important;
+      width: min(94vw, 640px);
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .desktop-steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0 18px;
+    }
+
+    .desktop-step-tile {
+      min-width: 0;
+      overflow: hidden;
+      padding: 13px 14px;
+      border-radius: 14px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .desktop-step-tile > div {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .desktop-step-tile code {
+      display: inline-block;
+      max-width: 100%;
+      padding: 1px 6px;
+      margin-top: 2px;
+      border-radius: 6px;
+      font-size: 11px;
+      line-height: 1.4;
+      background: rgba(168, 85, 247, 0.14);
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      white-space: normal;
+    }
+
+    body.light-theme .desktop-step-tile code {
+      background: rgba(124, 58, 237, 0.08);
+      border-color: rgba(124, 58, 237, 0.2);
+      color: #4c1d95;
+    }
+
+    .support-widget {
+      right: 14px;
+      bottom: 14px;
+    }
+
+    .support-launcher {
+      width: 42px;
+      height: 42px;
+      font-size: 16px;
+    }
+
+    /* Laptop & Compact Height Optimization (1280x720, 1366x768, 1440x900) */
+    @media (max-width: 1440px), (max-height: 820px) {
+      .sidebar {
+        width: 244px;
+      }
+
+      .chat-scroll {
+        padding: 14px 18px 16px;
+      }
+
+      .welcome-screen {
+        min-height: auto;
+        padding: 4px 10px 8px;
+      }
+
+      .welcome-logo {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        margin-bottom: 10px;
+      }
+
+      .welcome-title {
+        font-size: clamp(21px, 2.2vw, 27px);
+        margin-bottom: 6px;
+      }
+
+      .welcome-subtitle {
+        font-size: 13px;
+        margin-bottom: 14px;
+        max-width: 520px;
+      }
+
+      .mode-switcher {
+        margin-bottom: 14px;
+        padding: 4px;
+      }
+
+      .mode-pill-btn {
+        padding: 7px 13px;
+        font-size: 12.5px;
+      }
+
+      .starter-grid {
+        gap: 10px;
+        max-width: 740px;
+      }
+
+      .starter-card {
+        padding: 12px 15px;
+        gap: 6px;
+      }
+
+      .starter-card-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+      }
+
+      .starter-card-title {
+        font-size: 13.5px;
+      }
+
+      .starter-card-desc {
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .composer-dock {
+        padding: 8px 18px 10px;
+      }
+
+      .composer-quick-bar {
+        gap: 6px;
+        margin-bottom: 7px;
+      }
+
+      .quick-action-chip {
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+
+      .composer-hint {
+        margin-top: 6px;
+        font-size: 11px;
+      }
+    }
+
+    /* Short Laptop Screens (<= 700px height) */
+    @media (max-height: 700px) {
+      .welcome-logo {
+        width: 40px;
+        height: 40px;
+        margin-bottom: 8px;
+      }
+
+      .welcome-subtitle {
+        margin-bottom: 10px;
+      }
+
+      .mode-switcher {
+        margin-bottom: 10px;
+      }
+
+      .starter-card {
+        padding: 10px 13px;
+        gap: 4px;
+      }
+
+      .composer-hint {
+        display: none;
+      }
+    }
+
+    /* iPad & Tablet Layout (<= 1024px) */
+    @media (max-width: 1024px) {
+      .topbar {
+        padding: 0 14px;
+        gap: 8px;
+      }
+
+      #activeModeBadge {
+        display: none;
+      }
+
+      .starter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .plans-modal-card {
+        width: min(95vw, 900px);
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+
+      .plans-grid {
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      #openDesktopInstallTopBtn span {
+        display: none;
+      }
+
+      #openDesktopInstallTopBtn {
+        padding: 0 9px;
+      }
+    }
+
+    /* Mobile Phone Layout (<= 640px) */
+    @media (max-width: 640px) {
+      .topbar {
+        padding: 0 10px;
+        gap: 6px;
+      }
+
+      .model-pill,
+      #openQuickGuideBtn {
+        display: none;
+      }
+
+      .desktop-steps-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      #desktopInstallModal .modal-card > div:last-child {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      #desktopInstallModal .modal-card > div:last-child a {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .chat-scroll {
+        padding: 12px 12px 16px;
+      }
+
+      .welcome-screen {
+        padding: 6px 4px 12px;
+      }
+
+      .mode-switcher {
+        width: 100%;
+        gap: 4px;
+      }
+
+      .mode-pill-btn {
+        flex: 1 1 calc(50% - 4px);
+        justify-content: center;
+        padding: 7px 8px;
+        font-size: 12px;
+      }
+
+      .starter-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .composer-quick-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        justify-content: flex-start;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+
+      .composer-quick-bar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .quick-action-chip {
+        flex-shrink: 0;
+      }
+
+      .composer-dock {
+        padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .composer-hint {
+        display: none;
+      }
+
+      .support-widget {
+        right: 10px;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .support-launcher {
+        width: 38px;
+        height: 38px;
+        font-size: 14px;
+      }
+
+      .usage-popover {
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        max-width: calc(100vw - 20px);
+      }
+
+      .usage-summary-strip {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .usage-bars-group {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
