@@ -3471,24 +3471,35 @@ async def get_user_library(
 
 
 # ============================================================================
-# Real Photorealistic AI Image & Multi-Scene Cinema Video Engine (v1.2.2)
+# Ultra Photorealistic AI Image (FLUX.1 HD) & 4-Scene Cinema Video Engine (v1.3)
 # ============================================================================
 
 def _parse_media_dimensions(prompt_text: str) -> tuple[int, int, str]:
     low = (prompt_text or "").lower()
-    if "9:16" in low or "portrait" in low:
-        return 448, 768, "9:16"
-    if "1:1" in low or "square" in low:
-        return 640, 640, "1:1"
+    if "21:9" in low or "ultrawide" in low or "anamorphic" in low:
+        return 1280, 544, "21:9"
+    if "9:16" in low or "portrait" in low or "vertical" in low or "tiktok" in low or "reels" in low:
+        return 576, 1024, "9:16"
+    if "3:4" in low or "poster" in low:
+        return 768, 1024, "3:4"
+    if "1:1" in low or "square" in low or "avatar" in low or "logo" in low:
+        return 1024, 1024, "1:1"
     if "4:3" in low or "classic" in low:
-        return 768, 576, "4:3"
-    return 768, 432, "16:9"
+        return 1024, 768, "4:3"
+    return 1024, 576, "16:9"
+
+
+def _parse_image_variant_count(prompt_text: str) -> int:
+    low = (prompt_text or "").lower()
+    if re.search(r"\b(?:2x|2\s*(?:images?|variations?|variants?|options?)|two\s+(?:images?|variations?)|variations?)\b", low):
+        return 2
+    return 1
 
 
 def _clean_user_media_prompt(raw: str) -> str:
     txt = (raw or "").strip()
-    txt = re.sub(r"^(?:create|generate|make|draw|render)\s+(?:an?\s+)?(?:image|photo|picture|art|video|animation|clip)\s*[:\-]?\s*", "", txt, flags=re.I)
-    txt = re.sub(r"\n(?:Aspect Ratio|Style\s*/\s*Format|Orientation|Format)\s*:[^\n]*", "", txt, flags=re.I)
+    txt = re.sub(r"^(?:create|generate|make|draw|render)\s+(?:an?\s+)?(?:2x?\s+)?(?:image|photo|picture|art|video|animation|clip|variations?)\s*[:\-]?\s*", "", txt, flags=re.I)
+    txt = re.sub(r"\n(?:Aspect Ratio|Style\s*/\s*Format|Orientation|Format|Visual Style|Motion FX|Color Grade|Variants)\s*:[^\n]*", "", txt, flags=re.I)
     return txt.strip() or "Stunning cinematic digital artwork"
 
 
@@ -3498,23 +3509,24 @@ async def _enhance_image_prompt(
     raw_prompt: str,
     palette_hint: Optional[str] = None,
 ) -> tuple[str, str]:
-    """Use local LLM to translate/enrich any user prompt into a vivid photorealistic image prompt."""
+    """Use LLM as a pro Midjourney/FLUX Art Director to craft a vivid HD diffusion prompt."""
     clean_base = _clean_user_media_prompt(raw_prompt)
     if KHMER_SCRIPT_REGEX.search(clean_base):
         translated = await asyncio.to_thread(translate_markdown_safe, clean_base, "km", "en")
         if translated:
             clean_base = translated.strip()
 
-    style_m = re.search(r"Style\s*/\s*Format\s*:\s*([^\n]+)", raw_prompt, re.I)
+    style_m = re.search(r"(?:Style\s*/\s*Format|Visual Style)\s*:\s*([^\n]+)", raw_prompt, re.I)
     style_hint = style_m.group(1).strip() if style_m else ""
     if "svg" in style_hint.lower():
         style_hint = "photorealistic ultra-detailed studio photography"
 
     sys_msg = (
-        "You are an expert AI photography & art prompt director (like Midjourney / Imagen 3). "
-        "Convert the user's request into ONE vivid, rich, photorealistic English diffusion image prompt "
-        "(max 55 words) with concrete subject details, natural lighting, lens/camera depth, and atmosphere. "
-        "Output ONLY the clean English prompt string with NO quotes, NO labels, NO markdown, and NO text-in-image requests."
+        "You are a world-class AI photography & art prompt director for FLUX.1 and Google Imagen 3. "
+        "Transform the user's idea into ONE breathtaking, hyper-detailed English diffusion image prompt "
+        "(40 to 65 words) with concrete subject details, cinematic lighting, lens/camera specs (e.g. 85mm f/1.4, volumetric light, ray-traced reflections), "
+        "rich material textures, and atmospheric depth. Preserve the exact subject the user asked for. "
+        "Output ONLY the raw English prompt string with NO quotes, NO labels, NO markdown, and NO text-in-image instructions unless requested."
     )
     user_msg = f"Subject: {clean_base}"
     if style_hint:
@@ -3532,20 +3544,22 @@ async def _enhance_image_prompt(
                     {"role": "user", "content": user_msg},
                 ],
                 temperature=0.55,
-                max_tokens=140,
+                max_tokens=160,
                 stream=False,
+                **_provider_extra_kwargs(ai_client),
             ),
-            timeout=14,
+            timeout=16,
         )
         candidate = (comp.choices[0].message.content or "").strip().strip('"').strip("'") if comp.choices else ""
+        candidate = re.sub(r"<think>[\s\S]*?</think>", "", candidate, flags=re.I).strip()
         if len(candidate) >= 12 and not IMAGE_REFUSAL_REGEX.search(candidate):
-            enhanced = re.sub(r"\s+", " ", candidate)[:340]
+            enhanced = re.sub(r"\s+", " ", candidate)[:420]
     except Exception as exc:
         logger.warning("Prompt enhancement fallback used: %s", exc)
         if style_hint:
-            enhanced = f"{clean_base}, {style_hint}, dramatic lighting, ultra-detailed, 8k"
+            enhanced = f"{clean_base}, {style_hint}, dramatic volumetric lighting, sharp focus, ultra-detailed masterpiece, 8k"
         else:
-            enhanced = f"{clean_base}, cinematic photorealistic photography, dramatic lighting, rich details, 8k"
+            enhanced = f"{clean_base}, cinematic photorealistic photography, dramatic volumetric lighting, shallow depth of field, rich textures, 8k"
 
     return clean_base, enhanced
 
@@ -3555,43 +3569,74 @@ async def _direct_video_storyboard(
     model_name: str,
     raw_prompt: str,
 ) -> Dict[str, Any]:
-    """Use local LLM as a Cinema Director to craft 3 cohesive visual shots + motion + atmosphere FX."""
+    """Use LLM as an AI Cinema Director to craft 4 visually consistent shots + camera choreography + FX + color grade + audio mood."""
     clean_base = _clean_user_media_prompt(raw_prompt)
     if KHMER_SCRIPT_REGEX.search(clean_base):
         translated = await asyncio.to_thread(translate_markdown_safe, clean_base, "km", "en")
         if translated:
             clean_base = translated.strip()
 
-    default_plan = {
-        "title": clean_base[:68],
-        "fx": "sparkles",
+    low = (raw_prompt or clean_base).lower()
+    fx_default = "sparkles"
+    grade_default = "cinema"
+    mood_default = "epic"
+    if any(k in low for k in ("cyberpunk", "neon", "rain", "tokyo", "city", "video game", "sci-fi", "future")):
+        fx_default, grade_default, mood_default = "neon_rain", "cyberpunk", "synthwave"
+    elif any(k in low for k in ("fire", "dragon", "volcano", "battle", "explosion", "ember", "warrior")):
+        fx_default, grade_default, mood_default = "fire_embers", "cinema", "epic"
+    elif any(k in low for k in ("space", "galaxy", "cosmos", "star", "astronaut", "planet", "nebula")):
+        fx_default, grade_default, mood_default = "starfield_warp", "cyberpunk", "ambient"
+    elif any(k in low for k in ("sakura", "cherry", "anime", "ghibli", "japan", "spring", "flower")):
+        fx_default, grade_default, mood_default = "sakura_petals", "anime", "magical"
+    elif any(k in low for k in ("snow", "winter", "ice", "mountain", "arctic")):
+        fx_default, grade_default, mood_default = "snow", "cinema", "ambient"
+    elif any(k in low for k in ("forest", "storybook", "sunset", "golden", "dappled", "desert", "booth", "fashion")):
+        fx_default, grade_default, mood_default = "golden_dust", "golden", "calm"
+    elif any(k in low for k in ("birthday", "party", "celebration", "balloons", "plush", "scrapbook")):
+        fx_default, grade_default, mood_default = "confetti", "original", "magical"
+    elif any(k in low for k in ("noir", "detective", "vintage", "black and white", "monochrome")):
+        fx_default, grade_default, mood_default = "neon_rain", "noir", "ambient"
+
+    # Allow explicit overrides from Videos Hub controls
+    fx_m = re.search(r"Motion FX\s*:\s*([a-z_]+)", raw_prompt or "", re.I)
+    if fx_m and fx_m.group(1).lower() in {"neon_rain", "golden_dust", "sparkles", "confetti", "snow", "fire_embers", "starfield_warp", "sakura_petals"}:
+        fx_default = fx_m.group(1).lower()
+    grade_m = re.search(r"Color Grade\s*:\s*([a-z_]+)", raw_prompt or "", re.I)
+    if grade_m and grade_m.group(1).lower() in {"original", "cinema", "cyberpunk", "golden", "noir", "anime"}:
+        grade_default = grade_m.group(1).lower()
+
+    default_plan: Dict[str, Any] = {
+        "title": clean_base[:72],
+        "fx": fx_default,
+        "grade": grade_default,
+        "mood": mood_default,
         "shots": [
-            {"caption": "Opening establishing scene", "motion": "zoom-in", "prompt": f"Cinematic wide establishing shot of {clean_base}, dramatic golden lighting, atmospheric depth, photorealistic film still, 8k"},
-            {"caption": "Dynamic mid-scene motion", "motion": "pan-right", "prompt": f"Dynamic cinematic medium action shot of {clean_base}, rich color grading, shallow depth of field, glowing details, photorealistic film still, 8k"},
-            {"caption": "Dramatic finale", "motion": "zoom-out", "prompt": f"Breathtaking epic climax wide shot of {clean_base}, volumetric light rays, vibrant colors, cinematic masterpiece film still, 8k"},
+            {"caption": "Opening establishing panorama", "motion": "zoom-in", "prompt": f"Epic wide cinematic establishing shot of {clean_base}, dramatic volumetric lighting, atmospheric haze, 35mm anamorphic lens, photorealistic movie frame, 8k"},
+            {"caption": "Dynamic mid-scene motion", "motion": "pan-right", "prompt": f"Dynamic cinematic medium tracking shot of {clean_base} in motion, rich color grading, shallow depth of field, glowing reflections, movie still, 8k"},
+            {"caption": "Intimate detail close-up", "motion": "dolly-up", "prompt": f"Dramatic cinematic close-up detail shot of {clean_base}, razor-sharp focus, glowing bokeh background, intricate textures, film grain, 8k"},
+            {"caption": "Breathtaking grand finale", "motion": "zoom-out", "prompt": f"Breathtaking epic climax wide shot of {clean_base}, radiant light rays breaking through, vibrant cinematic palette, IMAX film masterpiece, 8k"},
         ],
     }
 
-    low = clean_base.lower()
-    if any(k in low for k in ("cyberpunk", "neon", "rain", "tokyo", "city", "video game")):
-        default_plan["fx"] = "neon_rain"
-    elif any(k in low for k in ("snow", "winter", "ice", "mountain", "arctic")):
-        default_plan["fx"] = "snow"
-    elif any(k in low for k in ("forest", "storybook", "sunset", "golden", "dappled", "desert", "booth", "fashion")):
-        default_plan["fx"] = "golden_dust"
-    elif any(k in low for k in ("birthday", "party", "celebration", "balloons", "plush", "scrapbook")):
-        default_plan["fx"] = "confetti"
-
     sys_msg = (
-        "You are a film director for an AI video studio. Given a video concept, return ONLY strict JSON:\n"
-        '{"title": "Short title", "fx": "neon_rain|golden_dust|sparkles|confetti|snow", '
+        "You are an award-winning Hollywood AI Film Director. Given a video concept, return ONLY strict JSON:\n"
+        '{"title": "Short cinematic title", '
+        '"visual_bible": "1 concise sentence locking exact subject look, palette, lighting & style across all scenes", '
+        '"fx": "neon_rain|golden_dust|sparkles|confetti|snow|fire_embers|starfield_warp|sakura_petals", '
+        '"grade": "original|cinema|cyberpunk|golden|noir|anime", '
+        '"mood": "epic|ambient|synthwave|magical|calm", '
         '"shots": ['
-        '{"caption": "4-6 word label", "motion": "zoom-in", "prompt": "vivid photorealistic film still prompt for shot 1 (no text)"}, '
-        '{"caption": "4-6 word label", "motion": "pan-right", "prompt": "vivid photorealistic film still prompt for shot 2 (no text)"}, '
-        '{"caption": "4-6 word label", "motion": "zoom-out", "prompt": "vivid photorealistic film still prompt for shot 3 (no text)"}'
+        '{"caption": "4-6 word scene label", "motion": "zoom-in", "prompt": "vivid photorealistic film still prompt for shot 1 (opening wide, no text)"}, '
+        '{"caption": "4-6 word scene label", "motion": "pan-right", "prompt": "vivid photorealistic film still prompt for shot 2 (dynamic action, no text)"}, '
+        '{"caption": "4-6 word scene label", "motion": "dolly-up", "prompt": "vivid photorealistic film still prompt for shot 3 (dramatic close-up, no text)"}, '
+        '{"caption": "4-6 word scene label", "motion": "zoom-out", "prompt": "vivid photorealistic film still prompt for shot 4 (epic climax finale, no text)"}'
         "]}\n"
-        "Keep all 3 shots visually consistent in setting, colors, and style. Output JSON ONLY."
+        "All 4 shots MUST share the same character/subject, world, lighting, and visual style. Output valid JSON ONLY."
     )
+    valid_fx = {"neon_rain", "golden_dust", "sparkles", "confetti", "snow", "fire_embers", "starfield_warp", "sakura_petals"}
+    valid_grades = {"original", "cinema", "cyberpunk", "golden", "noir", "anime"}
+    valid_moods = {"epic", "ambient", "synthwave", "magical", "calm"}
+    valid_motions = {"zoom-in", "zoom-out", "pan-right", "pan-left", "dolly-up", "ken-burns-tilt"}
     try:
         comp = await asyncio.wait_for(
             ai_client.chat.completions.create(
@@ -3601,35 +3646,51 @@ async def _direct_video_storyboard(
                     {"role": "user", "content": f"Video concept: {clean_base}"},
                 ],
                 temperature=0.5,
-                max_tokens=500,
+                max_tokens=700,
                 stream=False,
+                **_provider_extra_kwargs(ai_client),
             ),
-            timeout=16,
+            timeout=18,
         )
         raw = (comp.choices[0].message.content or "").strip() if comp.choices else ""
+        raw = re.sub(r"<think>[\s\S]*?</think>", "", raw, flags=re.I).strip()
         fb, lb = raw.find("{"), raw.rfind("}")
         if fb != -1 and lb > fb:
             parsed = json.loads(raw[fb : lb + 1])
             shots = parsed.get("shots")
+            visual_bible = str(parsed.get("visual_bible") or "").strip()[:140]
             if isinstance(shots, list) and len(shots) >= 3:
                 cleaned_shots: List[Dict[str, str]] = []
-                motions = ["zoom-in", "pan-right", "zoom-out"]
-                for i in range(3):
-                    s = shots[i] if isinstance(shots[i], dict) else {}
+                default_motions = ["zoom-in", "pan-right", "dolly-up", "zoom-out"]
+                for i in range(4):
+                    s = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
                     p = str(s.get("prompt") or "").strip()
                     if len(p) < 12:
                         p = default_plan["shots"][i]["prompt"]
+                    elif visual_bible and visual_bible.lower()[:24] not in p.lower():
+                        p = f"{p}, {visual_bible}"
+                    mot = str(s.get("motion") or default_motions[i]).strip().lower()
+                    if mot not in valid_motions:
+                        mot = default_motions[i]
                     cleaned_shots.append({
-                        "caption": str(s.get("caption") or f"Scene {i + 1}")[:60],
-                        "motion": str(s.get("motion") or motions[i]),
-                        "prompt": p[:320],
+                        "caption": str(s.get("caption") or default_plan["shots"][i]["caption"])[:64],
+                        "motion": mot,
+                        "prompt": p[:380],
                     })
-                fx = str(parsed.get("fx") or default_plan["fx"])
-                if fx not in {"neon_rain", "golden_dust", "sparkles", "confetti", "snow"}:
-                    fx = default_plan["fx"]
+                fx = str(parsed.get("fx") or fx_default).strip().lower()
+                if fx not in valid_fx or fx_m:
+                    fx = fx_default
+                grade = str(parsed.get("grade") or grade_default).strip().lower()
+                if grade not in valid_grades or grade_m:
+                    grade = grade_default
+                mood = str(parsed.get("mood") or mood_default).strip().lower()
+                if mood not in valid_moods:
+                    mood = mood_default
                 return {
                     "title": str(parsed.get("title") or default_plan["title"])[:80],
                     "fx": fx,
+                    "grade": grade,
+                    "mood": mood,
                     "shots": cleaned_shots,
                 }
     except Exception as exc:
@@ -3637,51 +3698,154 @@ async def _direct_video_storyboard(
     return default_plan
 
 
+def _generate_native_cloud_video_sync(prompt: str, ratio_label: str) -> Optional[tuple[bytes, str, str]]:
+    """
+    Optional Tier 1 Native AI Video Generator (real MP4 video):
+      - Google Gemini Veo 2 (when GEMINI_API_KEY + ENABLE_CLOUD_VEO=true or Veo available)
+      - Fal.ai Wan 2.1 / Kling (when FAL_KEY configured)
+    Returns (mp4_bytes, '.mp4', engine_label) or None to use built-in 4-Scene 60fps FLUX Cinema Engine.
+    """
+    import time as _time
+
+    fal_key = os.getenv("FAL_KEY", "").strip()
+    if fal_key:
+        try:
+            aspect = "9:16" if ratio_label == "9:16" else ("1:1" if ratio_label == "1:1" else "16:9")
+            req_body = json.dumps({"prompt": prompt[:400], "aspect_ratio": aspect}).encode("utf-8")
+            req = urllib.request.Request(
+                "https://queue.fal.run/fal-ai/wan-t2v",
+                data=req_body,
+                headers={"Content-Type": "application/json", "Authorization": f"Key {fal_key}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                qdata = json.loads(resp.read().decode("utf-8"))
+            status_url = qdata.get("status_url")
+            response_url = qdata.get("response_url")
+            if status_url and response_url:
+                for _ in range(36):
+                    _time.sleep(2.5)
+                    sreq = urllib.request.Request(status_url, headers={"Authorization": f"Key {fal_key}"})
+                    with urllib.request.urlopen(sreq, timeout=12) as sr:
+                        st = json.loads(sr.read().decode("utf-8"))
+                    if st.get("status") == "COMPLETED":
+                        rreq = urllib.request.Request(response_url, headers={"Authorization": f"Key {fal_key}"})
+                        with urllib.request.urlopen(rreq, timeout=20) as rr:
+                            res_data = json.loads(rr.read().decode("utf-8"))
+                        vid_url = (res_data.get("video") or {}).get("url")
+                        if vid_url:
+                            with urllib.request.urlopen(vid_url, timeout=45) as vr:
+                                return vr.read(), ".mp4", "Fal.ai Wan 2.1 AI Video"
+                        break
+                    if st.get("status") in {"FAILED", "CANCELLED"}:
+                        break
+        except Exception as exc:
+            logger.warning("Fal.ai native video skipped: %s", exc)
+
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip()
+    if gemini_key and os.getenv("ENABLE_VEO_VIDEO", "true").strip().lower() not in {"0", "false", "no"}:
+        try:
+            aspect = "9:16" if ratio_label == "9:16" else "16:9"
+            v_url = f"https://generativelanguage.googleapis.com/v1beta/models/veo-2.0-generate-001:predictLongRunning?key={urllib.parse.quote(gemini_key)}"
+            v_body = json.dumps({
+                "instances": [{"prompt": prompt[:400]}],
+                "parameters": {"aspectRatio": aspect, "sampleCount": 1},
+            }).encode("utf-8")
+            v_req = urllib.request.Request(v_url, data=v_body, headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(v_req, timeout=20) as resp:
+                op = json.loads(resp.read().decode("utf-8"))
+            op_name = op.get("name")
+            if op_name:
+                poll_url = f"https://generativelanguage.googleapis.com/v1beta/{op_name}?key={urllib.parse.quote(gemini_key)}"
+                for _ in range(36):
+                    _time.sleep(3.0)
+                    with urllib.request.urlopen(poll_url, timeout=15) as pr:
+                        pdata = json.loads(pr.read().decode("utf-8"))
+                    if pdata.get("done"):
+                        samples = (((pdata.get("response") or {}).get("generateVideoResponse") or {}).get("generatedSamples") or [])
+                        if samples:
+                            uri = ((samples[0].get("video") or {}).get("uri") or "")
+                            if uri:
+                                dl_uri = f"{uri}&key={urllib.parse.quote(gemini_key)}" if "?" in uri else f"{uri}?key={urllib.parse.quote(gemini_key)}"
+                                with urllib.request.urlopen(dl_uri, timeout=45) as vr:
+                                    return vr.read(), ".mp4", "Google Veo 2 AI Video"
+                        break
+        except Exception as exc:
+            logger.warning("Google Veo 2 native video skipped: %s", exc)
+
+    return None
+
+
+_POLLINATIONS_COOLDOWN_UNTIL: float = 0.0
+
+
+def _has_unlimited_image_api() -> bool:
+    if os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip():
+        return True
+    oa_key = os.getenv("OPENAI_API_KEY", "").strip()
+    oa_base = os.getenv("OPENAI_BASE_URL", "").strip().lower()
+    if oa_key and oa_key.startswith("sk-") and "11434" not in oa_base and "localhost" not in oa_base and "127.0.0.1" not in oa_base:
+        return True
+    if os.getenv("HF_TOKEN", "").strip() or os.getenv("HUGGINGFACE_API_KEY", "").strip():
+        return True
+    if os.getenv("TOGETHER_API_KEY", "").strip() or os.getenv("POLLINATIONS_API_KEY", "").strip():
+        return True
+    return False
+
+
 def _generate_real_image_sync(
     prompt: str,
     width: int,
     height: int,
     seed: Optional[int] = None,
+    allow_cooldown_wait: bool = True,
+    max_horde_wait_sec: int = 26,
 ) -> tuple[bytes, str, str]:
     """
-    Generate a REAL photorealistic AI image (JPEG/PNG bytes) via multi-tier diffusion pipeline:
-      1. Cloud OpenAI / Gemini Imagen (if real API key configured in .env)
-      2. Pollinations Real Diffusion (free, fast ~3-5s, no API key needed)
-      3. AI Horde Free SDXL Cluster (free fallback if #2 is unavailable)
+    Generate a REAL photorealistic HD AI image via 6-tier frontier diffusion pipeline:
+      1A. Google Gemini Imagen 4 / 3 (if GEMINI_API_KEY configured)
+      1B. OpenAI GPT-Image-1 (if real OPENAI_API_KEY configured)
+      1C. HuggingFace Inference FLUX.1-schnell (if HF_TOKEN configured)
+      1D. Together AI FLUX.1 (if TOGETHER_API_KEY configured)
+      2.  Pollinations FLUX.1 HD (free 1024px zero-key + optional POLLINATIONS_API_KEY, smart 402 cooldown tracking)
+      3.  AI Horde FLUX.1-Schnell (4-step k_euler) fast fallback with strict queue-time guard
     Returns (image_bytes, file_ext, engine_label).
     """
+    global _POLLINATIONS_COOLDOWN_UNTIL
     import base64 as _b64
     import random as _rand
     import time as _time
+    import urllib.error as _uerr
 
     use_seed = seed if seed is not None else _rand.randint(1000, 9999999)
 
-    # Tier 1A: Real Google Gemini Imagen 3 (if GEMINI_API_KEY configured)
+    # Tier 1A: Google Gemini Imagen 4 / Imagen 3 (if GEMINI_API_KEY configured)
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip()
     if gemini_key:
-        try:
-            aspect = "16:9" if width > height else ("9:16" if height > width else "1:1")
-            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={urllib.parse.quote(gemini_key)}"
-            g_body = json.dumps({
-                "instances": [{"prompt": prompt}],
-                "parameters": {"sampleCount": 1, "aspectRatio": aspect},
-            }).encode("utf-8")
-            g_req = urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(g_req, timeout=30) as resp:
-                g_data = json.loads(resp.read().decode("utf-8"))
-                preds = g_data.get("predictions") or []
-                if preds and preds[0].get("bytesBase64Encoded"):
-                    return _b64.b64decode(preds[0]["bytesBase64Encoded"]), ".png", "Google Imagen 3"
-        except Exception as exc:
-            logger.warning("Gemini Imagen skipped: %s", exc)
+        aspect = "16:9" if width > height else ("9:16" if height > width else "1:1")
+        for im_model, label in [("imagen-4.0-generate-001", "Google Imagen 4 HD"), ("imagen-3.0-generate-002", "Google Imagen 3 HD")]:
+            try:
+                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{im_model}:predict?key={urllib.parse.quote(gemini_key)}"
+                g_body = json.dumps({
+                    "instances": [{"prompt": prompt}],
+                    "parameters": {"sampleCount": 1, "aspectRatio": aspect},
+                }).encode("utf-8")
+                g_req = urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(g_req, timeout=30) as resp:
+                    g_data = json.loads(resp.read().decode("utf-8"))
+                    preds = g_data.get("predictions") or []
+                    if preds and preds[0].get("bytesBase64Encoded"):
+                        return _b64.b64decode(preds[0]["bytesBase64Encoded"]), ".png", label
+            except Exception as exc:
+                logger.warning("Gemini %s skipped: %s", im_model, exc)
 
-    # Tier 1B: Real OpenAI Images API (if real sk-... key configured, not ollama)
+    # Tier 1B: OpenAI GPT-Image-1 (if real sk-... key configured, not ollama)
     oa_key = os.getenv("OPENAI_API_KEY", "").strip()
     oa_base = os.getenv("OPENAI_BASE_URL", "").strip().lower()
-    if oa_key and oa_key.startswith("sk-") and "11434" not in oa_base and "localhost" not in oa_base:
+    if oa_key and oa_key.startswith("sk-") and "11434" not in oa_base and "localhost" not in oa_base and "127.0.0.1" not in oa_base:
         try:
             size_str = "1536x1024" if width > height else ("1024x1536" if height > width else "1024x1024")
-            o_body = json.dumps({"model": "gpt-image-1", "prompt": prompt, "size": size_str}).encode("utf-8")
+            o_body = json.dumps({"model": "gpt-image-1", "prompt": prompt, "size": size_str, "quality": "high"}).encode("utf-8")
             o_req = urllib.request.Request(
                 "https://api.openai.com/v1/images/generations",
                 data=o_body,
@@ -3692,106 +3856,185 @@ def _generate_real_image_sync(
                 o_data = json.loads(resp.read().decode("utf-8"))
                 items = o_data.get("data") or []
                 if items and items[0].get("b64_json"):
-                    return _b64.b64decode(items[0]["b64_json"]), ".png", "OpenAI GPT-Image"
+                    return _b64.b64decode(items[0]["b64_json"]), ".png", "OpenAI GPT-Image-1 HD"
         except Exception as exc:
             logger.warning("OpenAI Image API skipped: %s", exc)
 
-    # Tier 2: Pollinations Real Diffusion (Free, Fast, Zero-Key; immediate fallback on 402 quota)
-    import urllib.error as _uerr
-    encoded_prompt = urllib.parse.quote(prompt[:320], safe="")
-    pw = min(width, 768)
-    ph = min(height, 768)
-    for attempt in range(2):
-        p_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width={pw}&height={ph}&nologo=true&seed={use_seed + attempt}"
+    # Tier 1C: HuggingFace Inference FLUX.1-schnell (if HF_TOKEN configured)
+    hf_token = os.getenv("HF_TOKEN", "").strip() or os.getenv("HUGGINGFACE_API_KEY", "").strip()
+    if hf_token:
         try:
-            req = urllib.request.Request(
-                p_url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                    "Accept": "image/jpeg,image/png,image/webp,*/*",
-                },
+            hf_body = json.dumps({"inputs": prompt, "parameters": {"width": min(width, 1024), "height": min(height, 1024)}}).encode("utf-8")
+            hf_req = urllib.request.Request(
+                "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell",
+                data=hf_body,
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {hf_token}"},
+                method="POST",
             )
-            with urllib.request.urlopen(req, timeout=26) as resp:
-                ct = (resp.headers.get("Content-Type") or "").lower()
-                raw_bytes = resp.read()
-                if resp.status == 200 and len(raw_bytes) > 6000 and ("image/" in ct or raw_bytes[:3] == b"\xff\xd8\xff" or raw_bytes[:4] == b"\x89PNG"):
-                    ext = ".png" if raw_bytes[:4] == b"\x89PNG" else ".jpg"
-                    return raw_bytes, ext, "RoseChatAI Diffusion HD"
-        except _uerr.HTTPError as hexc:
-            logger.warning("Pollinations diffusion attempt %d failed: HTTP %s", attempt + 1, hexc.code)
-            if hexc.code in (402, 429):
-                break
-            if attempt == 0:
-                _time.sleep(1.5)
+            with urllib.request.urlopen(hf_req, timeout=35) as resp:
+                raw_hf = resp.read()
+                if resp.status == 200 and len(raw_hf) > 6000:
+                    ext = ".png" if raw_hf[:4] == b"\x89PNG" else ".jpg"
+                    return raw_hf, ext, "FLUX.1-Schnell HD (HF)"
         except Exception as exc:
-            logger.warning("Pollinations diffusion attempt %d failed: %s", attempt + 1, exc)
-            if attempt == 0:
-                _time.sleep(1.5)
+            logger.warning("HuggingFace FLUX skipped: %s", exc)
 
-    # Tier 3: AI Horde Free Community Diffusion Fallback (fast anonymous queue: <=512px, 16 steps)
-    try:
-        if width > height:
-            hw, hh = 512, 320
-        elif height > width:
-            hw, hh = 320, 512
-        else:
-            hw, hh = 512, 512
-        h_body = json.dumps({
-            "prompt": f"{prompt} ### blurry, watermark, text, lowres, ugly",
-            "params": {"width": hw, "height": hh, "steps": 16, "n": 1},
-            "nsfw": False,
-            "censor_nsfw": True,
-            "slow_workers": True,
-        }).encode("utf-8")
-        h_req = urllib.request.Request(
-            "https://aihorde.net/api/v2/generate/async",
-            data=h_body,
-            headers={
-                "Content-Type": "application/json",
-                "apikey": "0000000000",
-                "Client-Agent": "RoseChatAI:1.2:github.com/RoeunVathana/RoseChat",
-                "User-Agent": "Mozilla/5.0",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(h_req, timeout=15) as resp:
-            job_id = json.loads(resp.read().decode("utf-8")).get("id")
-        if job_id:
-            for _ in range(30):
-                _time.sleep(2.5)
-                chk = urllib.request.Request(
-                    f"https://aihorde.net/api/v2/generate/check/{job_id}",
-                    headers={
-                        "Client-Agent": "RoseChatAI:1.2:github.com/RoeunVathana/RoseChat",
-                        "User-Agent": "Mozilla/5.0",
-                    },
-                )
-                with urllib.request.urlopen(chk, timeout=10) as cr:
-                    cdata = json.loads(cr.read().decode("utf-8"))
-                    if cdata.get("done"):
-                        break
-            st_req = urllib.request.Request(
-                f"https://aihorde.net/api/v2/generate/status/{job_id}",
-                headers={
-                    "Client-Agent": "RoseChatAI:1.2:github.com/RoeunVathana/RoseChat",
-                    "User-Agent": "Mozilla/5.0",
-                },
+    # Tier 1D: Together AI FLUX.1 (if TOGETHER_API_KEY configured)
+    tog_key = os.getenv("TOGETHER_API_KEY", "").strip()
+    if tog_key:
+        try:
+            t_body = json.dumps({
+                "model": "black-forest-labs/FLUX.1-schnell",
+                "prompt": prompt,
+                "width": min(width, 1024),
+                "height": min(height, 1024),
+                "steps": 4,
+                "n": 1,
+                "response_format": "b64_json",
+            }).encode("utf-8")
+            t_req = urllib.request.Request(
+                "https://api.together.xyz/v1/images/generations",
+                data=t_body,
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {tog_key}"},
+                method="POST",
             )
-            with urllib.request.urlopen(st_req, timeout=15) as sr:
-                sdata = json.loads(sr.read().decode("utf-8"))
-                gens = sdata.get("generations") or []
-                if gens and gens[0].get("img"):
-                    img_val = gens[0]["img"]
-                    if img_val.startswith("http"):
-                        with urllib.request.urlopen(img_val, timeout=20) as ir:
-                            img_b = ir.read()
-                            ext = ".webp" if img_b[:4] == b"RIFF" else (".png" if img_b[:4] == b"\x89PNG" else ".jpg")
-                            return img_b, ext, "SDXL Diffusion"
-                    return _b64.b64decode(img_val), ".webp", "SDXL Diffusion"
-    except Exception as exc:
-        logger.warning("AI Horde SDXL fallback failed: %s", exc)
+            with urllib.request.urlopen(t_req, timeout=35) as resp:
+                t_data = json.loads(resp.read().decode("utf-8"))
+                items = t_data.get("data") or []
+                if items and items[0].get("b64_json"):
+                    return _b64.b64decode(items[0]["b64_json"]), ".png", "FLUX.1-Schnell HD (Together)"
+        except Exception as exc:
+            logger.warning("Together FLUX skipped: %s", exc)
 
-    raise RuntimeError("Could not reach image diffusion backend. Check your internet connection or configure GEMINI_API_KEY / OPENAI_API_KEY in .env.")
+    def _try_pollinations() -> Optional[tuple[bytes, str, str]]:
+        global _POLLINATIONS_COOLDOWN_UNTIL
+        poll_key = os.getenv("POLLINATIONS_API_KEY", "").strip()
+        now_ts = _time.time()
+        if not poll_key and now_ts < _POLLINATIONS_COOLDOWN_UNTIL:
+            return None
+        encoded_prompt = urllib.parse.quote(prompt[:420], safe="")
+        pw = min(max(width, 512), 1024)
+        ph = min(max(height, 512), 1024)
+        p_headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept": "image/jpeg,image/png,image/webp,*/*",
+        }
+        if poll_key:
+            p_headers["Authorization"] = f"Bearer {poll_key}"
+        for attempt_idx, (m_slug, eng_lbl) in enumerate([("flux", "RoseChatAI FLUX.1 HD"), ("flux", "RoseChatAI FLUX.1 HD"), ("turbo", "RoseChatAI Diffusion HD")]):
+            p_url = (
+                f"https://image.pollinations.ai/prompt/{encoded_prompt}"
+                f"?width={pw}&height={ph}&model={m_slug}&nologo=true&seed={use_seed + attempt_idx}"
+            )
+            try:
+                req = urllib.request.Request(p_url, headers=p_headers)
+                with urllib.request.urlopen(req, timeout=36) as resp:
+                    ct = (resp.headers.get("Content-Type") or "").lower()
+                    raw_bytes = resp.read()
+                    if resp.status == 200 and len(raw_bytes) > 6000 and ("image/" in ct or raw_bytes[:3] == b"\xff\xd8\xff" or raw_bytes[:4] == b"\x89PNG"):
+                        if not poll_key:
+                            _POLLINATIONS_COOLDOWN_UNTIL = _time.time() + 45.0
+                        ext = ".png" if raw_bytes[:4] == b"\x89PNG" else ".jpg"
+                        return raw_bytes, ext, eng_lbl
+            except _uerr.HTTPError as hexc:
+                err_raw = b""
+                try:
+                    err_raw = hexc.read()
+                except Exception:
+                    pass
+                is_img_err = err_raw[:3] == b"\xff\xd8\xff" or err_raw[:4] == b"\x89PNG"
+                err_body = "<binary image>" if is_img_err else err_raw.decode("utf-8", errors="ignore")[:140]
+                logger.warning("Pollinations %s attempt %d failed: HTTP %s %s", m_slug, attempt_idx + 1, hexc.code, err_body)
+                if hexc.code in (402, 429):
+                    m_retry = re.search(r"retry\s+after\s+(\d+)s", err_body, re.I)
+                    wait_s = int(m_retry.group(1)) + 1 if m_retry else 45
+                    _POLLINATIONS_COOLDOWN_UNTIL = _time.time() + min(wait_s, 50)
+                    break
+                if hexc.code in (500, 502, 503, 504):
+                    _time.sleep(2.2)
+                    continue
+                break
+            except Exception as exc:
+                logger.warning("Pollinations %s attempt %d failed: %s", m_slug, attempt_idx + 1, exc)
+                _time.sleep(1.8)
+        return None
+
+    # Tier 2A: Pollinations FLUX.1 HD (immediate if not in free-IP cooldown)
+    p_res = _try_pollinations()
+    if p_res is not None:
+        return p_res
+
+    # Tier 3: AI Horde Fast FLUX.1-Schnell (4-step k_euler) with strict queue-time guard
+    if max_horde_wait_sec > 0:
+        try:
+            if width > height:
+                hw, hh = 512, 320
+            elif height > width:
+                hw, hh = 320, 512
+            else:
+                hw, hh = 512, 512
+            h_headers = {
+                "Content-Type": "application/json",
+                "apikey": os.getenv("AIHORDE_API_KEY", "").strip() or "0000000000",
+                "Client-Agent": "RoseChatAI:1.3:github.com/RoeunVathana/RoseChat",
+                "User-Agent": "Mozilla/5.0",
+            }
+            h_body = json.dumps({
+                "prompt": f"{prompt} ### blurry, watermark, text, lowres, ugly",
+                "models": ["Flux.1-Schnell fp8 (Compact)"],
+                "params": {"width": hw, "height": hh, "steps": 4, "cfg_scale": 1.0, "sampler_name": "k_euler", "n": 1},
+                "nsfw": False,
+                "censor_nsfw": True,
+                "slow_workers": True,
+            }).encode("utf-8")
+            h_req = urllib.request.Request("https://aihorde.net/api/v2/generate/async", data=h_body, headers=h_headers, method="POST")
+            with urllib.request.urlopen(h_req, timeout=12) as resp:
+                job_id = json.loads(resp.read().decode("utf-8")).get("id")
+            if job_id:
+                t_start = _time.time()
+                done = False
+                checks = 0
+                while _time.time() - t_start < max_horde_wait_sec:
+                    _time.sleep(2.2)
+                    checks += 1
+                    chk = urllib.request.Request(f"https://aihorde.net/api/v2/generate/check/{job_id}", headers=h_headers)
+                    with urllib.request.urlopen(chk, timeout=10) as cr:
+                        cdata = json.loads(cr.read().decode("utf-8"))
+                    if cdata.get("done"):
+                        done = True
+                        break
+                    # Fast-abort if anonymous queue is heavily congested so we never hang
+                    if checks >= 2 and int(cdata.get("processing") or 0) == 0 and int(cdata.get("wait_time") or 0) > 65:
+                        logger.info("AI Horde queue busy (wait=%ss); switching to fast FLUX retry.", cdata.get("wait_time"))
+                        break
+                if done:
+                    st_req = urllib.request.Request(f"https://aihorde.net/api/v2/generate/status/{job_id}", headers=h_headers)
+                    with urllib.request.urlopen(st_req, timeout=12) as sr:
+                        sdata = json.loads(sr.read().decode("utf-8"))
+                    gens = sdata.get("generations") or []
+                    if gens and gens[0].get("img"):
+                        img_val = gens[0]["img"]
+                        used_m = gens[0].get("model") or "FLUX.1-Schnell"
+                        if img_val.startswith("http"):
+                            with urllib.request.urlopen(img_val, timeout=20) as ir:
+                                img_b = ir.read()
+                                ext = ".webp" if img_b[:4] == b"RIFF" else (".png" if img_b[:4] == b"\x89PNG" else ".jpg")
+                                return img_b, ext, f"RoseChatAI {used_m}"
+                        return _b64.b64decode(img_val), ".webp", f"RoseChatAI {used_m}"
+        except Exception as exc:
+            logger.warning("AI Horde FLUX fallback skipped: %s", exc)
+
+    # Tier 2B: If allowed, finish Pollinations free-tier cooldown smoothly and return crisp 1024px FLUX.1 HD!
+    if allow_cooldown_wait:
+        rem = _POLLINATIONS_COOLDOWN_UNTIL - _time.time()
+        if 0 < rem <= 48:
+            logger.info("Waiting %.1fs for Pollinations FLUX.1 HD free slot...", rem)
+            _time.sleep(rem + 0.5)
+            p_retry = _try_pollinations()
+            if p_retry is not None:
+                return p_retry
+
+    raise RuntimeError("Could not reach image diffusion backend. Check your internet connection or configure GEMINI_API_KEY / OPENAI_API_KEY / HF_TOKEN / POLLINATIONS_API_KEY in .env.")
 
 
 def _save_generated_media_file(prefix: str, raw_bytes: bytes, ext: str) -> str:
@@ -3799,6 +4042,64 @@ def _save_generated_media_file(prefix: str, raw_bytes: bytes, ext: str) -> str:
     fname = f"{prefix}_{uuid.uuid4().hex[:12]}{ext}"
     (GENERATED_MEDIA_DIR / fname).write_bytes(raw_bytes)
     return f"/media/generated/{fname}"
+
+
+async def _render_cinema_video_frames_async(
+    shots_list: List[Dict[str, str]],
+    vw: int,
+    vh: int,
+) -> List[Dict[str, Any]]:
+    """Render 4 HD cinema video scenes (parallel with cloud API key, or fast smart-cooldown zero-key mode)."""
+    import random as _vrand
+
+    base_seed = _vrand.randint(1000, 999999)
+    ready_frames: List[Dict[str, Any]] = []
+    if _has_unlimited_image_api():
+        for batch_start in (0, 2):
+            batch = shots_list[batch_start : batch_start + 2]
+            if not batch:
+                continue
+            tasks = [
+                asyncio.to_thread(_generate_real_image_sync, s["prompt"], vw, vh, base_seed + (batch_start + i) * 31, False, 14)
+                for i, s in enumerate(batch)
+            ]
+            batch_res = await asyncio.gather(*tasks, return_exceptions=True)
+            for i, res in enumerate(batch_res):
+                shot = batch[i]
+                if isinstance(res, tuple):
+                    b_img, b_ext, eng = res
+                    u = await asyncio.to_thread(_save_generated_media_file, f"vid_s{batch_start + i + 1}", b_img, b_ext)
+                    ready_frames.append({"url": u, "caption": shot["caption"], "motion": shot["motion"], "prompt": shot["prompt"], "engine": eng})
+        return ready_frames
+
+    rendered_urls: List[tuple[str, str]] = []
+    try:
+        b1, ext1, eng1 = await asyncio.to_thread(_generate_real_image_sync, shots_list[0]["prompt"], vw, vh, base_seed, True, 12)
+        u1 = await asyncio.to_thread(_save_generated_media_file, "vid_s1", b1, ext1)
+        rendered_urls.append((u1, eng1))
+    except Exception as exc1:
+        logger.warning("Video master scene 1 failed: %s", exc1)
+
+    if rendered_urls and len(shots_list) > 1:
+        try:
+            b2, ext2, eng2 = await asyncio.to_thread(_generate_real_image_sync, shots_list[1]["prompt"], vw, vh, base_seed + 37, False, 12)
+            u2 = await asyncio.to_thread(_save_generated_media_file, "vid_s2", b2, ext2)
+            rendered_urls.append((u2, eng2))
+        except Exception:
+            pass
+
+    if rendered_urls:
+        choreography = ["zoom-in", "pan-right", "dolly-up", "zoom-out"]
+        for idx_s, shot in enumerate(shots_list):
+            u_url, u_eng = rendered_urls[idx_s % len(rendered_urls)]
+            ready_frames.append({
+                "url": u_url,
+                "caption": shot["caption"],
+                "motion": shot.get("motion") or choreography[idx_s % len(choreography)],
+                "prompt": shot["prompt"],
+                "engine": u_eng,
+            })
+    return ready_frames
 
 
 # ============================================================================
@@ -4783,31 +5084,62 @@ async def chat_stream(
             yield sse_event({"type": "sources", "sources": public_sources})
 
         try:
-            # Fast Path 0A: Real Photorealistic AI Image Generation (Diffusion HD — replaces basic SVG shapes!)
+            # Fast Path 0A: Ultra Photorealistic AI Image Generation (FLUX.1 HD + Optional 2x Variations!)
             if active_tool == "image":
+                import random as _irand
                 width, height, ratio_label = _parse_media_dimensions(payload.message)
-                yield sse_event({"type": "progress", "step": 1, "total": 3, "label": "Enhancing prompt & visual composition..."})
+                variant_count = _parse_image_variant_count(payload.message)
+                yield sse_event({"type": "progress", "step": 1, "total": 3, "label": "Art Director: Crafting ultra-detailed FLUX.1 HD prompt..."})
                 palette_str = ", ".join(attached_palette) if attached_palette else None
                 clean_subj, enhanced_prompt = await _enhance_image_prompt(ai_client, active_model, payload.message, palette_str)
 
-                yield sse_event({"type": "progress", "step": 2, "total": 3, "label": f"Generating real photorealistic AI image ({width}×{height})..."})
+                gen_label = f"Rendering {variant_count} HD FLUX.1 variations ({width}×{height})..." if variant_count > 1 else f"Rendering photorealistic FLUX.1 HD image ({width}×{height})..."
+                yield sse_event({"type": "progress", "step": 2, "total": 3, "label": gen_label})
                 try:
-                    img_bytes, ext, engine_name = await asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height)
-                    yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving HD image to your Library..."})
-                    img_url = await asyncio.to_thread(_save_generated_media_file, "img", img_bytes, ext)
-
-                    img_meta = {
-                        "url": img_url,
-                        "prompt": clean_subj,
-                        "enhanced_prompt": enhanced_prompt,
-                        "width": width,
-                        "height": height,
-                        "ratio": ratio_label,
-                        "engine": engine_name,
-                    }
+                    base_img_seed = _irand.randint(1000, 999999)
+                    if variant_count > 1 and _has_unlimited_image_api():
+                        results = await asyncio.gather(
+                            asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height, base_img_seed),
+                            asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height, base_img_seed + 97),
+                            return_exceptions=True,
+                        )
+                        valid_results = [r for r in results if isinstance(r, tuple)]
+                        if not valid_results:
+                            raise RuntimeError("All parallel image variants failed.")
+                        yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving HD variations to your Library..."})
+                        variant_urls: List[str] = []
+                        engine_name = valid_results[0][2]
+                        for v_idx, (vb, vext, _veng) in enumerate(valid_results):
+                            v_url = await asyncio.to_thread(_save_generated_media_file, f"img_v{v_idx + 1}", vb, vext)
+                            variant_urls.append(v_url)
+                        img_meta: Dict[str, Any] = {
+                            "url": variant_urls[0],
+                            "variants": variant_urls,
+                            "prompt": clean_subj,
+                            "enhanced_prompt": enhanced_prompt,
+                            "width": width,
+                            "height": height,
+                            "ratio": ratio_label,
+                            "seed": base_img_seed,
+                            "engine": engine_name,
+                        }
+                    else:
+                        img_bytes, ext, engine_name = await asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height, base_img_seed, True, 18)
+                        yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving HD image to your Library..."})
+                        img_url = await asyncio.to_thread(_save_generated_media_file, "img", img_bytes, ext)
+                        img_meta = {
+                            "url": img_url,
+                            "prompt": clean_subj,
+                            "enhanced_prompt": enhanced_prompt,
+                            "width": width,
+                            "height": height,
+                            "ratio": ratio_label,
+                            "seed": base_img_seed,
+                            "engine": engine_name,
+                        }
                     reply_md = (
                         f"```rosechatai-image\n{json.dumps(img_meta, ensure_ascii=False)}\n```\n\n"
-                        f"**Generated with {engine_name}** ({width}×{height} • {ratio_label})\n\n"
+                        f"**Generated with {engine_name}** ({width}×{height} • {ratio_label} • Seed `{base_img_seed}`)\n\n"
                         f"> *{enhanced_prompt}*"
                     )
                 except Exception as img_exc:
@@ -4817,60 +5149,70 @@ async def chat_stream(
                 accumulated_chunks.append(reply_md)
                 yield sse_event({"type": "delta", "content": reply_md})
 
-            # Fast Path 0B: Real Multi-Scene Cinematic AI Video Generation (3 AI Keyframes + 60fps Cinema Engine!)
+            # Fast Path 0B: Ultra Cinema AI Video Engine (Cloud Veo 2/Wan 2.1 MP4 OR 4-Scene FLUX.1 60fps Studio!)
             elif active_tool == "video":
                 width, height, ratio_label = _parse_media_dimensions(payload.message)
-                # Keep video keyframes snappy & crisp
-                vw, vh = (768, 432) if ratio_label == "16:9" else ((448, 768) if ratio_label == "9:16" else (640, 640))
+                vw, vh = (1024, 576) if ratio_label in {"16:9", "21:9"} else ((576, 1024) if ratio_label == "9:16" else (1024, 1024))
 
-                yield sse_event({"type": "progress", "step": 1, "total": 5, "label": "AI Director: Scripting 3 cinematic storyboard shots..."})
+                yield sse_event({"type": "progress", "step": 1, "total": 5, "label": "AI Film Director: Crafting visual bible & 4 cinematic scenes..."})
                 board = await _direct_video_storyboard(ai_client, active_model, payload.message)
 
-                import random as _vrand
-                base_seed = _vrand.randint(1000, 999999)
-                ready_frames: List[Dict[str, Any]] = []
-                for idx_s, shot in enumerate(board["shots"][:3]):
+                # Optional Tier 1: Real Native Cloud MP4 Video (Google Veo 2 / Fal.ai Wan 2.1 when keys configured)
+                native_video = None
+                if os.getenv("FAL_KEY", "").strip() or (os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip()):
+                    yield sse_event({"type": "progress", "step": 2, "total": 5, "label": "Checking native Cloud AI Video (Veo 2 / Wan 2.1)..."})
+                    native_video = await asyncio.to_thread(_generate_native_cloud_video_sync, board["shots"][0]["prompt"], ratio_label)
+
+                if native_video is not None:
+                    mp4_bytes, mp4_ext, mp4_eng = native_video
+                    yield sse_event({"type": "progress", "step": 5, "total": 5, "label": f"Saving native MP4 video from {mp4_eng}..."})
+                    mp4_url = await asyncio.to_thread(_save_generated_media_file, "vid_native", mp4_bytes, mp4_ext)
+                    video_payload: Dict[str, Any] = {
+                        "title": board["title"],
+                        "native_mp4_url": mp4_url,
+                        "engine": mp4_eng,
+                        "fx": board["fx"],
+                        "grade": board.get("grade", "cinema"),
+                        "mood": board.get("mood", "epic"),
+                        "width": vw,
+                        "height": vh,
+                        "ratio": ratio_label,
+                        "frames": [],
+                    }
+                    reply_md = (
+                        f"```rosechatai-video\n{json.dumps(video_payload, ensure_ascii=False)}\n```\n\n"
+                        f"**Native AI Video Ready — {board['title']}** ({mp4_eng} • {ratio_label} MP4)"
+                    )
+                else:
+                    shots_list = board["shots"][:4]
                     yield sse_event({
                         "type": "progress",
-                        "step": idx_s + 2,
+                        "step": 3,
                         "total": 5,
-                        "label": f"Rendering AI Cinema Scene {idx_s + 1}/3: {shot['caption']}...",
+                        "label": f"Rendering FLUX.1 HD Cinema Scenes ({vw}×{vh})...",
                     })
-                    if idx_s > 0:
-                        await asyncio.sleep(3.2)
-                    try:
-                        b_img, b_ext, eng = await asyncio.to_thread(
-                            _generate_real_image_sync, shot["prompt"], vw, vh, base_seed + idx_s * 17
-                        )
-                        u = await asyncio.to_thread(_save_generated_media_file, f"vid_s{idx_s + 1}", b_img, b_ext)
-                        ready_frames.append({
-                            "url": u,
-                            "caption": shot["caption"],
-                            "motion": shot["motion"],
-                            "prompt": shot["prompt"],
-                            "engine": eng,
-                        })
-                    except Exception as shot_exc:
-                        logger.warning("Video scene %d skipped: %s", idx_s + 1, shot_exc)
+                    ready_frames = await _render_cinema_video_frames_async(shots_list, vw, vh)
 
-                if not ready_frames:
-                    raise RuntimeError("Could not render AI video scenes right now. Please try again in a moment or add GEMINI_API_KEY / OPENAI_API_KEY in .env.")
+                    if not ready_frames:
+                        raise RuntimeError("Could not render AI video scenes right now. Please try again in a moment or add GEMINI_API_KEY / OPENAI_API_KEY / HF_TOKEN / POLLINATIONS_API_KEY in .env.")
 
-                yield sse_event({"type": "progress", "step": 5, "total": 5, "label": "Assembling 60fps Cinema Video Player & .webm exporter..."})
-                video_payload = {
-                    "title": board["title"],
-                    "fx": board["fx"],
-                    "width": vw,
-                    "height": vh,
-                    "ratio": ratio_label,
-                    "duration_sec": len(ready_frames) * 3.2,
-                    "frames": ready_frames,
-                }
-                reply_md = (
-                    f"```rosechatai-video\n{json.dumps(video_payload, ensure_ascii=False)}\n```\n\n"
-                    f"**Cinema AI Video Ready — {board['title']}** ({len(ready_frames)} AI-directed scenes • 60fps • {ratio_label})\n\n"
-                    + "\n".join(f"- **Shot {i + 1}:** {f['caption']}" for i, f in enumerate(ready_frames))
-                )
+                    yield sse_event({"type": "progress", "step": 5, "total": 5, "label": "Mastering 60fps Cinema Engine, Color Grade & Synth Audio..."})
+                    video_payload = {
+                        "title": board["title"],
+                        "fx": board["fx"],
+                        "grade": board.get("grade", "cinema"),
+                        "mood": board.get("mood", "epic"),
+                        "width": vw,
+                        "height": vh,
+                        "ratio": ratio_label,
+                        "duration_sec": round(len(ready_frames) * 3.4, 1),
+                        "frames": ready_frames,
+                    }
+                    reply_md = (
+                        f"```rosechatai-video\n{json.dumps(video_payload, ensure_ascii=False)}\n```\n\n"
+                        f"**Ultra Cinema AI Video Ready — {board['title']}** ({len(ready_frames)} FLUX.1 HD scenes • 60fps • {vw}×{vh} • {ratio_label})\n\n"
+                        + "\n".join(f"- **Shot {i + 1} ({f.get('motion', 'zoom-in')}):** {f['caption']}" for i, f in enumerate(ready_frames))
+                    )
                 accumulated_chunks.append(reply_md)
                 yield sse_event({"type": "delta", "content": reply_md})
 

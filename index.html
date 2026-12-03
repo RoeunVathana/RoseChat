@@ -12226,35 +12226,102 @@ ${S_CLOSE}`;
       }
 
       function mountCinemaVideoPlayer(containerEl, videoMeta) {
+        // Tier 1 Native MP4 Cloud AI Video (Google Veo 2 / Fal.ai Wan 2.1)
+        if (videoMeta && videoMeta.native_mp4_url) {
+          const mp4Card = document.createElement('div');
+          mp4Card.className = 'cinema-video-card';
+          mp4Card.innerHTML = `
+            <div class="workspace-topbar">
+              <div class="workspace-title-group">
+                <span>&#127916; ${escapeHtml(videoMeta.title || 'AI Native Video')}</span>
+                <span class="workspace-count-badge">${escapeHtml(videoMeta.engine || 'Cloud AI Video')} &bull; MP4</span>
+              </div>
+              <div class="workspace-controls">
+                <a class="btn-download-zip" href="${escapeHtml(videoMeta.native_mp4_url)}" download="${escapeHtml((videoMeta.title || 'rosechatai-video').toLowerCase().replace(/[^a-z0-9]+/g, '-'))}.mp4">&#11015; Download MP4</a>
+              </div>
+            </div>
+            <div class="cinema-canvas-wrap">
+              <video src="${escapeHtml(videoMeta.native_mp4_url)}" controls autoplay loop playsinline style="width:100%;max-height:540px;display:block;background:#07070C;border-radius:10px;"></video>
+            </div>
+          `;
+          containerEl.appendChild(mp4Card);
+          return;
+        }
+
         const frames = Array.isArray(videoMeta.frames) ? videoMeta.frames : [];
         if (!frames.length) return;
-        const vw = Number(videoMeta.width) || 800;
-        const vh = Number(videoMeta.height) || 450;
-        const shotDuration = 3.2;
-        const totalDuration = Math.max(3.2, frames.length * shotDuration);
+        const vw = Number(videoMeta.width) || 1024;
+        const vh = Number(videoMeta.height) || 576;
+        const shotDuration = 3.4;
+        const totalDuration = Math.max(3.4, frames.length * shotDuration);
+
+        let activeFx = videoMeta.fx || 'sparkles';
+        let activeGrade = videoMeta.grade || 'cinema';
+        const activeMood = videoMeta.mood || 'epic';
+        let speedMult = 1.0;
+        let showBars = false;
+        let showCaptions = true;
+        let soundOn = false;
+
+        const GRADE_FILTERS = {
+          original: 'none',
+          cinema: 'contrast(1.09) saturate(1.16) brightness(0.99)',
+          cyberpunk: 'contrast(1.16) saturate(1.42) hue-rotate(-6deg)',
+          golden: 'contrast(1.06) saturate(1.22) sepia(0.18) brightness(1.03)',
+          noir: 'grayscale(1) contrast(1.28) brightness(0.96)',
+          anime: 'contrast(1.12) saturate(1.48) brightness(1.04)',
+        };
 
         const card = document.createElement('div');
         card.className = 'cinema-video-card';
         card.innerHTML = `
-          <div class="workspace-topbar">
+          <div class="workspace-topbar" style="flex-wrap:wrap;gap:8px;">
             <div class="workspace-title-group">
-              <span>&#127916; ${escapeHtml(videoMeta.title || 'Cinema AI Video')}</span>
-              <span class="workspace-count-badge">${frames.length} AI Scenes &bull; 60fps</span>
+              <span>&#127916; ${escapeHtml(videoMeta.title || 'Ultra Cinema AI Video')}</span>
+              <span class="workspace-count-badge">${frames.length} FLUX HD Scenes &bull; 60fps &bull; ${vw}&times;${vh}</span>
             </div>
-            <div class="workspace-controls">
+            <div class="workspace-controls" style="flex-wrap:wrap;">
+              <button type="button" class="code-copy-btn" data-vid-sound title="Toggle procedural cinematic soundtrack">&#128263; Sound</button>
+              <button type="button" class="code-copy-btn" data-vid-bars title="Toggle 2.35:1 Cinema Letterbox Bars">&#127909; Bars</button>
+              <button type="button" class="code-copy-btn" data-vid-cc title="Toggle scene captions">CC On</button>
+              <button type="button" class="code-copy-btn" data-vid-regen title="Regenerate video">&#128260; Regen</button>
               <button type="button" class="code-copy-btn" data-vid-fs>Fullscreen</button>
-              <button type="button" class="btn-download-zip" data-vid-dl>&#11015; Download Video (.webm)</button>
+              <button type="button" class="btn-download-zip" data-vid-dl>&#11015; Export HD (.webm)</button>
             </div>
           </div>
           <div class="cinema-canvas-wrap">
             <canvas width="${vw}" height="${vh}"></canvas>
           </div>
-          <div class="cinema-controls-bar">
+          <div class="cinema-controls-bar" style="flex-wrap:wrap;gap:8px;">
             <button type="button" class="code-copy-btn" data-vid-play style="min-width: 72px;">&#9208; Pause</button>
-            <div class="cinema-timeline-track" data-vid-track title="Seek timeline">
+            <div class="cinema-timeline-track" data-vid-track title="Seek timeline" style="min-width:120px;">
               <div class="cinema-timeline-fill" data-vid-fill></div>
             </div>
-            <span data-vid-time style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #CBD5E1;">00:00 / 00:0${Math.round(totalDuration)}</span>
+            <span data-vid-time style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #CBD5E1;">00:00 / 00:${String(Math.round(totalDuration)).padStart(2, '0')}</span>
+            <select data-vid-grade title="Color Grade" style="height:28px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:#161926;color:#E2E8F0;font-size:11.5px;padding:0 7px;cursor:pointer;">
+              <option value="original">Grade: Original</option>
+              <option value="cinema">Grade: Cinema</option>
+              <option value="cyberpunk">Grade: Cyberpunk</option>
+              <option value="golden">Grade: Golden Hour</option>
+              <option value="anime">Grade: Anime Vivid</option>
+              <option value="noir">Grade: Film Noir</option>
+            </select>
+            <select data-vid-fx title="Atmospheric FX" style="height:28px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:#161926;color:#E2E8F0;font-size:11.5px;padding:0 7px;cursor:pointer;">
+              <option value="sparkles">FX: Sparkles</option>
+              <option value="neon_rain">FX: Neon Rain</option>
+              <option value="golden_dust">FX: Golden Dust</option>
+              <option value="fire_embers">FX: Fire Embers</option>
+              <option value="starfield_warp">FX: Starfield Warp</option>
+              <option value="sakura_petals">FX: Sakura Petals</option>
+              <option value="snow">FX: Snowfall</option>
+              <option value="confetti">FX: Confetti</option>
+            </select>
+            <select data-vid-speed title="Playback Speed" style="height:28px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:#161926;color:#E2E8F0;font-size:11.5px;padding:0 6px;cursor:pointer;">
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+            </select>
           </div>
           <div class="cinema-shot-pills">
             ${frames.map((fr, idx) => `
@@ -12275,7 +12342,17 @@ ${S_CLOSE}`;
         const timeEl = card.querySelector('[data-vid-time]');
         const dlBtn = card.querySelector('[data-vid-dl]');
         const fsBtn = card.querySelector('[data-vid-fs]');
+        const soundBtn = card.querySelector('[data-vid-sound]');
+        const barsBtn = card.querySelector('[data-vid-bars]');
+        const ccBtn = card.querySelector('[data-vid-cc]');
+        const regenBtn = card.querySelector('[data-vid-regen]');
+        const gradeSel = card.querySelector('[data-vid-grade]');
+        const fxSel = card.querySelector('[data-vid-fx]');
+        const speedSel = card.querySelector('[data-vid-speed]');
         const shotBtns = Array.from(card.querySelectorAll('[data-shot-idx]'));
+
+        gradeSel.value = GRADE_FILTERS[activeGrade] ? activeGrade : 'cinema';
+        fxSel.value = activeFx;
 
         const loadedImgs = frames.map((fr) => {
           const im = new Image();
@@ -12284,53 +12361,130 @@ ${S_CLOSE}`;
           return im;
         });
 
-        // Build subtle atmospheric particles matched to videoMeta.fx
-        const fxType = videoMeta.fx || 'sparkles';
-        const particles = Array.from({ length: 42 }, () => ({
-          x: Math.random() * vw,
-          y: Math.random() * vh,
-          vx: fxType === 'neon_rain' ? -1.4 : (Math.random() - 0.5) * 0.6,
-          vy: fxType === 'neon_rain' ? 7 + Math.random() * 5 : (fxType === 'snow' ? 0.8 + Math.random() * 1.4 : -0.35 - Math.random() * 0.6),
-          r: fxType === 'confetti' ? 3 + Math.random() * 4 : 1.2 + Math.random() * 2.8,
-          a: 0.25 + Math.random() * 0.55,
-          hue: fxType === 'neon_rain' ? (Math.random() > 0.5 ? '#38BDF8' : '#EC4899')
-            : fxType === 'golden_dust' ? '#FDE68A'
-            : fxType === 'confetti' ? ['#F472B6', '#38BDF8', '#FACC15', '#4ADE80', '#A78BFA'][Math.floor(Math.random() * 5)]
-            : '#FFFFFF',
-        }));
+        function buildParticles(fx) {
+          const count = fx === 'starfield_warp' ? 70 : (fx === 'neon_rain' ? 60 : 52);
+          return Array.from({ length: count }, () => ({
+            x: Math.random() * vw,
+            y: Math.random() * vh,
+            vx: fx === 'neon_rain' ? -1.8 : fx === 'sakura_petals' ? 0.9 + Math.random() * 1.1 : fx === 'fire_embers' ? (Math.random() - 0.5) * 1.2 : (Math.random() - 0.5) * 0.7,
+            vy: fx === 'neon_rain' ? 9 + Math.random() * 6 : fx === 'fire_embers' ? -1.4 - Math.random() * 2.2 : fx === 'snow' || fx === 'sakura_petals' ? 1.0 + Math.random() * 1.6 : -0.35 - Math.random() * 0.6,
+            r: fx === 'confetti' ? 3.5 + Math.random() * 4.5 : fx === 'sakura_petals' ? 3.2 + Math.random() * 3.8 : 1.3 + Math.random() * 3.0,
+            a: 0.30 + Math.random() * 0.60,
+            ang: Math.random() * Math.PI * 2,
+            spin: (Math.random() - 0.5) * 0.08,
+            hue: fx === 'neon_rain' ? (Math.random() > 0.5 ? '#38BDF8' : '#EC4899')
+              : fx === 'golden_dust' ? '#FDE68A'
+              : fx === 'fire_embers' ? (Math.random() > 0.4 ? '#FB923C' : '#F43F5E')
+              : fx === 'sakura_petals' ? (Math.random() > 0.5 ? '#FBCFE8' : '#F472B6')
+              : fx === 'confetti' ? ['#F472B6', '#38BDF8', '#FACC15', '#4ADE80', '#A78BFA'][Math.floor(Math.random() * 5)]
+              : '#FFFFFF',
+          }));
+        }
+        let particles = buildParticles(activeFx);
+
+        // Procedural Web Audio API Cinematic Synth Score
+        let audioCtx = null;
+        let audioMaster = null;
+        let audioDest = null;
+        let audioOscs = [];
+
+        function stopCinemaAudio() {
+          audioOscs.forEach((o) => { try { o.stop(); } catch {} });
+          audioOscs = [];
+          if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; audioMaster = null; audioDest = null; }
+        }
+
+        function startCinemaAudio() {
+          stopCinemaAudio();
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+          audioMaster = audioCtx.createGain();
+          audioMaster.gain.value = 0.09;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = activeMood === 'synthwave' ? 920 : 640;
+          filter.connect(audioMaster);
+          audioMaster.connect(audioCtx.destination);
+          audioDest = audioCtx.createMediaStreamDestination ? audioCtx.createMediaStreamDestination() : null;
+          if (audioDest) audioMaster.connect(audioDest);
+
+          const chords = {
+            epic: [110, 164.81, 220, 261.63],
+            synthwave: [130.81, 196.0, 246.94, 329.63],
+            magical: [174.61, 220.0, 261.63, 392.0],
+            calm: [146.83, 220.0, 293.66, 369.99],
+            ambient: [98.0, 146.83, 196.0, 293.66],
+          };
+          const freqs = chords[activeMood] || chords.epic;
+          freqs.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = f;
+            osc.detune.value = (idx - 1.5) * 6;
+            const g = audioCtx.createGain();
+            g.gain.value = idx === 0 ? 0.42 : 0.22;
+            osc.connect(g);
+            g.connect(filter);
+            osc.start();
+            audioOscs.push(osc);
+          });
+          return audioDest;
+        }
 
         let playing = true;
         let elapsed = 0;
         let lastTs = performance.now();
-        let rafId = null;
+
+        function easeInOutSine(t) {
+          return -(Math.cos(Math.PI * Math.max(0, Math.min(1, t))) - 1) / 2;
+        }
 
         function drawFrameAt(img, motion, localT, alpha) {
           if (!img || !img.complete || img.naturalWidth === 0) return;
           ctx.save();
           ctx.globalAlpha = alpha;
+          ctx.filter = GRADE_FILTERS[activeGrade] || 'none';
+          const eT = easeInOutSine(localT);
           const baseScale = Math.max(vw / img.naturalWidth, vh / img.naturalHeight);
-          let scale = baseScale * 1.08;
+          let scale = baseScale * 1.10;
           let offsetX = 0;
           let offsetY = 0;
+          let rot = 0;
           if (motion === 'zoom-in') {
-            scale = baseScale * (1.02 + localT * 0.14);
+            scale = baseScale * (1.02 + eT * 0.16);
           } else if (motion === 'zoom-out') {
-            scale = baseScale * (1.16 - localT * 0.13);
+            scale = baseScale * (1.18 - eT * 0.15);
+          } else if (motion === 'pan-left') {
+            scale = baseScale * 1.14;
+            offsetX = (eT - 0.5) * vw * 0.09;
+          } else if (motion === 'dolly-up') {
+            scale = baseScale * (1.08 + eT * 0.08);
+            offsetY = (0.5 - eT) * vh * 0.08;
+          } else if (motion === 'ken-burns-tilt') {
+            scale = baseScale * (1.06 + eT * 0.12);
+            offsetX = (eT - 0.5) * -vw * 0.05;
+            rot = (eT - 0.5) * 0.025;
           } else {
-            scale = baseScale * 1.12;
-            offsetX = (localT - 0.5) * -vw * 0.08;
+            scale = baseScale * 1.14;
+            offsetX = (eT - 0.5) * -vw * 0.09;
           }
           const dw = img.naturalWidth * scale;
           const dh = img.naturalHeight * scale;
-          ctx.drawImage(img, (vw - dw) / 2 + offsetX, (vh - dh) / 2 + offsetY, dw, dh);
+          ctx.translate(vw / 2 + offsetX, vh / 2 + offsetY);
+          if (rot) ctx.rotate(rot);
+          ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
           ctx.restore();
         }
 
         function renderCinemaFrame(now) {
-          if (!document.body.contains(canvas)) return;
+          if (!document.body.contains(canvas)) {
+            stopCinemaAudio();
+            return;
+          }
           const dt = Math.min(0.05, (now - lastTs) / 1000);
           lastTs = now;
-          if (playing) elapsed = (elapsed + dt) % totalDuration;
+          if (playing) elapsed = (elapsed + dt * speedMult) % totalDuration;
 
           ctx.fillStyle = '#07070C';
           ctx.fillRect(0, 0, vw, vh);
@@ -12339,36 +12493,64 @@ ${S_CLOSE}`;
           const nextIdx = (shotIdx + 1) % frames.length;
           const localSec = elapsed - shotIdx * shotDuration;
           const localT = Math.max(0, Math.min(1, localSec / shotDuration));
-          const fadeWindow = 0.65;
+          const fadeWindow = 0.72;
 
           drawFrameAt(loadedImgs[shotIdx], frames[shotIdx].motion || 'zoom-in', localT, 1);
           if (localSec > shotDuration - fadeWindow && frames.length > 1) {
-            const blend = (localSec - (shotDuration - fadeWindow)) / fadeWindow;
+            const blend = easeInOutSine((localSec - (shotDuration - fadeWindow)) / fadeWindow);
             drawFrameAt(loadedImgs[nextIdx], frames[nextIdx].motion || 'pan-right', 0, blend);
+            // Cinematic Anamorphic Light-Leak Transition Flare
+            const flareAlpha = Math.sin(blend * Math.PI) * 0.24;
+            if (flareAlpha > 0.01) {
+              const fg = ctx.createRadialGradient(vw * (0.2 + blend * 0.6), vh * 0.45, 10, vw * 0.5, vh * 0.5, vw * 0.65);
+              fg.addColorStop(0, `rgba(255, 190, 120, ${flareAlpha.toFixed(3)})`);
+              fg.addColorStop(0.45, `rgba(244, 63, 94, ${(flareAlpha * 0.55).toFixed(3)})`);
+              fg.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = fg;
+              ctx.fillRect(0, 0, vw, vh);
+            }
           }
 
-          // Atmospheric FX layer
+          // Volumetric Atmospheric FX Layer (8 Modes)
           ctx.save();
           for (const p of particles) {
             if (playing) {
-              p.x += p.vx;
-              p.y += p.vy;
-              if (p.y > vh + 10) { p.y = -10; p.x = Math.random() * vw; }
-              if (p.y < -10) { p.y = vh + 10; p.x = Math.random() * vw; }
-              if (p.x < -10) p.x = vw + 10;
-              if (p.x > vw + 10) p.x = -10;
+              if (activeFx === 'starfield_warp') {
+                const dx = p.x - vw / 2;
+                const dy = p.y - vh / 2;
+                p.x += dx * 0.018 * speedMult;
+                p.y += dy * 0.018 * speedMult;
+                if (p.x < 0 || p.x > vw || p.y < 0 || p.y > vh) {
+                  p.x = vw / 2 + (Math.random() - 0.5) * vw * 0.35;
+                  p.y = vh / 2 + (Math.random() - 0.5) * vh * 0.35;
+                }
+              } else {
+                p.x += p.vx * speedMult;
+                p.y += p.vy * speedMult;
+                p.ang += p.spin * speedMult;
+                if (p.y > vh + 12) { p.y = -12; p.x = Math.random() * vw; }
+                if (p.y < -12) { p.y = vh + 12; p.x = Math.random() * vw; }
+                if (p.x < -12) p.x = vw + 12;
+                if (p.x > vw + 12) p.x = -12;
+              }
             }
             ctx.globalAlpha = p.a;
             ctx.fillStyle = p.hue;
             ctx.strokeStyle = p.hue;
-            if (fxType === 'neon_rain') {
-              ctx.lineWidth = 1.4;
+            if (activeFx === 'neon_rain') {
+              ctx.lineWidth = 1.6;
               ctx.beginPath();
               ctx.moveTo(p.x, p.y);
-              ctx.lineTo(p.x - 3, p.y + 13);
+              ctx.lineTo(p.x - 4, p.y + 16);
               ctx.stroke();
-            } else if (fxType === 'confetti') {
-              ctx.fillRect(p.x, p.y, p.r * 1.8, p.r * 0.9);
+            } else if (activeFx === 'confetti' || activeFx === 'sakura_petals') {
+              ctx.save();
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.ang);
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * 1.4, p.r * 0.72, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
             } else {
               ctx.beginPath();
               ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -12377,39 +12559,73 @@ ${S_CLOSE}`;
           }
           ctx.restore();
 
+          // Optional 2.35:1 Anamorphic Cinema Letterbox Bars
+          const barH = showBars ? Math.round(vh * 0.115) : 0;
+          if (barH > 0) {
+            ctx.fillStyle = '#040407';
+            ctx.fillRect(0, 0, vw, barH);
+            ctx.fillRect(0, vh - barH, vw, barH);
+          }
+
           // Subtle cinema vignette + bottom shot caption
           const vig = ctx.createLinearGradient(0, vh * 0.68, 0, vh);
           vig.addColorStop(0, 'rgba(0,0,0,0)');
-          vig.addColorStop(1, 'rgba(0,0,0,0.68)');
+          vig.addColorStop(1, 'rgba(0,0,0,0.70)');
           ctx.fillStyle = vig;
           ctx.fillRect(0, vh * 0.68, vw, vh * 0.32);
 
           const cap = frames[shotIdx].caption || '';
-          if (cap) {
+          if (showCaptions && cap) {
             ctx.save();
-            ctx.font = '600 15px Inter, system-ui, sans-serif';
-            ctx.fillStyle = 'rgba(255,255,255,0.92)';
-            ctx.shadowColor = 'rgba(0,0,0,0.85)';
-            ctx.shadowBlur = 8;
-            ctx.fillText(cap, 20, vh - 18);
+            ctx.font = '600 17px Inter, system-ui, sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.shadowColor = 'rgba(0,0,0,0.90)';
+            ctx.shadowBlur = 10;
+            ctx.fillText(cap, 24, vh - (barH > 0 ? barH + 16 : 22));
             ctx.restore();
           }
 
-          // Sync UI controls
           fillEl.style.width = `${(elapsed / totalDuration) * 100}%`;
           const curS = String(Math.floor(elapsed)).padStart(2, '0');
           const totS = String(Math.round(totalDuration)).padStart(2, '0');
           timeEl.textContent = `00:${curS} / 00:${totS}`;
           shotBtns.forEach((b, i) => b.classList.toggle('active', i === shotIdx));
 
-          rafId = requestAnimationFrame(renderCinemaFrame);
+          requestAnimationFrame(renderCinemaFrame);
         }
-        rafId = requestAnimationFrame(renderCinemaFrame);
+        requestAnimationFrame(renderCinemaFrame);
 
         playBtn.addEventListener('click', () => {
           playing = !playing;
           playBtn.innerHTML = playing ? '&#9208; Pause' : '&#9654; Play';
           lastTs = performance.now();
+          if (!playing && soundOn) { stopCinemaAudio(); soundOn = false; soundBtn.innerHTML = '&#128263; Sound'; }
+        });
+        soundBtn.addEventListener('click', () => {
+          soundOn = !soundOn;
+          if (soundOn) {
+            startCinemaAudio();
+            soundBtn.innerHTML = '&#128266; Sound On';
+          } else {
+            stopCinemaAudio();
+            soundBtn.innerHTML = '&#128263; Sound';
+          }
+        });
+        barsBtn.addEventListener('click', () => {
+          showBars = !showBars;
+          barsBtn.innerHTML = showBars ? '&#127909; Bars On' : '&#127909; Bars';
+        });
+        ccBtn.addEventListener('click', () => {
+          showCaptions = !showCaptions;
+          ccBtn.textContent = showCaptions ? 'CC On' : 'CC Off';
+        });
+        gradeSel.addEventListener('change', () => { activeGrade = gradeSel.value; });
+        fxSel.addEventListener('change', () => { activeFx = fxSel.value; particles = buildParticles(activeFx); });
+        speedSel.addEventListener('change', () => { speedMult = Number(speedSel.value) || 1.0; });
+        regenBtn.addEventListener('click', () => {
+          state.activeTool = 'video';
+          renderComposerContextBar();
+          sendMessage(`Create video: ${videoMeta.title || 'Cinematic AI film'}\nOrientation: ${videoMeta.ratio || '16:9'}\nMotion FX: ${activeFx}\nColor Grade: ${activeGrade}`);
         });
         trackEl.addEventListener('click', (e) => {
           const rect = trackEl.getBoundingClientRect();
@@ -12430,13 +12646,17 @@ ${S_CLOSE}`;
             return;
           }
           dlBtn.disabled = true;
-          dlBtn.textContent = 'Recording video...';
+          dlBtn.textContent = 'Mastering HD Video...';
           elapsed = 0;
           playing = true;
           playBtn.innerHTML = '&#9208; Pause';
-          const stream = canvas.captureStream(30);
+          const videoStream = canvas.captureStream(60);
+          let combinedStream = videoStream;
+          if (soundOn && audioDest && audioDest.stream) {
+            combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDest.stream.getAudioTracks()]);
+          }
           const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-          const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4500000 });
+          const rec = new MediaRecorder(combinedStream, { mimeType: mime, videoBitsPerSecond: 8000000 });
           const chunks = [];
           rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
           rec.onstop = () => {
@@ -12444,11 +12664,11 @@ ${S_CLOSE}`;
             const safe = (videoMeta.title || 'rosechatai-video').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rosechatai-video';
             triggerBlobDownload(blob, `${safe}.webm`);
             dlBtn.disabled = false;
-            dlBtn.innerHTML = '&#11015; Download Video (.webm)';
-            showToast(`Downloaded ${safe}.webm!`, 'success');
+            dlBtn.innerHTML = '&#11015; Export HD (.webm)';
+            showToast(`Exported HD ${safe}.webm (60fps)!`, 'success');
           };
           rec.start();
-          setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, Math.round(totalDuration * 1000) + 150);
+          setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, Math.round((totalDuration / speedMult) * 1000) + 180);
         });
       }
 
@@ -12458,48 +12678,72 @@ ${S_CLOSE}`;
         let renderedImageOnly = false;
         const mdEl = footerEl.parentElement?.querySelector('.markdown-body');
 
-        // 0A. Real Photorealistic Diffusion Image Card (```rosechatai-image {...}```)
+        // 0A. Ultra Photorealistic FLUX.1 HD Image Card (Single or 2x Multi-Variant Gallery!)
         const realImgBlockMatch = typeof rawContent === 'string'
           ? rawContent.match(/```rosechatai-image\s*([\s\S]*?)```/i)
           : null;
         if (realImgBlockMatch) {
           try {
             const meta = JSON.parse(realImgBlockMatch[1]);
-            if (meta && meta.url) {
+            const imgUrls = Array.isArray(meta?.variants) && meta.variants.length > 0 ? meta.variants : (meta?.url ? [meta.url] : []);
+            if (meta && imgUrls.length > 0) {
               if (mdEl) {
                 mdEl.querySelectorAll('.code-block-wrapper').forEach((wrap) => {
-                  if ((wrap.textContent || '').includes(meta.url)) wrap.classList.add('svg-source-hidden');
+                  if ((wrap.textContent || '').includes(imgUrls[0])) wrap.classList.add('svg-source-hidden');
                 });
               }
               const imgCard = document.createElement('div');
               imgCard.className = 'generated-image-card';
+              const stageHtml = imgUrls.length > 1
+                ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:10px;">
+                    ${imgUrls.map((u, idx) => `
+                      <div style="position:relative;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:#090A12;">
+                        <img class="real-ai-photo" data-variant-url="${escapeHtml(u)}" src="${escapeHtml(u)}" alt="Variation ${idx + 1}" style="width:100%;display:block;cursor:zoom-in;" />
+                        <span style="position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(9,10,18,0.78);color:#F8FAFC;border:1px solid rgba(255,255,255,0.16);">V${idx + 1}</span>
+                      </div>
+                    `).join('')}
+                  </div>`
+                : `<div class="generated-image-stage">
+                    <img class="real-ai-photo" data-variant-url="${escapeHtml(imgUrls[0])}" src="${escapeHtml(imgUrls[0])}" alt="${escapeHtml(meta.prompt || 'Generated AI Image')}" />
+                  </div>`;
               imgCard.innerHTML = `
-                <div class="workspace-topbar">
+                <div class="workspace-topbar" style="flex-wrap:wrap;gap:8px;">
                   <div class="workspace-title-group">
-                    <span>&#127912; ${escapeHtml(meta.engine || 'RoseChatAI Diffusion HD')}</span>
-                    <span class="workspace-count-badge">${meta.width || 960}&times;${meta.height || 540}</span>
+                    <span>&#127912; ${escapeHtml(meta.engine || 'RoseChatAI FLUX.1 HD')}</span>
+                    <span class="workspace-count-badge">${meta.width || 1024}&times;${meta.height || 576}${imgUrls.length > 1 ? ` &bull; ${imgUrls.length} Variations` : ''}</span>
                   </div>
-                  <div class="workspace-controls">
+                  <div class="workspace-controls" style="flex-wrap:wrap;">
                     <button type="button" class="code-copy-btn" data-img-animate>&#127916; Animate to Video</button>
+                    <button type="button" class="code-copy-btn" data-img-vars>&#10024; 2x Variations</button>
+                    <button type="button" class="code-copy-btn" data-img-copy>&#128203; Copy Prompt</button>
                     <button type="button" class="code-copy-btn" data-img-regen>&#128260; Regenerate</button>
                     <button type="button" class="btn-download-zip" data-img-dl>&#11015; Download HD</button>
                   </div>
                 </div>
-                <div class="generated-image-stage">
-                  <img class="real-ai-photo" src="${escapeHtml(meta.url)}" alt="${escapeHtml(meta.prompt || 'Generated AI Image')}" />
-                </div>
+                ${stageHtml}
               `;
-              const photoEl = imgCard.querySelector('.real-ai-photo');
-              photoEl.addEventListener('click', () => window.open(meta.url, '_blank', 'noopener'));
+              imgCard.querySelectorAll('.real-ai-photo').forEach((photoEl) => {
+                photoEl.addEventListener('click', () => window.open(photoEl.dataset.variantUrl || imgUrls[0], '_blank', 'noopener'));
+              });
               imgCard.querySelector('[data-img-dl]').addEventListener('click', async () => {
                 try {
-                  const r = await fetch(meta.url);
-                  const b = await r.blob();
-                  const safe = (meta.prompt || 'rosechatai-image').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'rosechatai-image';
-                  triggerBlobDownload(b, `${safe}.jpg`);
+                  for (let i = 0; i < imgUrls.length; i++) {
+                    const r = await fetch(imgUrls[i]);
+                    const b = await r.blob();
+                    const safe = (meta.prompt || 'rosechatai-image').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'rosechatai-image';
+                    triggerBlobDownload(b, `${safe}${imgUrls.length > 1 ? `-v${i + 1}` : ''}.jpg`);
+                  }
                 } catch {
-                  window.open(meta.url, '_blank', 'noopener');
+                  window.open(imgUrls[0], '_blank', 'noopener');
                 }
+              });
+              imgCard.querySelector('[data-img-copy]').addEventListener('click', () => {
+                navigator.clipboard?.writeText(meta.enhanced_prompt || meta.prompt || '').then(() => showToast('Copied enhanced HD prompt!', 'success')).catch(() => {});
+              });
+              imgCard.querySelector('[data-img-vars]').addEventListener('click', () => {
+                state.activeTool = 'image';
+                renderComposerContextBar();
+                sendMessage(`Create 2 variations image: ${meta.prompt || 'Cinematic digital artwork'}\nAspect Ratio: ${meta.ratio || '16:9'}`);
               });
               imgCard.querySelector('[data-img-regen]').addEventListener('click', () => {
                 state.activeTool = 'image';
@@ -12521,17 +12765,18 @@ ${S_CLOSE}`;
           }
         }
 
-        // 0B. Real Multi-Scene 60fps Cinema AI Video Player (```rosechatai-video {...}```)
+        // 0B. Real Multi-Scene 60fps Cinema AI Video Player OR Native Cloud MP4 (```rosechatai-video {...}```)
         const realVidBlockMatch = !renderedImageOnly && typeof rawContent === 'string'
           ? rawContent.match(/```rosechatai-video\s*([\s\S]*?)```/i)
           : null;
         if (realVidBlockMatch) {
           try {
             const vMeta = JSON.parse(realVidBlockMatch[1]);
-            if (vMeta && Array.isArray(vMeta.frames) && vMeta.frames.length > 0) {
+            if (vMeta && (vMeta.native_mp4_url || (Array.isArray(vMeta.frames) && vMeta.frames.length > 0))) {
               if (mdEl) {
                 mdEl.querySelectorAll('.code-block-wrapper').forEach((wrap) => {
-                  if ((wrap.textContent || '').includes('"frames"')) wrap.classList.add('svg-source-hidden');
+                  const t = wrap.textContent || '';
+                  if (t.includes('"frames"') || t.includes('"native_mp4_url"')) wrap.classList.add('svg-source-hidden');
                 });
               }
               mountCinemaVideoPlayer(footerEl, vMeta);
