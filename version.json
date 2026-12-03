@@ -26,11 +26,11 @@
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "59dfab30874b6c71817c7673e20a4909ee2f2b861a74f2eb29217de8ee13b3e5",
+    "main.py": "410fdf609c610f2346a0a04a8768a76f4b986a7ca1d05a4fef94c2324fcd05c0",
     "index.html": "61d70629bfe661731b1edbd41aeb326ad85485fc4a8fb326bce69f5b077a9a02",
     "landing.html": "f8b8f91c05a2e13ad2dcecc22ef88b9aa2b00cc0cf52cae3e08cd2bad6933a59",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
-    "admin.html": "ceba2dc6bd0f5e89cdcc5fad8718201b99d1315d00bd98c86f4f2450e4fba771",
+    "admin.html": "ad66d9d541c0343ad9cad91f8286cea034b3855fa484dda266fa021d83f85922",
     "schema.sql": "5ee6f295a863a601513034dca5e797531a07d81fee9960a93d70cbd8375eb933",
     "requirements.txt": "4bbee0add560d1f1884cac2c2b66905ce268d0da8e889d583a3aa1d524c82e3a",
     "assets/nebuladesk-icon.png": "a64ee29db2ee0934c5b3e5088bd6f46c05857e1a1de4a103ab607f92708568b4",

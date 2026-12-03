@@ -8377,7 +8377,6 @@ async def get_system_version_status() -> Dict[str, Any]:
         "download_url": best.get("download_url") or f"/download/{INSTALLER_FILENAME}",
         "repo_raw_base": raw_base,
         "sha256": best.get("sha256") if isinstance(best.get("sha256"), dict) else {},
-        "install_dir": str(BASE_DIR),
         "data_safe_guarantee": True,
     }
 
