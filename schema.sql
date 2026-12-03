@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS users (
     is_active           BOOLEAN      NOT NULL DEFAULT TRUE,
     plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     plan_expires_at     TIMESTAMPTZ,
+    monthly_tokens_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    monthly_reset_count INTEGER      NOT NULL DEFAULT 0,
     created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
@@ -52,6 +54,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin            BOOLEAN      NOT 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active           BOOLEAN      NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW();
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at     TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_tokens_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_reset_count INTEGER      NOT NULL DEFAULT 0;
 UPDATE users
    SET plan_expires_at = COALESCE(plan_updated_at, NOW()) + INTERVAL '30 days'
  WHERE plan_id NOT IN ('gold', 'go')

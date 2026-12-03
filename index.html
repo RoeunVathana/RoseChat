@@ -8875,9 +8875,14 @@
         <span id="usage7dVal" class="usage-row-val">100% left</span>
       </div>
       <div class="usage-row">
+        <span class="usage-row-label">Monthly limit</span>
+        <span id="usageMonthVal" class="usage-row-val">100% left</span>
+      </div>
+      <div class="usage-row">
         <span class="usage-row-label">Credits</span>
         <span id="usageCreditsVal" class="usage-row-val">0 credits</span>
       </div>
+      <div id="usageResetHint" style="font-size: 11.5px; color: var(--text-muted); padding-top: 2px;">Resets monthly on the 1st</div>
     </div>
     <div class="usage-divider"></div>
     <button id="manageUsageBtn" type="button" class="usage-manage-btn">
@@ -8926,6 +8931,15 @@
             </div>
             <div class="usage-bar-track">
               <div id="modal7dBar" class="usage-bar-fill" style="width: 100%;"></div>
+            </div>
+          </div>
+          <div class="usage-bar-item">
+            <div class="usage-bar-head">
+              <span>Monthly limit <small id="modalMonthResetLabel" style="opacity:0.72;font-weight:500;">(auto-resets monthly)</small></span>
+              <strong id="modalMonthText">100% left (0 / 1,500 units)</strong>
+            </div>
+            <div class="usage-bar-track">
+              <div id="modalMonthBar" class="usage-bar-fill" style="width: 100%;"></div>
             </div>
           </div>
         </div>
@@ -9827,6 +9841,8 @@
         usageSourceLabel: document.getElementById('usageSourceLabel'),
         usage5hVal: document.getElementById('usage5hVal'),
         usage7dVal: document.getElementById('usage7dVal'),
+        usageMonthVal: document.getElementById('usageMonthVal'),
+        usageResetHint: document.getElementById('usageResetHint'),
         usageCreditsVal: document.getElementById('usageCreditsVal'),
         manageUsageBtn: document.getElementById('manageUsageBtn'),
         plansModal: document.getElementById('plansModal'),
@@ -9837,6 +9853,9 @@
         modal5hBar: document.getElementById('modal5hBar'),
         modal7dText: document.getElementById('modal7dText'),
         modal7dBar: document.getElementById('modal7dBar'),
+        modalMonthText: document.getElementById('modalMonthText'),
+        modalMonthBar: document.getElementById('modalMonthBar'),
+        modalMonthResetLabel: document.getElementById('modalMonthResetLabel'),
         modalCreditsPill: document.getElementById('modalCreditsPill'),
         addCreditsBtn: document.getElementById('addCreditsBtn'),
         plansGrid: document.getElementById('plansGrid'),
@@ -10531,6 +10550,16 @@
           : `Usage source: ${usage.usage_source}`;
         els.usage5hVal.textContent = `${usage.five_hour_pct_left}% left`;
         els.usage7dVal.textContent = `${usage.weekly_pct_left}% left`;
+        const monthPct = usage.monthly_pct_left ?? 100;
+        const monthUsed = usage.monthly_used ?? 0;
+        const monthLimit = usage.monthly_limit ?? (usage.weekly_limit * 4);
+        if (els.usageMonthVal) {
+          els.usageMonthVal.textContent = `${monthPct}% left`;
+          els.usageMonthVal.className = `usage-row-val${monthPct === 0 ? ' empty' : monthPct <= 20 ? ' low' : ''}`;
+        }
+        if (els.usageResetHint && usage.next_monthly_reset_label) {
+          els.usageResetHint.textContent = `Resets ${usage.next_monthly_reset_label} (${usage.days_until_monthly_reset || 1}d)`;
+        }
         els.usageCreditsVal.textContent = `${usage.credits} credit${usage.credits === 1 ? '' : 's'}`;
 
         els.usage5hVal.className = `usage-row-val${usage.five_hour_pct_left === 0 ? ' empty' : usage.five_hour_pct_left <= 20 ? ' low' : ''}`;
@@ -10553,6 +10582,15 @@
         els.modal5hBar.style.width = `${usage.five_hour_pct_left}%`;
         els.modal7dText.textContent = `${usage.weekly_pct_left}% left (${usage.weekly_used} / ${usage.weekly_limit} units)`;
         els.modal7dBar.style.width = `${usage.weekly_pct_left}%`;
+        if (els.modalMonthText) {
+          els.modalMonthText.textContent = `${monthPct}% left (${monthUsed.toLocaleString()} / ${monthLimit.toLocaleString()} units)`;
+        }
+        if (els.modalMonthBar) {
+          els.modalMonthBar.style.width = `${monthPct}%`;
+        }
+        if (els.modalMonthResetLabel && usage.next_monthly_reset_label) {
+          els.modalMonthResetLabel.textContent = `(resets ${usage.next_monthly_reset_label})`;
+        }
         els.modalCreditsPill.textContent = `${usage.credits} credit${usage.credits === 1 ? '' : 's'}`;
 
         if (els.plansModal.classList.contains('open')) {
@@ -11277,6 +11315,13 @@
                 <div class="settings-row-sub">${usage.weekly_used} / ${usage.weekly_limit} units used</div>
               </div>
               <div class="settings-row-value"><strong>${usage.weekly_pct_left}% left</strong></div>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-info">
+                <div class="settings-row-title">Monthly token limit</div>
+                <div class="settings-row-sub">${(usage.monthly_used ?? 0).toLocaleString()} / ${(usage.monthly_limit ?? (usage.weekly_limit * 4)).toLocaleString()} units used &bull; Auto-resets ${escapeHtml(usage.next_monthly_reset_label || '1st of next month')} (${usage.days_until_monthly_reset || 1}d)</div>
+              </div>
+              <div class="settings-row-value"><strong>${usage.monthly_pct_left ?? 100}% left</strong></div>
             </div>
             <div class="settings-row">
               <div class="settings-row-info">

@@ -1248,6 +1248,281 @@
       background: linear-gradient(145deg, rgba(124, 58, 237, 0.10), #FFFFFF);
       border-color: #7C3AED;
     }
+
+    /* ======================================================================
+       ALL-DEVICE & LAPTOP RESPONSIVE DASHBOARD SYSTEM (Mobile -> iPad -> Laptop -> Wide)
+       ====================================================================== */
+    html,
+    body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+
+    .admin-shell {
+      display: flex;
+      min-height: 100dvh;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: clip;
+    }
+
+    .admin-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .admin-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      min-width: 0;
+      gap: 10px;
+    }
+
+    .topbar-left,
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .topbar-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .admin-content {
+      width: 100%;
+      max-width: 1480px;
+      margin: 0 auto;
+      min-width: 0;
+    }
+
+    .section-wrap,
+    .card,
+    .grid-2 > *,
+    .kpi-grid > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 12px;
+    }
+
+    .table-scroll table {
+      width: 100%;
+      min-width: 680px;
+    }
+
+    .monthly-reset-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .monthly-stat-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+
+    html[data-theme="light"] .monthly-stat-box {
+      background: #F8FAFC;
+    }
+
+    .monthly-stat-box small {
+      display: block;
+      font-size: 11.5px;
+      color: var(--text-sec);
+      margin-bottom: 4px;
+    }
+
+    .monthly-stat-box strong {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    /* Laptop Optimization (1025px - 1440px: 1280px / 1366px / 1440px screens) */
+    @media (min-width: 1025px) and (max-width: 1440px) {
+      .admin-sidebar {
+        width: 232px;
+        flex-shrink: 0;
+      }
+
+      .admin-topbar {
+        padding: 0 20px;
+      }
+
+      .admin-content {
+        padding: 20px;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+        gap: 12px;
+      }
+
+      .kpi-value {
+        font-size: 24px;
+      }
+
+      .card {
+        padding: 18px;
+      }
+
+      th,
+      td {
+        padding: 10px 11px;
+        font-size: 13px;
+      }
+    }
+
+    /* iPad & Tablet Responsive Layout (<= 1024px) */
+    @media (max-width: 1024px) {
+      .admin-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 264px;
+        z-index: 60;
+        transform: translateX(-100%);
+        transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 16px 0 48px rgba(0, 0, 0, 0.45);
+      }
+
+      .admin-sidebar.open {
+        transform: translateX(0);
+      }
+
+      .mobile-menu-btn {
+        display: inline-flex !important;
+        flex-shrink: 0;
+      }
+
+      .admin-topbar {
+        padding: 0 16px;
+        height: 58px;
+      }
+
+      .admin-content {
+        padding: 18px 16px calc(32px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .grid-2 {
+        grid-template-columns: 1fr !important;
+        gap: 14px;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px;
+      }
+
+      .monthly-reset-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .provider-presets-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      }
+    }
+
+    /* Mobile Phone Layout (<= 640px) */
+    @media (max-width: 640px) {
+      .admin-topbar {
+        padding: 0 12px;
+        height: 56px;
+      }
+
+      .topbar-title {
+        font-size: 15.5px !important;
+      }
+
+      .status-pill {
+        display: none !important;
+      }
+
+      .topbar-right .btn {
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+
+      .admin-content {
+        padding: 14px 12px calc(28px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .card {
+        padding: 14px;
+        border-radius: 16px;
+      }
+
+      .card-head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .card-head > div:last-child {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+
+      .card-head .input {
+        width: 100% !important;
+        flex: 1 1 160px;
+      }
+
+      .input,
+      .select,
+      .textarea {
+        font-size: 16px;
+      }
+
+      .toggle-row {
+        gap: 12px;
+      }
+
+      /* Stack inline 2-column form grids cleanly on narrow phones */
+      .card [style*="grid-template-columns:1fr 1fr"],
+      .card [style*="grid-template-columns: 1fr 1fr"] {
+        grid-template-columns: 1fr !important;
+      }
+
+      .provider-presets-grid {
+        grid-template-columns: 1fr !important;
+      }
+
+      .kpi-value {
+        font-size: 21px;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .kpi-grid,
+      .monthly-reset-stats {
+        grid-template-columns: 1fr !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1938,13 +2213,22 @@
       }
 
       async function loadControls() {
-        const [d, gOAuth] = await Promise.all([
+        const [d, gOAuth, tokenStats] = await Promise.all([
           api('/api/admin/config'),
           api('/api/admin/oauth/google').catch(() => ({
             configured: false,
             client_id: '',
             has_client_secret: false,
             redirect_uri: `${window.location.origin}/api/auth/google/callback`,
+          })),
+          api('/api/admin/tokens/monthly-status').catch(() => ({
+            billing_month: 'Current',
+            next_monthly_reset_label: '1st of next month',
+            days_until_monthly_reset: 30,
+            active_users: 0,
+            users_in_current_cycle: 0,
+            monthly_units_used: 0,
+            total_resets_completed: 0,
           })),
         ]);
         const f = d.features;
@@ -1960,6 +2244,34 @@
 
         adminContent.innerHTML = `
           <div class="section-wrap">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">&#128260; Monthly Token Reset Scheduler</div>
+                  <div class="card-sub">Automatically resets every user's monthly token quota on the 1st of each UTC month (with atomic double-reset protection)</div>
+                </div>
+                <button id="resetMonthlyTokensAllBtn" type="button" class="btn btn-primary">&#128260; Reset All Users Now</button>
+              </div>
+              <div class="monthly-reset-stats">
+                <div class="monthly-stat-box">
+                  <small>Active Billing Month</small>
+                  <strong>${esc(tokenStats.billing_month || '')}</strong>
+                </div>
+                <div class="monthly-stat-box">
+                  <small>Next Auto Reset</small>
+                  <strong>${esc(tokenStats.next_monthly_reset_label || '1st')} (${tokenStats.days_until_monthly_reset || 1}d)</strong>
+                </div>
+                <div class="monthly-stat-box">
+                  <small>Users Synced / Active</small>
+                  <strong>${tokenStats.users_in_current_cycle || 0} / ${tokenStats.active_users || 0}</strong>
+                </div>
+                <div class="monthly-stat-box">
+                  <small>Monthly Token Units Used</small>
+                  <strong>${Number(tokenStats.monthly_units_used || 0).toLocaleString()} units</strong>
+                </div>
+              </div>
+            </div>
+
             <div class="card">
               <div class="card-head">
                 <div>
@@ -2039,6 +2351,22 @@
             </div>
           </div>
         `;
+
+        document.getElementById('resetMonthlyTokensAllBtn').addEventListener('click', async () => {
+          if (!window.confirm('Reset monthly token usage back to 100% left for ALL active users right now?')) return;
+          const btn = document.getElementById('resetMonthlyTokensAllBtn');
+          btn.disabled = true;
+          btn.textContent = 'Resetting...';
+          try {
+            const res = await api('/api/admin/tokens/reset-monthly-all', { method: 'POST' });
+            toast(`Monthly tokens reset for ${res.reset_users_count || 0} active user(s).`);
+            loadControls();
+          } catch (err) {
+            toast(err.message);
+            btn.disabled = false;
+            btn.textContent = 'Reset All Users Now';
+          }
+        });
 
         document.getElementById('copyGoogleRedirectBtn').addEventListener('click', async () => {
           const uriText = document.getElementById('googleRedirectDisplay').textContent.trim();
@@ -2781,6 +3109,7 @@
                           ${u.is_active ? '<span class="badge badge-green">Active</span>' : '<span class="badge badge-red">Suspended</span>'}
                         </td>
                         <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button type="button" class="btn btn-sm" data-reset-tokens="${u.id}" data-name="${esc(u.username)}" title="Reset monthly, weekly, and 5-hour tokens to 100% left">Reset Tokens</button>
                           <button type="button" class="btn btn-sm" data-toggle-admin="${u.id}" data-val="${!u.is_admin}">${u.is_admin ? 'Revoke Admin' : 'Make Admin'}</button>
                           <button type="button" class="btn btn-sm" data-toggle-active="${u.id}" data-val="${!u.is_active}">${u.is_active ? 'Suspend' : 'Activate'}</button>
                           <button type="button" class="btn btn-sm btn-danger" data-del-user="${u.id}" data-name="${esc(u.username)}">Delete</button>
@@ -2817,6 +3146,13 @@
             toast('User plan & deadline updated.');
             loadUsers(searchQuery);
           } catch (err) { toast(err.message); loadUsers(searchQuery); }
+        }));
+        adminContent.querySelectorAll('[data-reset-tokens]').forEach((b) => b.addEventListener('click', async () => {
+          try {
+            await api(`/api/admin/users/${b.dataset.resetTokens}/reset-monthly-tokens`, { method: 'POST' });
+            toast(`Monthly tokens reset to 100% left for @${b.dataset.name}.`);
+            loadUsers(searchQuery);
+          } catch (err) { toast(err.message); }
         }));
         adminContent.querySelectorAll('[data-add-cred]').forEach((b) => b.addEventListener('click', async () => {
           await api(`/api/admin/users/${b.dataset.addCred}`, { method: 'PATCH', body: JSON.stringify({ add_credits: 50 }) });

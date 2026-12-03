@@ -179,6 +179,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "is_free": True,
         "five_hour_limit": 60,
         "weekly_limit": 400,
+        "monthly_limit": 1500,
     },
     "go": {
         "id": "gold",
@@ -188,6 +189,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "is_free": True,
         "five_hour_limit": 60,
         "weekly_limit": 400,
+        "monthly_limit": 1500,
     },
     "plus": {
         "id": "plus",
@@ -197,6 +199,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "is_free": False,
         "five_hour_limit": 120,
         "weekly_limit": 800,
+        "monthly_limit": 3500,
     },
     "pro_100": {
         "id": "pro_100",
@@ -207,6 +210,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "pro_tier": 100,
         "five_hour_limit": 500,
         "weekly_limit": 4000,
+        "monthly_limit": 16000,
     },
     "pro_200": {
         "id": "pro_200",
@@ -217,6 +221,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "pro_tier": 200,
         "five_hour_limit": 1200,
         "weekly_limit": 10000,
+        "monthly_limit": 40000,
     },
     "pro_500": {
         "id": "pro_500",
@@ -227,6 +232,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "pro_tier": 500,
         "five_hour_limit": 3500,
         "weekly_limit": 30000,
+        "monthly_limit": 120000,
     },
     "biz_team": {
         "id": "biz_team",
@@ -236,6 +242,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "is_free": False,
         "five_hour_limit": 250,
         "weekly_limit": 1800,
+        "monthly_limit": 7500,
     },
     "biz_business": {
         "id": "biz_business",
@@ -245,6 +252,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "is_free": False,
         "five_hour_limit": 800,
         "weekly_limit": 6000,
+        "monthly_limit": 25000,
     },
     "biz_enterprise": {
         "id": "biz_enterprise",
@@ -254,6 +262,7 @@ PLANS: Dict[str, Dict[str, Any]] = {
         "is_free": False,
         "five_hour_limit": 3000,
         "weekly_limit": 25000,
+        "monthly_limit": 100000,
     },
 }
 
@@ -431,12 +440,114 @@ def resolve_model_execution(
 SUBSCRIPTION_PERIOD_DAYS = 30
 
 
+def _current_month_bounds_utc(now_utc: Optional[datetime] = None) -> tuple[datetime, datetime]:
+    """Return (start_of_current_utc_month, start_of_next_utc_month)."""
+    now = now_utc or datetime.now(timezone.utc)
+    month_start = datetime(now.year, now.month, 1, 0, 0, 0, tzinfo=timezone.utc)
+    if now.month == 12:
+        next_month_start = datetime(now.year + 1, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+    else:
+        next_month_start = datetime(now.year, now.month + 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+    return month_start, next_month_start
+
+
+def _ensure_user_monthly_token_reset(
+    cur: Any,
+    user_id: str,
+    now_utc: datetime,
+    month_start_utc: datetime,
+    current_reset_at: Optional[datetime],
+    current_reset_count: int,
+) -> tuple[datetime, int]:
+    """
+    Atomically advance a user's monthly token cycle on calendar-month rollover.
+    Guarded by `WHERE (monthly_tokens_reset_at IS NULL OR monthly_tokens_reset_at < month_start_utc)`
+    so concurrent requests can never double-reset.
+    """
+    if current_reset_at is not None and current_reset_at >= month_start_utc:
+        return current_reset_at, current_reset_count
+
+    cur.execute(
+        """
+        UPDATE users
+           SET monthly_tokens_reset_at = %s,
+               monthly_reset_count = COALESCE(monthly_reset_count, 0) + 1
+         WHERE id = %s
+           AND (monthly_tokens_reset_at IS NULL OR monthly_tokens_reset_at < %s)
+        RETURNING monthly_tokens_reset_at, monthly_reset_count
+        """,
+        (month_start_utc, user_id, month_start_utc),
+    )
+    updated = cur.fetchone()
+    if updated:
+        return updated["monthly_tokens_reset_at"], int(updated.get("monthly_reset_count") or 0)
+    return (current_reset_at or month_start_utc), current_reset_count
+
+
+def _run_batch_monthly_token_reset_sync(force_all: bool = False, actor_id: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Atomically reset monthly token usage across users.
+    - When `force_all=False` (scheduled rollover): resets only users whose `monthly_tokens_reset_at < current UTC month start`.
+    - When `force_all=True` (admin manual reset): sets `monthly_tokens_reset_at = NOW()` for all active users, immediately restoring 100% left.
+    """
+    now_utc = datetime.now(timezone.utc)
+    month_start_utc, next_month_utc = _current_month_bounds_utc(now_utc)
+    target_ts = now_utc if force_all else month_start_utc
+    reset_users_count = 0
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        if force_all:
+            cur.execute(
+                """
+                UPDATE users
+                   SET monthly_tokens_reset_at = %s,
+                       monthly_reset_count = COALESCE(monthly_reset_count, 0) + 1
+                 WHERE is_active = TRUE
+                RETURNING id
+                """,
+                (target_ts,),
+            )
+        else:
+            cur.execute(
+                """
+                UPDATE users
+                   SET monthly_tokens_reset_at = %s,
+                       monthly_reset_count = COALESCE(monthly_reset_count, 0) + 1
+                 WHERE is_active = TRUE
+                   AND (monthly_tokens_reset_at IS NULL OR monthly_tokens_reset_at < %s)
+                RETURNING id
+                """,
+                (target_ts, month_start_utc),
+            )
+        rows = cur.fetchall()
+        reset_users_count = len(rows)
+
+    if reset_users_count > 0:
+        logger.info(
+            "Monthly token reset completed (force_all=%s): reset %d user(s) at %s.",
+            force_all,
+            reset_users_count,
+            target_ts.isoformat(),
+        )
+    return {
+        "reset_users_count": reset_users_count,
+        "reset_at": target_ts.isoformat(),
+        "billing_month": month_start_utc.strftime("%Y-%m"),
+        "next_monthly_reset_at": next_month_utc.isoformat(),
+        "next_monthly_reset_label": next_month_utc.strftime("%b %d, %Y"),
+        "force_all": force_all,
+        "actor_id": actor_id,
+    }
+
+
 def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
-    """Compute live 5-hour and 7-day rolling usage limits, subscription deadline, and credit balance."""
+    """Compute live 5-hour, weekly, and monthly token usage limits, auto monthly reset, subscription deadline, and credits."""
     ensure_admin_schema(cur)
     cur.execute(
         """
-        SELECT plan_id, plan_scope, credits, plan_updated_at, plan_expires_at
+        SELECT plan_id, plan_scope, credits, plan_updated_at, plan_expires_at,
+               monthly_tokens_reset_at, monthly_reset_count
           FROM users
          WHERE id = %s
         """,
@@ -447,7 +558,15 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
     plan = PLANS[plan_id]
     credits = int(user_row["credits"]) if user_row and user_row["credits"] is not None else 0
     now_utc = datetime.now(timezone.utc)
+    month_start_utc, next_month_utc = _current_month_bounds_utc(now_utc)
     plan_expires_at: Optional[datetime] = user_row.get("plan_expires_at") if user_row else None
+    raw_reset_at: Optional[datetime] = user_row.get("monthly_tokens_reset_at") if user_row else None
+    raw_reset_count = int(user_row.get("monthly_reset_count") or 0) if user_row else 0
+
+    monthly_reset_at, monthly_reset_count = _ensure_user_monthly_token_reset(
+        cur, user_id, now_utc, month_start_utc, raw_reset_at, raw_reset_count
+    )
+
     is_paid_plan = (not plan.get("is_free", False)) and float(plan.get("price", 0)) > 0
 
     if is_paid_plan:
@@ -487,27 +606,44 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
         plan_deadline_label = plan_expires_at.strftime("%b %d, %Y")
         plan_is_locked = True
 
+    effective_monthly_cutoff = max(month_start_utc, monthly_reset_at)
     cur.execute(
         """
         SELECT
-            COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '5 hours' AND NOT used_credit THEN cost_units ELSE 0 END), 0) AS used_5h,
-            COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '7 days'  AND NOT used_credit THEN cost_units ELSE 0 END), 0) AS used_7d,
-            COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '5 hours') AS msgs_5h,
-            COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')  AS msgs_7d
+            COALESCE(SUM(CASE WHEN created_at >= GREATEST(NOW() - INTERVAL '5 hours', %s) AND NOT used_credit THEN cost_units ELSE 0 END), 0) AS used_5h,
+            COALESCE(SUM(CASE WHEN created_at >= GREATEST(NOW() - INTERVAL '7 days',  %s) AND NOT used_credit THEN cost_units ELSE 0 END), 0) AS used_7d,
+            COALESCE(SUM(CASE WHEN created_at >= %s AND NOT used_credit THEN cost_units ELSE 0 END), 0) AS used_month,
+            COUNT(*) FILTER (WHERE created_at >= GREATEST(NOW() - INTERVAL '5 hours', %s)) AS msgs_5h,
+            COUNT(*) FILTER (WHERE created_at >= GREATEST(NOW() - INTERVAL '7 days',  %s)) AS msgs_7d,
+            COUNT(*) FILTER (WHERE created_at >= %s) AS msgs_month
           FROM usage_events
          WHERE user_id = %s
         """,
-        (user_id,),
+        (
+            effective_monthly_cutoff,
+            effective_monthly_cutoff,
+            effective_monthly_cutoff,
+            effective_monthly_cutoff,
+            effective_monthly_cutoff,
+            effective_monthly_cutoff,
+            user_id,
+        ),
     )
     agg = cur.fetchone() or {}
     used_5h = int(agg.get("used_5h") or 0)
     used_7d = int(agg.get("used_7d") or 0)
+    used_month = int(agg.get("used_month") or 0)
 
     limit_5h = int(plan["five_hour_limit"])
     limit_7d = int(plan["weekly_limit"])
+    limit_month = int(plan.get("monthly_limit") or (limit_7d * 4))
 
     pct_5h_left = max(0, min(100, round(((limit_5h - used_5h) / limit_5h) * 100))) if limit_5h > 0 else 100
     pct_7d_left = max(0, min(100, round(((limit_7d - used_7d) / limit_7d) * 100))) if limit_7d > 0 else 100
+    pct_month_left = max(0, min(100, round(((limit_month - used_month) / limit_month) * 100))) if limit_month > 0 else 100
+
+    next_reset_secs = max(0.0, (next_month_utc - now_utc).total_seconds())
+    days_until_reset = max(1, int((next_reset_secs + 86399) // 86400))
 
     return {
         "plan_id": plan["id"],
@@ -526,8 +662,17 @@ def compute_user_usage(cur: RealDictCursor, user_id: str) -> Dict[str, Any]:
         "weekly_used": used_7d,
         "weekly_limit": limit_7d,
         "weekly_pct_left": pct_7d_left,
+        "monthly_used": used_month,
+        "monthly_limit": limit_month,
+        "monthly_pct_left": pct_month_left,
+        "monthly_tokens_reset_at": effective_monthly_cutoff.isoformat(),
+        "next_monthly_reset_at": next_month_utc.isoformat(),
+        "next_monthly_reset_label": next_month_utc.strftime("%b %d, %Y"),
+        "days_until_monthly_reset": days_until_reset,
+        "monthly_reset_count": monthly_reset_count,
         "messages_5h": int(agg.get("msgs_5h") or 0),
         "messages_7d": int(agg.get("msgs_7d") or 0),
+        "messages_month": int(agg.get("msgs_month") or 0),
         "credits": credits,
     }
 
@@ -540,7 +685,7 @@ def _reserve_usage_or_credit(
     session_id: Optional[str] = None,
 ) -> tuple[bool, Optional[int], Dict[str, Any]]:
     """
-    Atomically check rolling 5-hour/weekly plan limits and deduct 1 extra credit if over limit.
+    Atomically check rolling 5-hour/weekly/monthly plan token limits and deduct 1 extra credit if over limit.
     Uses row-level atomic UPDATE (`WHERE credits > 0`) + `rowcount` check so concurrent requests
     can never overdraft credits, spend below 0, or bypass limits for free.
     """
@@ -548,6 +693,7 @@ def _reserve_usage_or_credit(
     over_limit = (
         current_usage["five_hour_used"] + cost_units > current_usage["five_hour_limit"]
         or current_usage["weekly_used"] + cost_units > current_usage["weekly_limit"]
+        or current_usage["monthly_used"] + cost_units > current_usage["monthly_limit"]
     )
     used_credit = False
     if over_limit:
@@ -1575,6 +1721,8 @@ def ensure_admin_schema(cur: Any) -> None:
         ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active       BOOLEAN NOT NULL DEFAULT TRUE;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url      TEXT    NOT NULL DEFAULT '';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TIMESTAMPTZ;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_tokens_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_reset_count INTEGER NOT NULL DEFAULT 0;
         UPDATE users
            SET plan_expires_at = COALESCE(plan_updated_at, NOW()) + INTERVAL '30 days'
          WHERE plan_id NOT IN ('gold', 'go')
@@ -2428,14 +2576,35 @@ class AdminSecuritySettingsRequest(BaseModel):
 limiter = Limiter(key_func=get_remote_address, storage_uri=RATE_LIMIT_STORAGE_URI)
 
 
+async def _monthly_token_reset_scheduler() -> None:
+    """Background worker that automatically runs monthly token resets on each UTC month boundary."""
+    while True:
+        try:
+            await asyncio.to_thread(_run_batch_monthly_token_reset_sync, False, None)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("Scheduled monthly token reset check failed: %s", exc)
+        await asyncio.sleep(3600)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db_pool()
     ensure_database_schema()
+    reset_task: Optional[asyncio.Task[Any]] = None
     try:
         await init_redis_pool()
+        if not os.getenv("VERCEL"):
+            reset_task = asyncio.create_task(_monthly_token_reset_scheduler())
         yield
     finally:
+        if reset_task is not None:
+            reset_task.cancel()
+            try:
+                await reset_task
+            except asyncio.CancelledError:
+                pass
         await close_redis_pool()
         close_db_pool()
 
@@ -5391,6 +5560,7 @@ async def chat_stream(
         over_limit = (
             current_usage["five_hour_used"] + cost_units > current_usage["five_hour_limit"]
             or current_usage["weekly_used"] + cost_units > current_usage["weekly_limit"]
+            or current_usage["monthly_used"] + cost_units > current_usage["monthly_limit"]
         )
         used_credit = False
         if over_limit:
@@ -6749,6 +6919,89 @@ async def admin_delete_user(
     if not deleted:
         raise HTTPException(status_code=404, detail="User not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/admin/tokens/monthly-status")
+async def admin_monthly_token_status(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Return live monthly token cycle metrics and next automatic reset date."""
+    now_utc = datetime.now(timezone.utc)
+    month_start_utc, next_month_utc = _current_month_bounds_utc(now_utc)
+    days_left = max(1, int(((next_month_utc - now_utc).total_seconds() + 86399) // 86400))
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        cur.execute(
+            """
+            SELECT
+                COUNT(*) FILTER (WHERE is_active = TRUE) AS active_users,
+                COUNT(*) FILTER (WHERE monthly_tokens_reset_at >= %s) AS users_in_current_cycle,
+                MAX(monthly_tokens_reset_at) AS last_reset_at,
+                COALESCE(SUM(monthly_reset_count), 0) AS total_resets_completed
+              FROM users
+            """,
+            (month_start_utc,),
+        )
+        u_stats = cur.fetchone() or {}
+        cur.execute(
+            """
+            SELECT COALESCE(SUM(cost_units), 0) AS monthly_units_used,
+                   COUNT(*) AS monthly_events
+              FROM usage_events
+             WHERE created_at >= %s
+            """,
+            (month_start_utc,),
+        )
+        e_stats = cur.fetchone() or {}
+    last_reset = u_stats.get("last_reset_at")
+    return {
+        "billing_month": month_start_utc.strftime("%Y-%m"),
+        "month_start_at": month_start_utc.isoformat(),
+        "next_monthly_reset_at": next_month_utc.isoformat(),
+        "next_monthly_reset_label": next_month_utc.strftime("%b %d, %Y"),
+        "days_until_monthly_reset": days_left,
+        "active_users": int(u_stats.get("active_users") or 0),
+        "users_in_current_cycle": int(u_stats.get("users_in_current_cycle") or 0),
+        "last_reset_at": last_reset.isoformat() if last_reset else None,
+        "total_resets_completed": int(u_stats.get("total_resets_completed") or 0),
+        "monthly_units_used": int(e_stats.get("monthly_units_used") or 0),
+        "monthly_events": int(e_stats.get("monthly_events") or 0),
+    }
+
+
+@app.post("/api/admin/tokens/reset-monthly-all")
+async def admin_reset_monthly_tokens_all(
+    admin_user: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Manually trigger an atomic monthly token reset across all active users."""
+    result = await asyncio.to_thread(_run_batch_monthly_token_reset_sync, True, str(admin_user["id"]))
+    return {"ok": True, **result}
+
+
+@app.post("/api/admin/users/{user_id}/reset-monthly-tokens")
+async def admin_reset_user_monthly_tokens(
+    user_id: str,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Immediately reset a specific user's monthly, weekly, and 5-hour token meters to 100% left."""
+    target_uuid = parse_uuid(user_id, field_name="user_id")
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        cur.execute(
+            """
+            UPDATE users
+               SET monthly_tokens_reset_at = NOW(),
+                   monthly_reset_count = COALESCE(monthly_reset_count, 0) + 1
+             WHERE id = %s
+            RETURNING id, username
+            """,
+            (target_uuid,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="User not found.")
+        fresh_usage = compute_user_usage(cur, str(target_uuid))
+    return {"ok": True, "user_id": str(row["id"]), "username": row["username"], "usage": fresh_usage}
 
 
 def _mask_secret(secret: str) -> str:
