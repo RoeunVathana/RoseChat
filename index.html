@@ -11583,30 +11583,59 @@
             <form id="changePasswordForm" style="max-width: 420px;">
               <div class="form-group">
                 <label class="form-label" for="secCurPass">Current password</label>
-                <input id="secCurPass" class="form-input" type="password" required />
+                <input id="secCurPass" class="form-input" type="password" autocomplete="current-password" required />
               </div>
               <div class="form-group">
                 <label class="form-label" for="secNewPass">New password (min 8 characters)</label>
-                <input id="secNewPass" class="form-input" type="password" minlength="8" required />
+                <input id="secNewPass" class="form-input" type="password" minlength="8" autocomplete="new-password" required />
               </div>
               <button type="submit" class="btn-primary-sm" style="height: 38px; padding: 0 20px;">Update password</button>
             </form>
+            <div class="settings-row" style="margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-subtle);">
+              <div class="settings-row-info">
+                <div class="settings-row-title">Active Sessions</div>
+                <div class="settings-row-sub">Immediately revoke all other signed-in browsers and devices while keeping this session active.</div>
+              </div>
+              <button id="logoutAllSessionsBtn" type="button" class="btn-outline-sm" style="height: 36px; padding: 0 14px; white-space: nowrap;">Sign out other devices</button>
+            </div>
           `;
           document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const current_password = document.getElementById('secCurPass').value;
             const new_password = document.getElementById('secNewPass').value;
             try {
-              await apiFetch('/api/account/password', {
+              const res = await apiFetch('/api/account/password', {
                 method: 'POST',
                 body: JSON.stringify({ current_password, new_password }),
               });
+              if (res && res.access_token) {
+                state.token = res.access_token;
+                localStorage.setItem(STORAGE_TOKEN_KEY, res.access_token);
+              }
               e.target.reset();
-              showToast('Password updated successfully.', 'success');
+              showToast((res && res.message) || 'Password updated successfully.', 'success');
             } catch (err) {
               showToast(err.message || 'Could not update password.', 'error');
             }
           });
+          const logoutAllBtn = document.getElementById('logoutAllSessionsBtn');
+          if (logoutAllBtn) {
+            logoutAllBtn.addEventListener('click', async () => {
+              logoutAllBtn.disabled = true;
+              try {
+                const res = await apiFetch('/api/account/logout-all', { method: 'POST' });
+                if (res && res.access_token) {
+                  state.token = res.access_token;
+                  localStorage.setItem(STORAGE_TOKEN_KEY, res.access_token);
+                }
+                showToast((res && res.message) || 'Signed out all other sessions.', 'success');
+              } catch (err) {
+                showToast(err.message || 'Could not revoke other sessions.', 'error');
+              } finally {
+                logoutAllBtn.disabled = false;
+              }
+            });
+          }
           return;
         }
 

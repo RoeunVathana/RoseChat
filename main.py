@@ -1083,8 +1083,10 @@ def build_system_prompt(
 
 CHAT_RATE_LIMIT = os.getenv("CHAT_RATE_LIMIT", "20/minute")
 AUTH_RATE_LIMIT = os.getenv("AUTH_RATE_LIMIT", "10/minute")
+LOGIN_LOCKOUT_THRESHOLD = max(5, int(os.getenv("LOGIN_LOCKOUT_THRESHOLD", "8")))
+LOGIN_LOCKOUT_SECONDS = max(60, int(os.getenv("LOGIN_LOCKOUT_SECONDS", "300")))
 CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "").strip()
-if CORS_ORIGINS_RAW == "*" and APP_ENV == "production":
+if APP_ENV == "production" and (not CORS_ORIGINS_RAW or CORS_ORIGINS_RAW == "*"):
     CORS_ORIGINS_RAW = os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app")
 CORS_ORIGINS = [o.strip().rstrip("/") for o in CORS_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
 
@@ -1612,6 +1614,10 @@ def hash_password(password: str) -> str:
         return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("utf-8")
 
 
+# Pre-computed dummy bcrypt hash so unknown-account logins spend the same CPU time as valid accounts
+_DUMMY_BCRYPT_HASH: str = bcrypt.hashpw(b"rosechat-timing-guard-placeholder", bcrypt.gensalt()).decode("utf-8")
+
+
 def verify_password(plain_password: str, password_hash: str) -> bool:
     """Verify a plaintext password against a stored bcrypt hash."""
     try:
@@ -1626,13 +1632,20 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
             return False
 
 
-def create_access_token(user_id: str, username: str) -> str:
+def create_access_token(user_id: str, username: str, min_iat_ms: Optional[int] = None) -> str:
     now = datetime.now(timezone.utc)
+    iat_ts = int(now.timestamp())
+    iat_ms = int(now.timestamp() * 1000)
+    if min_iat_ms is not None and iat_ms < min_iat_ms:
+        iat_ms = min_iat_ms
     payload = {
         "sub": str(user_id),
         "username": username,
-        "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=JWT_EXPIRE_MINUTES)).timestamp()),
+        "typ": "access",
+        "jti": secrets.token_urlsafe(12),
+        "iat": iat_ts,
+        "iat_ms": iat_ms,
+        "exp": iat_ts + (JWT_EXPIRE_MINUTES * 60),
     }
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
@@ -1723,6 +1736,7 @@ def ensure_admin_schema(cur: Any) -> None:
         ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TIMESTAMPTZ;
         ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_tokens_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
         ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_reset_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
         UPDATE users
            SET plan_expires_at = COALESCE(plan_updated_at, NOW()) + INTERVAL '30 days'
          WHERE plan_id NOT IN ('gold', 'go')
@@ -2053,12 +2067,80 @@ async def dispatch_security_alert(
     return sent
 
 
+_login_lockout_memory: Dict[str, float] = {}
+_login_lockout_lock = threading.Lock()
+
+
+def _login_lockout_key(ip: str, identifier: str) -> str:
+    digest = hashlib.sha256(f"{ip}|{(identifier or '').strip().lower()}".encode("utf-8")).hexdigest()[:24]
+    return f"security:login-lock:{digest}"
+
+
+async def check_login_lockout(request: Request, identifier: str) -> int:
+    """Return remaining lockout seconds (0 if not locked) for this IP + account identifier."""
+    ip = security_request_ip(request)
+    key = _login_lockout_key(ip, identifier)
+    client = await init_redis_pool()
+    if client is not None:
+        try:
+            ttl = await client.ttl(key)
+            if isinstance(ttl, int) and ttl > 0:
+                return ttl
+        except Exception:
+            pass
+    now = time.monotonic()
+    with _login_lockout_lock:
+        expiry = _login_lockout_memory.get(key, 0.0)
+        if expiry > now:
+            return max(1, int(expiry - now))
+        _login_lockout_memory.pop(key, None)
+    return 0
+
+
+async def set_login_lockout(request: Request, identifier: str, ttl_seconds: int = LOGIN_LOCKOUT_SECONDS) -> None:
+    ip = security_request_ip(request)
+    key = _login_lockout_key(ip, identifier)
+    client = await init_redis_pool()
+    if client is not None:
+        try:
+            await client.set(key, "1", ex=ttl_seconds)
+            return
+        except Exception:
+            pass
+    now = time.monotonic()
+    with _login_lockout_lock:
+        _login_lockout_memory[key] = now + ttl_seconds
+        if len(_login_lockout_memory) > 4096:
+            for old_key, old_exp in list(_login_lockout_memory.items()):
+                if old_exp <= now:
+                    _login_lockout_memory.pop(old_key, None)
+
+
+async def clear_login_lockout(request: Request, identifier: str) -> None:
+    ip = security_request_ip(request)
+    key = _login_lockout_key(ip, identifier)
+    client = await init_redis_pool()
+    if client is not None:
+        try:
+            await client.delete(key)
+        except Exception:
+            pass
+    with _login_lockout_lock:
+        _login_lockout_memory.pop(key, None)
+
+
 async def inspect_failed_login(request: Request, identifier: str) -> None:
-    """Alert only after repeated failures from one source, not on a single typo."""
+    """Track failed logins, trigger temporary lockout on brute force, and alert admin."""
     ip = security_request_ip(request)
     count = await increment_security_counter(
         f"security:failed-login:{ip}", SECURITY_FAILED_LOGIN_WINDOW_SECONDS
     )
+    acct_count = await increment_security_counter(
+        f"security:failed-login-acct:{_login_lockout_key(ip, identifier)}",
+        SECURITY_FAILED_LOGIN_WINDOW_SECONDS,
+    )
+    if acct_count >= LOGIN_LOCKOUT_THRESHOLD or count >= LOGIN_LOCKOUT_THRESHOLD * 2:
+        await set_login_lockout(request, identifier, LOGIN_LOCKOUT_SECONDS)
     if count < SECURITY_FAILED_LOGIN_THRESHOLD:
         return
     event_id = record_security_event(
@@ -2069,6 +2151,7 @@ async def inspect_failed_login(request: Request, identifier: str) -> None:
             "attempts": count,
             "window_seconds": SECURITY_FAILED_LOGIN_WINDOW_SECONDS,
             "identifier_type": "email" if EMAIL_REGEX.match(identifier.lower()) else "username",
+            "locked": acct_count >= LOGIN_LOCKOUT_THRESHOLD,
         },
     )
     await dispatch_security_alert(
@@ -2223,6 +2306,12 @@ def get_current_user(
     token = credentials.credentials
     try:
         payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        token_typ = payload.get("typ")
+        if token_typ is not None and token_typ != "access":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid authentication token.",
+            )
         user_id = payload.get("sub")
         if not user_id:
             raise HTTPException(
@@ -2230,6 +2319,8 @@ def get_current_user(
                 detail="Invalid authentication token.",
             )
         user_id = parse_uuid(user_id, field_name="user_id")
+        token_iat = payload.get("iat")
+        token_iat_ms = payload.get("iat_ms")
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -2246,7 +2337,8 @@ def get_current_user(
         cur.execute(
             """
             SELECT id, username, email, display_name, builder_profile, age_group,
-                   custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
+                   custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active,
+                   password_changed_at, created_at
               FROM users
              WHERE id = %s
             """,
@@ -2259,6 +2351,23 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account no longer exists. Please sign in again.",
         )
+
+    pw_changed_at = user.get("password_changed_at")
+    if pw_changed_at is not None:
+        if pw_changed_at.tzinfo is None:
+            pw_changed_at = pw_changed_at.replace(tzinfo=timezone.utc)
+        cutoff_ms = int(pw_changed_at.timestamp() * 1000)
+        if isinstance(token_iat_ms, (int, float)):
+            issued_ms = int(token_iat_ms)
+        elif isinstance(token_iat, (int, float)):
+            issued_ms = int(token_iat) * 1000
+        else:
+            issued_ms = 0
+        if issued_ms < cutoff_ms:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session revoked. Please sign in again.",
+            )
 
     serialized = serialize_user(user)
     if not serialized["is_active"]:
@@ -2613,6 +2722,9 @@ app = FastAPI(
     title="RoseChatAI API",
     version="1.0.0",
     lifespan=lifespan,
+    docs_url=None if APP_ENV == "production" else "/docs",
+    redoc_url=None if APP_ENV == "production" else "/redoc",
+    openapi_url=None if APP_ENV == "production" else "/openapi.json",
 )
 app.state.limiter = limiter
 
@@ -2620,8 +2732,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
     allow_credentials=CORS_ORIGINS != ["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With", "Stripe-Signature"],
 )
 
 # The primary Studio page is a large self-contained HTML document. Compressing
@@ -2629,6 +2741,39 @@ app.add_middleware(
 # transfer time without changing the page or API contracts. Starlette skips
 # compression for clients that do not advertise gzip support.
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
+
+_BASELINE_CSP = (
+    "frame-ancestors 'self'; "
+    "base-uri 'self'; "
+    "object-src 'none'; "
+    "form-action 'self' https://accounts.google.com https://checkout.stripe.com"
+)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next: Any) -> Response:
+    """Attach OWASP security headers and disable caching on sensitive API responses."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-XSS-Protection", "0")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), geolocation=(), usb=(), magnetometer=(), gyroscope=(), payment=(self)",
+    )
+    response.headers.setdefault("Content-Security-Policy", _BASELINE_CSP)
+
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if APP_ENV == "production" or request.url.scheme == "https" or forwarded_proto == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        response.headers.setdefault("Pragma", "no-cache")
+
+    return response
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -2652,6 +2797,16 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) 
         content={
             "detail": f"Rate limit exceeded ({exc.detail}). Please wait a moment before sending more requests."
         },
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Log full server-side error details without leaking stack traces or internals to clients."""
+    logger.exception("Unhandled server error on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "An unexpected internal error occurred. Please try again later."},
     )
 
 
@@ -2817,8 +2972,9 @@ async def serve_card_asset(filename: str) -> FileResponse:
     safe_name = Path(filename).name
     if safe_name != filename or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|svg|webp)", safe_name, re.I):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
-    asset_path = BASE_DIR / "assets" / "cards" / safe_name
-    if not asset_path.exists() or not asset_path.is_file():
+    cards_root = (BASE_DIR / "assets" / "cards").resolve()
+    asset_path = (cards_root / safe_name).resolve()
+    if not asset_path.is_relative_to(cards_root) or not asset_path.exists() or not asset_path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
     ext = asset_path.suffix.lower()
     mime = {
@@ -2828,10 +2984,13 @@ async def serve_card_asset(filename: str) -> FileResponse:
         ".svg": "image/svg+xml",
         ".webp": "image/webp",
     }.get(ext, "application/octet-stream")
+    headers = {"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"}
+    if ext == ".svg":
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
     return FileResponse(
         asset_path,
         media_type=mime,
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers=headers,
     )
 
 
@@ -2844,8 +3003,9 @@ async def serve_generated_media(filename: str) -> FileResponse:
     safe_name = Path(filename).name
     if safe_name != filename or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp|svg)", safe_name, re.I):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generated media not found.")
-    fpath = GENERATED_MEDIA_DIR / safe_name
-    if not fpath.exists() or not fpath.is_file():
+    media_root = GENERATED_MEDIA_DIR.resolve()
+    fpath = (media_root / safe_name).resolve()
+    if not fpath.is_relative_to(media_root) or not fpath.exists() or not fpath.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Generated media not found.")
     ext = fpath.suffix.lower()
     mime = {
@@ -2855,10 +3015,13 @@ async def serve_generated_media(filename: str) -> FileResponse:
         ".webp": "image/webp",
         ".svg": "image/svg+xml",
     }.get(ext, "application/octet-stream")
+    headers = {"Cache-Control": "public, max-age=31536000", "X-Content-Type-Options": "nosniff"}
+    if ext == ".svg":
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
     return FileResponse(
         fpath,
         media_type=mime,
-        headers={"Cache-Control": "public, max-age=31536000"},
+        headers=headers,
     )
 
 
@@ -3079,6 +3242,9 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
 # AI Tools Helpers (Safe URL Fetch & Live Web Search)
 # ============================================================================
 
+_SAFE_PUBLIC_PORTS = {80, 443, 8080, 8443}
+
+
 def is_safe_public_url(url: str) -> bool:
     try:
         parsed = urllib.parse.urlparse(url)
@@ -3086,12 +3252,19 @@ def is_safe_public_url(url: str) -> bool:
             return False
         if parsed.username or parsed.password or parsed.fragment:
             return False
-        host = parsed.hostname.lower()
-        if host in {"localhost", "127.0.0.1", "0.0.0.0", "::1"} or host.endswith(".local"):
+        host = parsed.hostname.lower().rstrip(".")
+        if (
+            host in {"localhost", "127.0.0.1", "0.0.0.0", "::1", "metadata.google.internal", "metadata"}
+            or host.endswith(".local")
+            or host.endswith(".internal")
+            or host.endswith(".localhost")
+        ):
             return False
         try:
             port = parsed.port or (443 if parsed.scheme == "https" else 80)
         except ValueError:
+            return False
+        if port not in _SAFE_PUBLIC_PORTS:
             return False
         resolved = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
         if not resolved:
@@ -3112,6 +3285,28 @@ def is_safe_public_url(url: str) -> bool:
         return True
     except Exception:
         return False
+
+
+class _SafePublicRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Validate every HTTP redirect target against SSRF rules BEFORE connecting."""
+
+    max_redirections = 5
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        if not is_safe_public_url(newurl):
+            raise urllib.error.URLError("Blocked redirect to a non-public URL.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_SAFE_PUBLIC_URL_OPENER = urllib.request.build_opener(_SafePublicRedirectHandler)
+
+
+def _safe_public_urlopen(req: urllib.request.Request, timeout: float = 6.0) -> Any:
+    """Open a validated public HTTP(S) URL with per-hop SSRF redirect enforcement."""
+    target_url = req.full_url if isinstance(req, urllib.request.Request) else str(req)
+    if not is_safe_public_url(target_url):
+        raise ValueError("Blocked non-public URL.")
+    return _SAFE_PUBLIC_URL_OPENER.open(req, timeout=timeout)
 
 
 def strip_html_to_text(raw_html: str, max_chars: int = 12000) -> str:
@@ -3140,7 +3335,7 @@ def fetch_single_remote_page(url: str, timeout: float = 4.5) -> Optional[Dict[st
                 "Accept-Language": "en-US,en;q=0.9",
             },
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _safe_public_urlopen(req, timeout=timeout) as resp:
             final_url = resp.geturl() or url
             if not is_safe_public_url(final_url):
                 return None
@@ -3283,9 +3478,9 @@ async def fetch_url_for_context(
     def _download() -> tuple[str, str, str]:
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NebulaDesk/1.0"},
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RoseChatAI/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with _safe_public_urlopen(req, timeout=8) as resp:
             final_url = resp.geturl() or url
             if not is_safe_public_url(final_url):
                 raise ValueError("Redirected to a non-public URL")
@@ -3297,10 +3492,16 @@ async def fetch_url_for_context(
 
     try:
         content, mime, final_url = await asyncio.to_thread(_download)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only safe public http:// or https:// URLs are permitted.",
+        ) from exc
     except Exception as exc:
+        logger.warning("URL fetch failed for user %s: %s", _current_user.get("id"), exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Could not fetch URL: {exc}",
+            detail="Could not fetch that URL. Ensure the website is publicly reachable.",
         ) from exc
 
     parsed = urllib.parse.urlparse(final_url)
@@ -3642,11 +3843,20 @@ async def register_user(request: Request, payload: RegisterRequest) -> Dict[str,
 @app.post("/api/login")
 @limiter.limit(AUTH_RATE_LIMIT)
 async def login_user(request: Request, payload: LoginRequest) -> Dict[str, Any]:
+    lock_ttl = await check_login_lockout(request, payload.identifier)
+    if lock_ttl > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed login attempts. Please wait {lock_ttl} seconds before trying again.",
+            headers={"Retry-After": str(lock_ttl)},
+        )
+
     with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
         cur.execute(
             """
             SELECT id, username, email, password_hash, display_name, builder_profile, age_group,
-                   custom_instructions, voice_rate, theme_accent, created_at
+                   custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
               FROM users
              WHERE LOWER(email) = LOWER(%s) OR LOWER(username) = LOWER(%s)
              LIMIT 1
@@ -3655,13 +3865,24 @@ async def login_user(request: Request, payload: LoginRequest) -> Dict[str, Any]:
         )
         user = cur.fetchone()
 
-    if not user or not verify_password(payload.password, user["password_hash"]):
+    # Always run bcrypt verification (using a dummy hash for unknown accounts) to prevent timing enumeration
+    stored_hash = user["password_hash"] if user and user.get("password_hash") else _DUMMY_BCRYPT_HASH
+    password_ok = verify_password(payload.password, stored_hash)
+
+    if not user or not password_ok:
         await inspect_failed_login(request, payload.identifier)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email/username or password.",
         )
 
+    if not bool(user.get("is_active", True)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account has been suspended by an administrator.",
+        )
+
+    await clear_login_lockout(request, payload.identifier)
     token = create_access_token(str(user["id"]), user["username"])
     return {
         "access_token": token,
@@ -3764,11 +3985,19 @@ async def update_account(
 
 
 @app.post("/api/account/password")
+@limiter.limit(AUTH_RATE_LIMIT)
 async def change_password(
+    request: Request,
     payload: ChangePasswordRequest,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from your current password.",
+        )
     with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
         cur.execute("SELECT password_hash FROM users WHERE id = %s", (current_user["id"],))
         row = cur.fetchone()
         if not row or not verify_password(payload.current_password, row["password_hash"]):
@@ -3778,14 +4007,63 @@ async def change_password(
             )
         new_hash = hash_password(payload.new_password)
         cur.execute(
-            "UPDATE users SET password_hash = %s WHERE id = %s",
+            """
+            UPDATE users
+               SET password_hash = %s,
+                   password_changed_at = NOW()
+             WHERE id = %s
+            RETURNING password_changed_at
+            """,
             (new_hash, current_user["id"]),
         )
-    return {"message": "Password updated successfully."}
+        updated = cur.fetchone()
+    pw_ts = updated["password_changed_at"] if updated and updated.get("password_changed_at") else datetime.now(timezone.utc)
+    if pw_ts.tzinfo is None:
+        pw_ts = pw_ts.replace(tzinfo=timezone.utc)
+    min_iat_ms = int(pw_ts.timestamp() * 1000) + 1
+    fresh_token = create_access_token(current_user["id"], current_user["username"], min_iat_ms=min_iat_ms)
+    return {
+        "message": "Password updated successfully. All other sessions have been signed out.",
+        "access_token": fresh_token,
+        "token_type": "bearer",
+    }
+
+
+@app.post("/api/account/logout-all")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def logout_all_sessions(
+    request: Request,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Revoke all previously issued JWTs for this account and issue a fresh token for the current session."""
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        cur.execute(
+            """
+            UPDATE users
+               SET password_changed_at = NOW()
+             WHERE id = %s
+            RETURNING password_changed_at
+            """,
+            (current_user["id"],),
+        )
+        updated = cur.fetchone()
+    pw_ts = updated["password_changed_at"] if updated and updated.get("password_changed_at") else datetime.now(timezone.utc)
+    if pw_ts.tzinfo is None:
+        pw_ts = pw_ts.replace(tzinfo=timezone.utc)
+    min_iat_ms = int(pw_ts.timestamp() * 1000) + 1
+    fresh_token = create_access_token(current_user["id"], current_user["username"], min_iat_ms=min_iat_ms)
+    return {
+        "message": "Signed out all other active sessions.",
+        "access_token": fresh_token,
+        "token_type": "bearer",
+    }
 
 
 @app.delete("/api/account", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(AUTH_RATE_LIMIT)
 async def delete_account(
+    request: Request,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Response:
     with get_db_cursor() as cur:
@@ -6279,7 +6557,9 @@ def sanitize_zip_member_path(raw_path: str, fallback_index: int) -> str:
 
 
 @app.post("/api/export-zip")
+@limiter.limit(CHAT_RATE_LIMIT)
 async def export_project_zip(
+    request: Request,
     payload: ExportZipRequest,
     _current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Response:
@@ -8100,12 +8380,12 @@ def _run_sandboxed_python(code: str) -> str:
     blocked_calls = {
         "eval", "exec", "compile", "__import__", "open", "input",
         "getattr", "setattr", "delattr", "globals", "locals", "vars", "breakpoint", "help",
+        "type", "super", "dir", "memoryview",
     }
-    blocked_dunders = {
-        "__class__", "__base__", "__bases__", "__subclasses__", "__mro__",
-        "__builtins__", "__globals__", "__code__", "__closure__", "__import__",
-        "__loader__", "__spec__", "__dict__", "__getattribute__", "__reduce__",
-        "__reduce_ex__", "__init_subclass__",
+    blocked_frame_attrs = {
+        "tb_frame", "tb_next", "gi_frame", "gi_code", "cr_frame", "cr_code",
+        "ag_frame", "ag_code", "f_globals", "f_locals", "f_builtins", "f_back", "f_code",
+        "func_globals", "func_code", "func_closure", "im_func", "im_self",
     }
     try:
         tree = _ast.parse(code_str)
@@ -8126,10 +8406,12 @@ def _run_sandboxed_python(code: str) -> str:
             if root_mod not in allowed_modules:
                 return f"Sandbox blocked import from '{root_mod}'."
         elif isinstance(node, _ast.Attribute):
-            if node.attr in blocked_dunders:
+            if (node.attr.startswith("__") and node.attr.endswith("__")) or node.attr in blocked_frame_attrs:
                 return f"Sandbox blocked unsafe attribute '{node.attr}'."
         elif isinstance(node, _ast.Name):
-            if node.id in blocked_dunders or node.id == "__builtins__":
+            if node.id != "__name__" and (
+                (node.id.startswith("__") and node.id.endswith("__")) or node.id in blocked_calls
+            ):
                 return f"Sandbox blocked unsafe identifier '{node.id}'."
         elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name):
             if node.func.id in blocked_calls:
@@ -8141,17 +8423,33 @@ def _run_sandboxed_python(code: str) -> str:
         if os.environ.get(keep_var):
             safe_env[keep_var] = os.environ[keep_var]
 
+    def _apply_posix_limits() -> None:
+        if os.name != "posix":
+            return
+        try:
+            import resource as _res  # type: ignore[import-not-found]
+            _res.setrlimit(_res.RLIMIT_CPU, (8, 8))
+            _res.setrlimit(_res.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
+            _res.setrlimit(_res.RLIMIT_FSIZE, (0, 0))
+        except Exception:
+            pass
+
     with _tmp.TemporaryDirectory(prefix="rosechat_agent_py_") as tdir:
         script_file = Path(tdir) / "agent_script.py"
         script_file.write_text(code_str, encoding="utf-8")
         try:
+            run_kwargs: Dict[str, Any] = {
+                "cwd": tdir,
+                "env": safe_env,
+                "capture_output": True,
+                "text": True,
+                "timeout": 10,
+            }
+            if os.name == "posix":
+                run_kwargs["preexec_fn"] = _apply_posix_limits
             proc = _sub.run(
                 [_sys.executable, "-I", str(script_file)],
-                cwd=tdir,
-                env=safe_env,
-                capture_output=True,
-                text=True,
-                timeout=10,
+                **run_kwargs,
             )
         except _sub.TimeoutExpired:
             return "Error: Python execution timed out after 10 seconds."

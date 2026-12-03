@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS users (
     plan_expires_at     TIMESTAMPTZ,
     monthly_tokens_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     monthly_reset_count INTEGER      NOT NULL DEFAULT 0,
+    password_changed_at TIMESTAMPTZ,
     created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
@@ -56,6 +57,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at     TIMESTAMPTZ  NOT 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at     TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_tokens_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_reset_count INTEGER      NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
 UPDATE users
    SET plan_expires_at = COALESCE(plan_updated_at, NOW()) + INTERVAL '30 days'
  WHERE plan_id NOT IN ('gold', 'go')
