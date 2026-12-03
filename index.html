@@ -12876,21 +12876,27 @@
           const actionsGroup = document.createElement('div');
           actionsGroup.className = 'code-header-actions';
 
-          // One-click Live Sandbox Runner for Python code blocks (ChatGPT Code Interpreter + Claude Code style)
-          if (!isStreaming && /^(python|py|python3)$/i.test(langName || '') && rawCode.trim().length > 0) {
+          // One-click Multi-Language Sandbox Runner + Autonomous 2-Pass Auto-Fix & Verify (Python, JS, JSON, CSS, HTML, SQL)
+          const normRunLang = (langName || '').trim().toLowerCase();
+          const isExecLang = /^(python|py|python3|javascript|js|node|nodejs|mjs)$/.test(normRunLang);
+          const isCheckLang = /^(json|css|html|sql)$/.test(normRunLang);
+          if (!isStreaming && (isExecLang || isCheckLang) && rawCode.trim().length > 0) {
             const runBtn = document.createElement('button');
             runBtn.type = 'button';
             runBtn.className = 'code-copy-btn code-run-btn';
-            runBtn.title = 'Run this Python code in the live sandbox';
-            runBtn.innerHTML = '<span>&#9654; Run</span>';
+            const btnIdleHtml = isExecLang ? '<span>&#9654; Run</span>' : '<span>&#10003; Check</span>';
+            runBtn.title = isExecLang
+              ? `Run this ${normRunLang} code in the live hardened sandbox`
+              : `Validate ${normRunLang.toUpperCase()} syntax & structure`;
+            runBtn.innerHTML = btnIdleHtml;
             runBtn.addEventListener('click', async () => {
               if (!state.token) {
                 openAuthModal('login');
-                showToast('Sign in to run Python code in the live sandbox.', 'info');
+                showToast('Sign in to run or verify code in the live sandbox.', 'info');
                 return;
               }
               runBtn.disabled = true;
-              runBtn.innerHTML = '<span>Running...</span>';
+              runBtn.innerHTML = isExecLang ? '<span>Running...</span>' : '<span>Checking...</span>';
               let outBox = wrapper.querySelector('.code-run-output');
               if (!outBox) {
                 outBox = document.createElement('div');
@@ -12898,25 +12904,74 @@
                 wrapper.appendChild(outBox);
               }
               outBox.classList.remove('err');
-              outBox.innerHTML = '<div class="code-run-head"><span>Executing in hardened Python sandbox...</span></div>';
+              outBox.innerHTML = `<div class="code-run-head"><span>Executing in hardened ${escapeHtml(normRunLang)} sandbox...</span></div>`;
               try {
                 const res = await apiFetch('/api/code/run', {
                   method: 'POST',
-                  body: JSON.stringify({ code: rawCode, language: 'python' }),
+                  body: JSON.stringify({ code: rawCode, language: normRunLang }),
                 });
                 outBox.classList.toggle('err', !res.ok);
                 outBox.innerHTML = `
                   <div class="code-run-head">
-                    <span>${res.ok ? '&#9989; Output' : '&#9888;&#65039; Sandbox Error'} &bull; ${Number(res.duration_ms || 0)}ms</span>
-                    ${!res.ok ? '<button type="button" class="code-fix-btn">&#128295; Fix with AI</button>' : ''}
+                    <span>${res.ok ? '&#9989; Verified Output' : '&#9888;&#65039; Sandbox Error'} &bull; ${escapeHtml(res.language || normRunLang)} &bull; ${Number(res.duration_ms || 0)}ms</span>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      ${!res.ok ? '<button type="button" class="code-fix-btn code-autofix-btn">&#10024; Auto-Fix &amp; Verify</button>' : ''}
+                      ${!res.ok ? '<button type="button" class="code-fix-btn code-chatfix-btn">&#128295; Ask in Chat</button>' : ''}
+                    </div>
                   </div>
                   <pre class="code-run-pre"></pre>
                 `;
                 outBox.querySelector('.code-run-pre').textContent = res.output || '(no output)';
-                const fixBtn = outBox.querySelector('.code-fix-btn');
-                if (fixBtn) {
-                  fixBtn.addEventListener('click', () => {
-                    sendMessage(`Fix this Python error from my previous code block:\n\n\`\`\`\n${(res.output || '').slice(0, 1200)}\n\`\`\``);
+                const autoFixBtn = outBox.querySelector('.code-autofix-btn');
+                if (autoFixBtn) {
+                  autoFixBtn.addEventListener('click', async () => {
+                    autoFixBtn.disabled = true;
+                    autoFixBtn.textContent = 'Repairing & verifying...';
+                    try {
+                      const fx = await apiFetch('/api/code/autofix', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                          code: rawCode,
+                          language: res.language || normRunLang,
+                          error_output: (res.output || '').slice(0, 2000),
+                          model_profile: state.modelProfile || 'auto',
+                        }),
+                      });
+                      if (fx.usage) updateUsageUI(fx.usage);
+                      outBox.classList.toggle('err', !fx.verified);
+                      outBox.innerHTML = `
+                        <div class="code-run-head">
+                          <span>${fx.verified ? '&#9989; Auto-Fixed &amp; Verified' : '&#9888;&#65039; Best-Effort Patch'} (${Number(fx.attempts || 1)} pass &bull; ${Number(fx.duration_ms || 0)}ms)</span>
+                          <button type="button" class="code-fix-btn code-copy-fixed-btn">&#128203; Copy Fixed Code</button>
+                        </div>
+                        <div style="font-size:12px;color:var(--text-secondary);padding:6px 12px 2px;">${escapeHtml(fx.explanation || '')}</div>
+                        <pre class="code-run-pre"></pre>
+                      `;
+                      const preEl = outBox.querySelector('.code-run-pre');
+                      preEl.textContent = `${fx.output || ''}\n\n--- FIXED CODE ---\n${fx.fixed_code || ''}`;
+                      const copyFixedBtn = outBox.querySelector('.code-copy-fixed-btn');
+                      if (copyFixedBtn) {
+                        copyFixedBtn.addEventListener('click', async () => {
+                          try {
+                            await navigator.clipboard.writeText(fx.fixed_code || '');
+                            showToast('Copied verified fixed code!', 'success');
+                          } catch {
+                            showToast('Could not copy to clipboard.', 'error');
+                          }
+                        });
+                      }
+                      showToast(fx.verified ? 'Code repaired and verified in sandbox!' : 'Generated patch — review output.', fx.verified ? 'success' : 'info');
+                    } catch (fxErr) {
+                      showToast(fxErr.message || 'Auto-fix failed.', 'error');
+                      autoFixBtn.disabled = false;
+                      autoFixBtn.innerHTML = '&#10024; Auto-Fix &amp; Verify';
+                    }
+                  });
+                }
+                const chatFixBtn = outBox.querySelector('.code-chatfix-btn');
+                if (chatFixBtn) {
+                  chatFixBtn.addEventListener('click', () => {
+                    sendMessage(`Fix this ${res.language || normRunLang} error from my previous code block:\n\n\`\`\`\n${(res.output || '').slice(0, 1200)}\n\`\`\``);
                   });
                 }
               } catch (err) {
@@ -12925,7 +12980,7 @@
                 outBox.querySelector('.code-run-pre').textContent = err.message || 'Could not run code.';
               } finally {
                 runBtn.disabled = false;
-                runBtn.innerHTML = '<span>&#9654; Run</span>';
+                runBtn.innerHTML = btnIdleHtml;
               }
             });
             actionsGroup.appendChild(runBtn);
@@ -13434,6 +13489,22 @@ ${S_CLOSE}`;
           } else if (motion === 'dolly-up') {
             scale = baseScale * (1.08 + eT * 0.08);
             offsetY = (0.5 - eT) * vh * 0.08;
+          } else if (motion === 'dolly-down') {
+            scale = baseScale * (1.14 - eT * 0.06);
+            offsetY = (eT - 0.5) * vh * 0.08;
+          } else if (motion === 'orbit-drift') {
+            scale = baseScale * (1.10 + Math.sin(eT * Math.PI) * 0.07);
+            offsetX = Math.sin(eT * Math.PI * 2) * vw * 0.035;
+            offsetY = Math.cos(eT * Math.PI) * vh * 0.025;
+            rot = Math.sin(eT * Math.PI) * 0.018;
+          } else if (motion === 'whip-zoom') {
+            const burst = Math.pow(eT, 1.8);
+            scale = baseScale * (1.03 + burst * 0.22);
+            rot = (eT - 0.5) * 0.014;
+          } else if (motion === 'epic-crane') {
+            scale = baseScale * (1.18 - eT * 0.12);
+            offsetY = (0.5 - eT) * vh * 0.09;
+            offsetX = (eT - 0.5) * -vw * 0.04;
           } else if (motion === 'ken-burns-tilt') {
             scale = baseScale * (1.06 + eT * 0.12);
             offsetX = (eT - 0.5) * -vw * 0.05;
@@ -13629,7 +13700,7 @@ ${S_CLOSE}`;
             combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDest.stream.getAudioTracks()]);
           }
           const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-          const rec = new MediaRecorder(combinedStream, { mimeType: mime, videoBitsPerSecond: 8000000 });
+          const rec = new MediaRecorder(combinedStream, { mimeType: mime, videoBitsPerSecond: 10000000 });
           const chunks = [];
           rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
           rec.onstop = () => {
@@ -14443,117 +14514,6 @@ ${S_CLOSE}`;
                   populateAssistantFooter(assistantFooter, accumulated, files, true);
                   speakAssistantReply(accumulated);
                 }
-              }
-            }
-          }
-
-          if (accumulated) {
-            const files = renderMarkdownInto(assistantMd, accumulated, false);
-            populateAssistantFooter(assistantFooter, accumulated, files, true);
-            state.messages.push({ role: 'assistant', content: accumulated });
-          } else {
-            assistantRow.remove();
-          }
-        } catch (err) {
-          if (err.name === 'AbortError') {
-            if (accumulated) {
-              const files = renderMarkdownInto(assistantMd, accumulated, false);
-              populateAssistantFooter(assistantFooter, accumulated, files, true);
-              state.messages.push({ role: 'assistant', content: accumulated });
-            } else {
-              assistantRow.remove();
-            }
-            showToast('Generation stopped.', 'info');
-          } else {
-            assistantBubble.classList.add('error-bubble');
-            assistantMd.classList.remove('streaming-cursor');
-            assistantMd.textContent = err.message || 'An error occurred while contacting the server.';
-            showToast(err.message || 'Chat request failed.', 'error');
-          }
-        } finally {
-          state.abortController = null;
-          setStreamingUI(false);
-          scrollToBottom(false);
-          els.messageInput.focus();
-        }
-      }
-
-      // ======================================================================
-      // Auto-Expanding Textarea & Listeners
-      // ======================================================================
-      function recordPromptHistory(text) {
-        const cleaned = String(text || '').trim();
-        if (!cleaned) return;
-        const last = state.promptHistory[state.promptHistory.length - 1];
-        if (last !== cleaned) {
-          state.promptHistory.push(cleaned);
-          if (state.promptHistory.length > 80) {
-            state.promptHistory.splice(0, state.promptHistory.length - 80);
-          }
-          try {
-            localStorage.setItem(STORAGE_PROMPT_HISTORY_KEY, JSON.stringify(state.promptHistory));
-          } catch {
-            // ignore storage quota errors
-          }
-        }
-        state.historyIndex = -1;
-        state.historyDraft = '';
-      }
-
-      function syncPromptHistoryFromMessages(messages) {
-        if (!Array.isArray(messages)) return;
-        let changed = false;
-        for (const m of messages) {
-          if (m.role !== 'user' || !m.content) continue;
-          const cleaned = m.content.trim();
-          if (cleaned && !state.promptHistory.includes(cleaned)) {
-            state.promptHistory.push(cleaned);
-            changed = true;
-          }
-        }
-        if (changed) {
-          if (state.promptHistory.length > 80) {
-            state.promptHistory.splice(0, state.promptHistory.length - 80);
-          }
-          try {
-            localStorage.setItem(STORAGE_PROMPT_HISTORY_KEY, JSON.stringify(state.promptHistory));
-          } catch {
-            // ignore
-          }
-        }
-      }
-
-      function autoResizeTextarea() {
-        if (!els.messageInput.value) {
-          els.messageInput.style.height = '40px';
-          return;
-        }
-        els.messageInput.style.height = 'auto';
-        els.messageInput.style.height = `${Math.min(Math.max(els.messageInput.scrollHeight, 40), 180)}px`;
-      }
-
-      els.collapseSidebarBtn.addEventListener('click', () => toggleSidebar(false));
-      els.expandSidebarBtn.addEventListener('click', () => toggleSidebar());
-      els.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
-      els.newChatBtn.addEventListener('click', startNewChat);
-      els.topbarAuthBtn.addEventListener('click', () => {
-        window.location.href = '/auth/login?next=/';
-      });
-      document.getElementById('themeToggleBtn').addEventListener('click', () => {
-        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-        const nextMode = isLight ? 'dark' : 'light';
-        applyColorTheme(nextMode);
-        if (els.settingsModal.classList.contains('open') && activeSettingsTab === 'appearance') {
-          renderSettingsTab('appearance');
-        }
-      });
-      if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-          if ((localStorage.getItem('nebuladesk_theme') || 'dark') === 'system') {
-            applyColorTheme('system');
-          }
-        });
-      }
       applyColorTheme(localStorage.getItem('nebuladesk_theme') || 'dark');
 
       els.sessionSearchInput.addEventListener('input', (e) => {
@@ -15561,20 +15521,31 @@ ${S_CLOSE}`;
               </div>
               <div class="studio-selectors-row">
                 <select id="imgAspectSelect" class="studio-select" aria-label="Aspect ratio">
-                  <option value="16:9 Landscape (viewBox 0 0 800 450)">Aspect ratio: 16:9 Landscape</option>
-                  <option value="1:1 Square (viewBox 0 0 600 600)">Aspect ratio: 1:1 Square</option>
-                  <option value="9:16 Portrait (viewBox 0 0 450 800)">Aspect ratio: 9:16 Portrait</option>
-                  <option value="4:3 Classic (viewBox 0 0 800 600)">Aspect ratio: 4:3 Classic</option>
+                  <option value="16:9 Landscape (1280x720)">Ratio: 16:9 HD Landscape</option>
+                  <option value="1:1 Square (1024x1024)">Ratio: 1:1 Square</option>
+                  <option value="9:16 Portrait (720x1280)">Ratio: 9:16 Portrait</option>
+                  <option value="4:3 Classic (1024x768)">Ratio: 4:3 Classic</option>
+                  <option value="21:9 Ultrawide Anamorphic (1280x544)">Ratio: 21:9 Cinema</option>
                 </select>
                 <select id="imgFormatSelect" class="studio-select" aria-label="Format and style">
-                  <option value="Photorealistic HD Diffusion Photography">Style: Photorealistic HD</option>
-                  <option value="Dappled golden sunlight editorial photography">Style: Dappled Sunlight</option>
-                  <option value="Expressive impasto oil painting artwork">Style: Oil Paint</option>
-                  <option value="Cozy pastel Studio Ghibli anime illustration">Style: Pastel Anime</option>
-                  <option value="Cyberpunk neon cinematic night photography">Style: Neon Cyberpunk</option>
-                  <option value="Minimalist 3D studio product render">Style: 3D Studio Render</option>
+                  <option value="Photorealistic HD Editorial Photography">Style: Photorealistic HD</option>
+                  <option value="Cinematic IMAX Anamorphic Film Still">Style: Hollywood Cinematic</option>
+                  <option value="Anime Studio Ghibli & Shinkai Key Visual">Style: Anime Masterpiece</option>
+                  <option value="3D Render Octane & Unreal Engine 5">Style: 3D Path-Traced Render</option>
+                  <option value="Cyberpunk Neon Cinematic Night Photography">Style: Neon Cyberpunk</option>
+                  <option value="Product Studio Luxury Commercial Photography">Style: Product Studio</option>
+                  <option value="Logo Vector Modern Minimalist Brand Mark">Style: Logo / Vector</option>
+                  <option value="Oil Painting Classical Museum Impasto">Style: Oil Painting</option>
+                  <option value="Watercolor Fine-Art Cotton Paper">Style: Watercolor Art</option>
+                  <option value="Architecture Tilt-Shift Golden Hour">Style: Architecture</option>
+                </select>
+                <select id="imgVariantsSelect" class="studio-select" aria-label="Variations count">
+                  <option value="1">Output: 1x Ultra HD</option>
+                  <option value="2">Output: 2x Variations</option>
+                  <option value="4">Output: 4x Variations</option>
                 </select>
               </div>
+              <input id="imgNegativeInput" type="text" class="form-input" style="margin-top: 8px; height: 34px; font-size: 12px;" placeholder="Optional avoid / negative prompt (e.g. blurry, text, watermark, cartoon)" />
             </div>
 
             <div class="image-templates-strip" id="imgTemplatesStrip">
@@ -15599,11 +15570,15 @@ ${S_CLOSE}`;
         }
         const aspect = document.getElementById('imgAspectSelect').value;
         const fmt = document.getElementById('imgFormatSelect').value;
+        const variants = document.getElementById('imgVariantsSelect')?.value || '1';
+        const negVal = (document.getElementById('imgNegativeInput')?.value || '').trim();
         state.activeSessionId = null;
         state.messages = [];
         state.activeTool = 'image';
         renderComposerContextBar();
-        sendMessage(`Create image: ${base}\nAspect Ratio: ${aspect}\nStyle / Format: ${fmt}`);
+        let fullPrompt = `Create image: ${base}\nAspect Ratio: ${aspect}\nStyle / Format: ${fmt}\nVariants: ${variants}`;
+        if (negVal) fullPrompt += `\nNegative: ${negVal}`;
+        sendMessage(fullPrompt);
       };
 
       document.getElementById('imgStudioAttachBtn').addEventListener('click', () => els.fileUploadInput.click());
@@ -15661,15 +15636,33 @@ ${S_CLOSE}`;
               </div>
               <div class="studio-selectors-row">
                 <select id="vidAspectSelect" class="studio-select" aria-label="Video orientation">
-                  <option value="Landscape 16:9 (800x450)">Landscape (16:9)</option>
-                  <option value="Portrait 9:16 (450x800)">Portrait (9:16)</option>
-                  <option value="Square 1:1 (600x600)">Square (1:1)</option>
+                  <option value="Landscape 16:9 (1280x720)">Landscape (16:9 HD)</option>
+                  <option value="Portrait 9:16 (720x1280)">Portrait (9:16 Reels)</option>
+                  <option value="Square 1:1 (1024x1024)">Square (1:1)</option>
                 </select>
-                <select id="vidFormatSelect" class="studio-select" aria-label="Video format">
-                  <option value="Multi-Scene 60fps Cinema AI Video (.webm)">Format: Cinema AI Video (.webm)</option>
-                  <option value="Seamless Looping Motion Storyboard">Format: Looping Motion Scene</option>
-                  <option value="Cinematic Documentary Trailer">Format: Cinematic Trailer</option>
-                  <option value="3D Neon & Particle Showcase">Format: 3D Particle Showcase</option>
+                <select id="vidScenesSelect" class="studio-select" aria-label="Video scene length">
+                  <option value="4">Length: 4 Scenes (~14s)</option>
+                  <option value="6">Length: 6 Scenes Extended (~20s)</option>
+                </select>
+                <select id="vidFxSelect" class="studio-select" aria-label="Motion FX">
+                  <option value="">FX: Auto Director</option>
+                  <option value="neon_rain">FX: Neon Rain</option>
+                  <option value="golden_dust">FX: Golden Dust</option>
+                  <option value="fire_embers">FX: Fire Embers</option>
+                  <option value="starfield_warp">FX: Starfield Warp</option>
+                  <option value="sakura_petals">FX: Sakura Petals</option>
+                  <option value="sparkles">FX: Cinematic Sparkles</option>
+                  <option value="snow">FX: Snowfall</option>
+                  <option value="confetti">FX: Celebration Confetti</option>
+                </select>
+                <select id="vidGradeSelect" class="studio-select" aria-label="Color Grade">
+                  <option value="">Grade: Auto Cinema</option>
+                  <option value="cinema">Grade: Hollywood Teal/Amber</option>
+                  <option value="cyberpunk">Grade: Neon Cyberpunk</option>
+                  <option value="golden">Grade: Golden Hour</option>
+                  <option value="anime">Grade: Anime Vivid</option>
+                  <option value="noir">Grade: Classic Noir</option>
+                  <option value="original">Grade: Natural Original</option>
                 </select>
               </div>
             </div>
@@ -15719,12 +15712,17 @@ ${S_CLOSE}`;
           return;
         }
         const orient = document.getElementById('vidAspectSelect').value;
-        const fmt = document.getElementById('vidFormatSelect').value;
+        const scenes = document.getElementById('vidScenesSelect')?.value || '4';
+        const fx = document.getElementById('vidFxSelect')?.value || '';
+        const grade = document.getElementById('vidGradeSelect')?.value || '';
         state.activeSessionId = null;
         state.messages = [];
         state.activeTool = 'video';
         renderComposerContextBar();
-        sendMessage(`Create video: ${base}\nOrientation: ${orient}\nFormat: ${fmt}`);
+        let fullPrompt = `Create video: ${base}\nOrientation: ${orient}\nScenes: ${scenes}`;
+        if (fx) fullPrompt += `\nMotion FX: ${fx}`;
+        if (grade) fullPrompt += `\nColor Grade: ${grade}`;
+        sendMessage(fullPrompt);
       };
 
       document.getElementById('vidStudioAttachBtn').addEventListener('click', () => els.fileUploadInput.click());

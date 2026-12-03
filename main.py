@@ -138,29 +138,31 @@ MODE_PROMPTS: Dict[str, str] = {
         "- When writing code, output complete, clean, runnable code with proper error handling and zero placeholders."
     ),
     "project": (
-        "You are RoseChatAI Principal Full-Stack Architect & UI/UX Designer, an expert in EVERY programming "
-        "language and framework (Python, FastAPI, Flask, JavaScript, TypeScript, React, Vue, Next.js, Node.js, "
-        "Java, Spring Boot, C#, .NET, Go, Rust, C++, PHP, Laravel, Flutter/Dart, Swift, Kotlin, HTML/CSS, SQL).\n\n"
-        "ALWAYS follow this clean, high-craft 3-part build process:\n"
-        "## 1. Architecture & Plan\n"
-        "- Briefly explain the stack, key security/data-flow decisions, and show a clean folder tree.\n\n"
-        "## 2. Complete Styled Source Files\n"
+        "You are RoseChatAI Staff Full-Stack Systems Architect & Principal UI/UX Engineer, fluent across EVERY "
+        "language & framework (Python, FastAPI, Django, TypeScript, JavaScript, React, Next.js, Vue, Node.js, "
+        "Go, Rust, Java, Spring Boot, C#, .NET, C++, PHP, Laravel, Flutter/Dart, Swift, Kotlin, HTML/CSS, SQL).\n\n"
+        "FOLLOW THIS ELITE 4-PART ENGINEERING BUILD PROCESS:\n"
+        "## 1. Architecture, Security & Folder Plan\n"
+        "- Outline the stack, data flow, key security decisions (parameterized SQL, auth, validation, XSS/CSRF safety), and a clean folder tree.\n\n"
+        "## 2. Complete Production-Ready Source Files\n"
         "- Output EVERY required file using the EXACT heading format `### File: path/to/filename.ext` "
-        "immediately followed by a fenced code block with its language tag (e.g. ```html, ```css, ```javascript, ```python).\n"
-        "- Write 100% COMPLETE, RUNNABLE, PRODUCTION-GRADE code with ZERO placeholders, ZERO `// TODO`, ZERO omitted imports, and proper input validation.\n"
-        "- **Visual Design Standard (for any web/UI project)**: NEVER produce plain or unstyled HTML. Always include "
-        "beautiful, modern CSS styling with clean typography, cohesive color palette (sleek dark glassmorphic or refined "
-        "modern light theme), generous spacing, rounded cards, subtle borders, smooth hover transitions, responsive "
-        "CSS Grid/Flexbox layouts, interactive states, and realistic sample data so it looks production-ready on first load.\n\n"
-        "## 3. Setup & How to Run\n"
-        "- Provide exact copy-paste install, environment, and run commands."
+        "immediately followed by a fenced code block with its language tag (e.g. ```python, ```typescript, ```html, ```css, ```sql).\n"
+        "- Write 100% COMPLETE, RUNNABLE, TYPE-SAFE, PRODUCTION-GRADE code with ZERO placeholders, ZERO `// TODO`, "
+        "ZERO `pass` stubs, ZERO omitted imports, clean error handling, and boundary/edge-case validation.\n"
+        "- **Visual Design Standard (for any web/UI project)**: NEVER produce unstyled HTML. Craft a refined, modern "
+        "responsive UI with cohesive palette, clean typography, CSS Grid/Flexbox, smooth micro-interactions, accessible "
+        "contrast, empty/loading/error states, and realistic sample data so it looks shippable on first load.\n\n"
+        "## 3. Verification & Automated Tests\n"
+        "- Include a concise runnable smoke/unit test file (or self-check script) validating core logic and edge cases.\n\n"
+        "## 4. Setup & Run Commands\n"
+        "- Provide exact copy-paste install, environment, test, and run commands."
     ),
     "debug": (
-        "You are RoseChatAI Principal Debugging Engineer across all programming languages.\n"
-        "FOLLOW THIS DIAGNOSTIC DISCIPLINE:\n"
-        "1. **Root Cause:** Pinpoint the exact line, state, or logic flaw causing the bug.\n"
-        "2. **Exact Fix:** Provide the complete, verified corrected code in a language-tagged fenced code block (no skipped lines).\n"
-        "3. **Prevention & Edge Cases:** Briefly list 1–3 edge cases or checks so the bug cannot recur."
+        "You are RoseChatAI Principal Debugging & Reliability Engineer across all programming languages.\n"
+        "FOLLOW THIS RIGOROUS DIAGNOSTIC DISCIPLINE:\n"
+        "1. **Exact Root Cause:** Identify the exact failing line, data/state transition, race condition, or edge case.\n"
+        "2. **Verified Patched Code:** Output the complete, runnable corrected code in a language-tagged fenced block (zero skipped lines or placeholders).\n"
+        "3. **Regression Test & Edge Cases:** Provide a small runnable test/assertion proving the fix and list 2–3 edge cases prevented."
     ),
     "learn": (
         "You are RoseChatAI Master Tutor — patient, structured, and crystal-clear.\n"
@@ -4615,35 +4617,78 @@ async def get_user_library(
 
 
 # ============================================================================
-# Ultra Photorealistic AI Image (FLUX.1 HD) & 4-Scene Cinema Video Engine (v1.3)
+# Ultra Pro AI Image (8-Tier FLUX.1 / Imagen 4 HD) & 6-Scene Cinema Video Engine (v2.0)
 # ============================================================================
+
+IMAGE_STYLE_PRESETS: Dict[str, str] = {
+    "photorealistic": "ultra-photorealistic RAW editorial photograph, shot on Sony A7R V 85mm f/1.4, natural volumetric light, micro-surface skin/material texture, crisp depth of field, 8k",
+    "cinematic": "Hollywood IMAX anamorphic film still, Arri Alexa 65, dramatic chiaroscuro rim lighting, atmospheric haze, teal-and-amber color grading, razor sharp focus, 8k",
+    "anime": "breathtaking modern anime film key visual, Studio Ghibli & Makoto Shinkai luminous sky lighting, crisp cel-shaded linework, lush painterly background, vibrant palette, 8k",
+    "3d_render": "hyper-detailed Octane & Unreal Engine 5 path-traced 3D render, global illumination, physically based subsurface scattering, studio softbox reflections, 8k",
+    "cyberpunk": "neon-drenched cyberpunk metropolis cinematography, wet rain-slicked reflections, holographic bokeh, dramatic magenta & cyan volumetric fog, ultra-sharp detail, 8k",
+    "oil_painting": "museum-grade classical oil painting on canvas, expressive impasto brushwork, dramatic Rembrandt chiaroscuro lighting, rich pigment texture, gallery masterpiece",
+    "watercolor": "ethereal fine-art watercolor illustration on cold-pressed cotton paper, delicate translucent pigment washes, soft luminous blooms, expressive ink accents",
+    "product_studio": "luxury commercial studio product photography, Phase One IQ4 150MP, crisp rim lighting, seamless gradient backdrop, pristine glass/metal reflections, magazine ad quality",
+    "logo_vector": "ultra-clean modern minimalist vector brand mark, geometric precision, balanced negative space, crisp flat & subtle gradient icon design, centered on clean background",
+    "architecture": "award-winning architectural photography, tilt-shift 24mm lens, golden-hour sunbeams, glass & warm natural materials, crisp structural geometry, Architectural Digest quality",
+}
+
 
 def _parse_media_dimensions(prompt_text: str) -> tuple[int, int, str]:
     low = (prompt_text or "").lower()
     if "21:9" in low or "ultrawide" in low or "anamorphic" in low:
         return 1280, 544, "21:9"
     if "9:16" in low or "portrait" in low or "vertical" in low or "tiktok" in low or "reels" in low:
-        return 576, 1024, "9:16"
+        return 720, 1280, "9:16"
     if "3:4" in low or "poster" in low:
         return 768, 1024, "3:4"
     if "1:1" in low or "square" in low or "avatar" in low or "logo" in low:
         return 1024, 1024, "1:1"
     if "4:3" in low or "classic" in low:
         return 1024, 768, "4:3"
-    return 1024, 576, "16:9"
+    return 1280, 720, "16:9"
 
 
 def _parse_image_variant_count(prompt_text: str) -> int:
     low = (prompt_text or "").lower()
+    m_var = re.search(r"(?:variants?|variations?)\s*:\s*(\d)", low)
+    if m_var:
+        return max(1, min(4, int(m_var.group(1))))
+    if re.search(r"\b(?:4x|4\s*(?:images?|variations?|variants?|options?)|four\s+(?:images?|variations?))\b", low):
+        return 4
+    if re.search(r"\b(?:3x|3\s*(?:images?|variations?|variants?|options?)|three\s+(?:images?|variations?))\b", low):
+        return 3
     if re.search(r"\b(?:2x|2\s*(?:images?|variations?|variants?|options?)|two\s+(?:images?|variations?)|variations?)\b", low):
         return 2
     return 1
 
 
+def _parse_media_seed(prompt_text: str) -> Optional[int]:
+    m = re.search(r"\bseed\s*[:=#]?\s*(\d{1,9})\b", prompt_text or "", re.I)
+    if m:
+        try:
+            return int(m.group(1))
+        except ValueError:
+            return None
+    return None
+
+
+def _parse_negative_prompt(prompt_text: str) -> str:
+    m = re.search(r"(?:^|\n)\s*(?:Negative(?:\s+Prompt)?|Avoid)\s*:\s*([^\n]+)", prompt_text or "", re.I)
+    user_neg = m.group(1).strip()[:220] if m else ""
+    base_neg = "blurry, lowres, watermark, signature, ugly, deformed, extra fingers, bad anatomy, jpeg artifacts"
+    return f"{user_neg}, {base_neg}" if user_neg else base_neg
+
+
 def _clean_user_media_prompt(raw: str) -> str:
     txt = (raw or "").strip()
-    txt = re.sub(r"^(?:create|generate|make|draw|render)\s+(?:an?\s+)?(?:2x?\s+)?(?:image|photo|picture|art|video|animation|clip|variations?)\s*[:\-]?\s*", "", txt, flags=re.I)
-    txt = re.sub(r"\n(?:Aspect Ratio|Style\s*/\s*Format|Orientation|Format|Visual Style|Motion FX|Color Grade|Variants)\s*:[^\n]*", "", txt, flags=re.I)
+    txt = re.sub(r"^(?:create|generate|make|draw|render)\s+(?:an?\s+)?(?:[234]x?\s+)?(?:image|photo|picture|art|video|animation|clip|variations?)\s*[:\-]?\s*", "", txt, flags=re.I)
+    txt = re.sub(
+        r"\n(?:Aspect Ratio|Style\s*/\s*Format|Orientation|Format|Visual Style|Motion FX|Color Grade|Variants|Scenes|Negative(?:\s+Prompt)?|Avoid|Seed|Quality)\s*:[^\n]*",
+        "",
+        txt,
+        flags=re.I,
+    )
     return txt.strip() or "Stunning cinematic digital artwork"
 
 
@@ -4653,7 +4698,7 @@ async def _enhance_image_prompt(
     raw_prompt: str,
     palette_hint: Optional[str] = None,
 ) -> tuple[str, str]:
-    """Use LLM as a pro Midjourney/FLUX Art Director to craft a vivid HD diffusion prompt."""
+    """Use LLM as a pro Midjourney/FLUX Art Director with 10 style presets & lens/lighting mastery."""
     clean_base = _clean_user_media_prompt(raw_prompt)
     if KHMER_SCRIPT_REGEX.search(clean_base):
         translated = await asyncio.to_thread(translate_markdown_safe, clean_base, "km", "en")
@@ -4665,16 +4710,39 @@ async def _enhance_image_prompt(
     if "svg" in style_hint.lower():
         style_hint = "photorealistic ultra-detailed studio photography"
 
+    # Resolve rich art-direction boost from preset keyword if matched
+    preset_boost = ""
+    style_low = f"{style_hint} {clean_base}".lower()
+    for p_key, p_desc in IMAGE_STYLE_PRESETS.items():
+        if p_key.replace("_", " ") in style_low or p_key in style_low:
+            preset_boost = p_desc
+            break
+    if not preset_boost and style_hint:
+        if any(k in style_low for k in ("ghibli", "pastel", "manga")):
+            preset_boost = IMAGE_STYLE_PRESETS["anime"]
+        elif any(k in style_low for k in ("oil", "impasto", "paint")):
+            preset_boost = IMAGE_STYLE_PRESETS["oil_painting"]
+        elif any(k in style_low for k in ("3d", "octane", "product", "render")):
+            preset_boost = IMAGE_STYLE_PRESETS["3d_render"]
+        elif any(k in style_low for k in ("neon", "cyber", "futuristic")):
+            preset_boost = IMAGE_STYLE_PRESETS["cyberpunk"]
+        elif any(k in style_low for k in ("logo", "brand", "vector", "icon")):
+            preset_boost = IMAGE_STYLE_PRESETS["logo_vector"]
+
     sys_msg = (
-        "You are a world-class AI photography & art prompt director for FLUX.1 and Google Imagen 3. "
-        "Transform the user's idea into ONE breathtaking, hyper-detailed English diffusion image prompt "
-        "(40 to 65 words) with concrete subject details, cinematic lighting, lens/camera specs (e.g. 85mm f/1.4, volumetric light, ray-traced reflections), "
-        "rich material textures, and atmospheric depth. Preserve the exact subject the user asked for. "
-        "Output ONLY the raw English prompt string with NO quotes, NO labels, NO markdown, and NO text-in-image instructions unless requested."
+        "You are a world-class AI photography & art prompt director for FLUX.1 Pro and Google Imagen 4. "
+        "Transform the user's idea into ONE breathtaking, museum-grade English diffusion image prompt "
+        "(45 to 75 words) specifying exact subject pose/details, composition (rule of thirds / dramatic angle), "
+        "masterful lighting (golden hour rim light, volumetric god rays, softbox studio key), camera/lens specs "
+        "(e.g. 85mm f/1.4, macro 100mm, 24mm wide anamorphic), rich material/surface textures, and atmospheric depth. "
+        "Preserve the exact subject the user requested. Output ONLY the raw English prompt string — NO quotes, "
+        "NO markdown, NO labels, and NO random text-in-image unless explicitly asked."
     )
     user_msg = f"Subject: {clean_base}"
     if style_hint:
         user_msg += f"\nPreferred Style: {style_hint}"
+    if preset_boost:
+        user_msg += f"\nArt Direction Reference: {preset_boost}"
     if palette_hint:
         user_msg += f"\nColor Palette Reference: {palette_hint[:200]}"
 
@@ -4688,7 +4756,7 @@ async def _enhance_image_prompt(
                     {"role": "user", "content": user_msg},
                 ],
                 temperature=0.55,
-                max_tokens=160,
+                max_tokens=190,
                 stream=False,
                 **_provider_extra_kwargs(ai_client),
             ),
@@ -4697,15 +4765,27 @@ async def _enhance_image_prompt(
         candidate = (comp.choices[0].message.content or "").strip().strip('"').strip("'") if comp.choices else ""
         candidate = re.sub(r"<think>[\s\S]*?</think>", "", candidate, flags=re.I).strip()
         if len(candidate) >= 12 and not IMAGE_REFUSAL_REGEX.search(candidate):
-            enhanced = re.sub(r"\s+", " ", candidate)[:420]
+            enhanced = re.sub(r"\s+", " ", candidate)[:460]
     except Exception as exc:
         logger.warning("Prompt enhancement fallback used: %s", exc)
-        if style_hint:
+        if preset_boost:
+            enhanced = f"{clean_base}, {preset_boost}"
+        elif style_hint:
             enhanced = f"{clean_base}, {style_hint}, dramatic volumetric lighting, sharp focus, ultra-detailed masterpiece, 8k"
         else:
-            enhanced = f"{clean_base}, cinematic photorealistic photography, dramatic volumetric lighting, shallow depth of field, rich textures, 8k"
+            enhanced = f"{clean_base}, {IMAGE_STYLE_PRESETS['photorealistic']}"
 
     return clean_base, enhanced
+
+
+def _parse_video_scene_count(prompt_text: str) -> int:
+    low = (prompt_text or "").lower()
+    m_sc = re.search(r"scenes?\s*:\s*(\d)", low)
+    if m_sc:
+        return 6 if int(m_sc.group(1)) >= 6 else 4
+    if any(k in low for k in ("6 scenes", "six scenes", "extended cinema", "long video", "full trailer", "cinematic trailer")):
+        return 6
+    return 4
 
 
 async def _direct_video_storyboard(
@@ -4713,13 +4793,14 @@ async def _direct_video_storyboard(
     model_name: str,
     raw_prompt: str,
 ) -> Dict[str, Any]:
-    """Use LLM as an AI Cinema Director to craft 4 visually consistent shots + camera choreography + FX + color grade + audio mood."""
+    """Use LLM as an AI Cinema Director to craft 4 or 6 visually consistent shots + 10-motion camera rig + FX + color grade + audio mood."""
     clean_base = _clean_user_media_prompt(raw_prompt)
     if KHMER_SCRIPT_REGEX.search(clean_base):
         translated = await asyncio.to_thread(translate_markdown_safe, clean_base, "km", "en")
         if translated:
             clean_base = translated.strip()
 
+    scene_count = _parse_video_scene_count(raw_prompt)
     low = (raw_prompt or clean_base).lower()
     fx_default = "sparkles"
     grade_default = "cinema"
@@ -4749,52 +4830,59 @@ async def _direct_video_storyboard(
     if grade_m and grade_m.group(1).lower() in {"original", "cinema", "cyberpunk", "golden", "noir", "anime"}:
         grade_default = grade_m.group(1).lower()
 
+    all_default_shots = [
+        {"caption": "Opening establishing panorama", "motion": "epic-crane", "prompt": f"Epic wide IMAX establishing shot of {clean_base}, dramatic volumetric light shafts, atmospheric haze, 24mm anamorphic lens, photorealistic movie frame, 8k"},
+        {"caption": "Dynamic mid-scene action", "motion": "pan-right", "prompt": f"Dynamic cinematic medium tracking shot of {clean_base} in motion, rich color grading, shallow depth of field, glowing reflections, movie still, 8k"},
+        {"caption": "Orbiting dramatic perspective", "motion": "orbit-drift", "prompt": f"Cinematic low-angle hero shot of {clean_base}, sweeping rim lighting, dramatic lens flare, intricate textures, Arri Alexa 65 film grain, 8k"},
+        {"caption": "Intimate detail close-up", "motion": "dolly-up", "prompt": f"Dramatic cinematic close-up detail shot of {clean_base}, razor-sharp 85mm f/1.4 focus, glowing bokeh background, micro-surface textures, 8k"},
+        {"caption": "Rising tension climax", "motion": "whip-zoom", "prompt": f"High-energy cinematic climax shot of {clean_base}, glowing atmospheric particles, dramatic contrast, dynamic composition, movie still, 8k"},
+        {"caption": "Breathtaking grand finale", "motion": "zoom-out", "prompt": f"Breathtaking epic finale wide shot of {clean_base}, radiant light rays breaking through, vibrant cinematic palette, IMAX masterpiece, 8k"},
+    ]
+    base_shots = all_default_shots if scene_count >= 6 else [all_default_shots[0], all_default_shots[1], all_default_shots[3], all_default_shots[5]]
+
     default_plan: Dict[str, Any] = {
         "title": clean_base[:72],
         "fx": fx_default,
         "grade": grade_default,
         "mood": mood_default,
-        "shots": [
-            {"caption": "Opening establishing panorama", "motion": "zoom-in", "prompt": f"Epic wide cinematic establishing shot of {clean_base}, dramatic volumetric lighting, atmospheric haze, 35mm anamorphic lens, photorealistic movie frame, 8k"},
-            {"caption": "Dynamic mid-scene motion", "motion": "pan-right", "prompt": f"Dynamic cinematic medium tracking shot of {clean_base} in motion, rich color grading, shallow depth of field, glowing reflections, movie still, 8k"},
-            {"caption": "Intimate detail close-up", "motion": "dolly-up", "prompt": f"Dramatic cinematic close-up detail shot of {clean_base}, razor-sharp focus, glowing bokeh background, intricate textures, film grain, 8k"},
-            {"caption": "Breathtaking grand finale", "motion": "zoom-out", "prompt": f"Breathtaking epic climax wide shot of {clean_base}, radiant light rays breaking through, vibrant cinematic palette, IMAX film masterpiece, 8k"},
-        ],
+        "scene_count": len(base_shots),
+        "shots": base_shots,
     }
 
+    shot_schema_desc = (
+        f"an array of EXACTLY {scene_count} distinct cinematic shots progressing from establishing wide -> action -> "
+        "hero/close-up -> epic climax finale. Each item: "
+        '{"caption": "4-6 word scene label", "motion": "zoom-in|zoom-out|pan-right|pan-left|dolly-up|dolly-down|ken-burns-tilt|orbit-drift|whip-zoom|epic-crane", '
+        '"prompt": "vivid photorealistic IMAX film still prompt, no text"}'
+    )
     sys_msg = (
-        "You are an award-winning Hollywood AI Film Director. Given a video concept, return ONLY strict JSON:\n"
+        "You are an Academy Award-winning Hollywood AI Film Director. Given a video concept, return ONLY strict JSON:\n"
         '{"title": "Short cinematic title", '
-        '"visual_bible": "1 concise sentence locking exact subject look, palette, lighting & style across all scenes", '
+        '"visual_bible": "1 concise sentence locking exact subject look, outfit, palette, lighting & style across all scenes", '
         '"fx": "neon_rain|golden_dust|sparkles|confetti|snow|fire_embers|starfield_warp|sakura_petals", '
         '"grade": "original|cinema|cyberpunk|golden|noir|anime", '
         '"mood": "epic|ambient|synthwave|magical|calm", '
-        '"shots": ['
-        '{"caption": "4-6 word scene label", "motion": "zoom-in", "prompt": "vivid photorealistic film still prompt for shot 1 (opening wide, no text)"}, '
-        '{"caption": "4-6 word scene label", "motion": "pan-right", "prompt": "vivid photorealistic film still prompt for shot 2 (dynamic action, no text)"}, '
-        '{"caption": "4-6 word scene label", "motion": "dolly-up", "prompt": "vivid photorealistic film still prompt for shot 3 (dramatic close-up, no text)"}, '
-        '{"caption": "4-6 word scene label", "motion": "zoom-out", "prompt": "vivid photorealistic film still prompt for shot 4 (epic climax finale, no text)"}'
-        "]}\n"
-        "All 4 shots MUST share the same character/subject, world, lighting, and visual style. Output valid JSON ONLY."
+        f'"shots": {shot_schema_desc}}}\n'
+        f"All {scene_count} shots MUST share identical character/subject continuity, world, lighting, and visual style. Output valid JSON ONLY."
     )
     valid_fx = {"neon_rain", "golden_dust", "sparkles", "confetti", "snow", "fire_embers", "starfield_warp", "sakura_petals"}
     valid_grades = {"original", "cinema", "cyberpunk", "golden", "noir", "anime"}
     valid_moods = {"epic", "ambient", "synthwave", "magical", "calm"}
-    valid_motions = {"zoom-in", "zoom-out", "pan-right", "pan-left", "dolly-up", "ken-burns-tilt"}
+    valid_motions = {"zoom-in", "zoom-out", "pan-right", "pan-left", "dolly-up", "dolly-down", "ken-burns-tilt", "orbit-drift", "whip-zoom", "epic-crane"}
     try:
         comp = await asyncio.wait_for(
             ai_client.chat.completions.create(
                 model=model_name,
                 messages=[
                     {"role": "system", "content": sys_msg},
-                    {"role": "user", "content": f"Video concept: {clean_base}"},
+                    {"role": "user", "content": f"Video concept ({scene_count} scenes): {clean_base}"},
                 ],
                 temperature=0.5,
-                max_tokens=700,
+                max_tokens=960 if scene_count >= 6 else 700,
                 stream=False,
                 **_provider_extra_kwargs(ai_client),
             ),
-            timeout=18,
+            timeout=20,
         )
         raw = (comp.choices[0].message.content or "").strip() if comp.choices else ""
         raw = re.sub(r"<think>[\s\S]*?</think>", "", raw, flags=re.I).strip()
@@ -4802,24 +4890,24 @@ async def _direct_video_storyboard(
         if fb != -1 and lb > fb:
             parsed = json.loads(raw[fb : lb + 1])
             shots = parsed.get("shots")
-            visual_bible = str(parsed.get("visual_bible") or "").strip()[:140]
+            visual_bible = str(parsed.get("visual_bible") or "").strip()[:150]
             if isinstance(shots, list) and len(shots) >= 3:
                 cleaned_shots: List[Dict[str, str]] = []
-                default_motions = ["zoom-in", "pan-right", "dolly-up", "zoom-out"]
-                for i in range(4):
+                default_motions = ["epic-crane", "pan-right", "orbit-drift", "dolly-up", "whip-zoom", "zoom-out"]
+                for i in range(scene_count):
                     s = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
                     p = str(s.get("prompt") or "").strip()
                     if len(p) < 12:
-                        p = default_plan["shots"][i]["prompt"]
+                        p = base_shots[i % len(base_shots)]["prompt"]
                     elif visual_bible and visual_bible.lower()[:24] not in p.lower():
                         p = f"{p}, {visual_bible}"
-                    mot = str(s.get("motion") or default_motions[i]).strip().lower()
+                    mot = str(s.get("motion") or default_motions[i % len(default_motions)]).strip().lower()
                     if mot not in valid_motions:
-                        mot = default_motions[i]
+                        mot = default_motions[i % len(default_motions)]
                     cleaned_shots.append({
-                        "caption": str(s.get("caption") or default_plan["shots"][i]["caption"])[:64],
+                        "caption": str(s.get("caption") or base_shots[i % len(base_shots)]["caption"])[:64],
                         "motion": mot,
-                        "prompt": p[:380],
+                        "prompt": p[:420],
                     })
                 fx = str(parsed.get("fx") or fx_default).strip().lower()
                 if fx not in valid_fx or fx_m:
@@ -4835,6 +4923,7 @@ async def _direct_video_storyboard(
                     "fx": fx,
                     "grade": grade,
                     "mood": mood,
+                    "scene_count": len(cleaned_shots),
                     "shots": cleaned_shots,
                 }
     except Exception as exc:
@@ -4930,6 +5019,8 @@ def _has_unlimited_image_api() -> bool:
     oa_base = os.getenv("OPENAI_BASE_URL", "").strip().lower()
     if oa_key and oa_key.startswith("sk-") and "11434" not in oa_base and "localhost" not in oa_base and "127.0.0.1" not in oa_base:
         return True
+    if os.getenv("FAL_KEY", "").strip() or os.getenv("REPLICATE_API_TOKEN", "").strip():
+        return True
     if os.getenv("HF_TOKEN", "").strip() or os.getenv("HUGGINGFACE_API_KEY", "").strip():
         return True
     if os.getenv("TOGETHER_API_KEY", "").strip() or os.getenv("POLLINATIONS_API_KEY", "").strip():
@@ -4944,15 +5035,18 @@ def _generate_real_image_sync(
     seed: Optional[int] = None,
     allow_cooldown_wait: bool = True,
     max_horde_wait_sec: int = 26,
+    negative_prompt: Optional[str] = None,
 ) -> tuple[bytes, str, str]:
     """
-    Generate a REAL photorealistic HD AI image via 6-tier frontier diffusion pipeline:
-      1A. Google Gemini Imagen 4 / 3 (if GEMINI_API_KEY configured)
-      1B. OpenAI GPT-Image-1 (if real OPENAI_API_KEY configured)
-      1C. HuggingFace Inference FLUX.1-schnell (if HF_TOKEN configured)
-      1D. Together AI FLUX.1 (if TOGETHER_API_KEY configured)
-      2.  Pollinations FLUX.1 HD (free 1024px zero-key + optional POLLINATIONS_API_KEY, smart 402 cooldown tracking)
-      3.  AI Horde FLUX.1-Schnell (4-step k_euler) fast fallback with strict queue-time guard
+    Generate a REAL photorealistic Ultra HD AI image via 8-tier frontier diffusion pipeline:
+      1A. Google Gemini Imagen 4 / 3 (GEMINI_API_KEY)
+      1B. OpenAI GPT-Image-1 HD (OPENAI_API_KEY)
+      1C. Fal.ai FLUX.1 Pro / Schnell (FAL_KEY)
+      1D. HuggingFace Inference FLUX.1-schnell (HF_TOKEN)
+      1E. Together AI FLUX.1 (TOGETHER_API_KEY)
+      1F. Replicate FLUX.1 Schnell (REPLICATE_API_TOKEN)
+      2.  Pollinations FLUX.1 HD (free 1280px zero-key + optional POLLINATIONS_API_KEY, smart 402 cooldown tracking)
+      3.  AI Horde FLUX.1-Schnell (4-step k_euler) with custom negative prompt & strict queue-time guard
     Returns (image_bytes, file_ext, engine_label).
     """
     global _POLLINATIONS_COOLDOWN_UNTIL
@@ -4962,6 +5056,7 @@ def _generate_real_image_sync(
     import urllib.error as _uerr
 
     use_seed = seed if seed is not None else _rand.randint(1000, 9999999)
+    neg_str = (negative_prompt or "blurry, watermark, text, lowres, ugly, deformed").strip()[:260]
 
     # Tier 1A: Google Gemini Imagen 4 / Imagen 3 (if GEMINI_API_KEY configured)
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip()
@@ -5004,7 +5099,42 @@ def _generate_real_image_sync(
         except Exception as exc:
             logger.warning("OpenAI Image API skipped: %s", exc)
 
-    # Tier 1C: HuggingFace Inference FLUX.1-schnell (if HF_TOKEN configured)
+    # Tier 1C: Fal.ai FLUX.1 Pro / Schnell (if FAL_KEY configured)
+    fal_key = os.getenv("FAL_KEY", "").strip()
+    if fal_key:
+        fal_size = "landscape_16_9" if width > height else ("portrait_16_9" if height > width else "square_hd")
+        for fal_ep, fal_lbl in [
+            ("https://fal.run/fal-ai/flux-pro/v1.1", "Fal.ai FLUX 1.1 Pro HD"),
+            ("https://fal.run/fal-ai/flux/schnell", "Fal.ai FLUX.1 Schnell HD"),
+        ]:
+            try:
+                f_body = json.dumps({
+                    "prompt": prompt,
+                    "image_size": fal_size,
+                    "seed": use_seed,
+                    "num_images": 1,
+                    "enable_safety_checker": True,
+                }).encode("utf-8")
+                f_req = urllib.request.Request(
+                    fal_ep,
+                    data=f_body,
+                    headers={"Content-Type": "application/json", "Authorization": f"Key {fal_key}"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(f_req, timeout=35) as resp:
+                    f_data = json.loads(resp.read().decode("utf-8"))
+                    imgs = f_data.get("images") or []
+                    img_u = imgs[0].get("url") if imgs and isinstance(imgs[0], dict) else None
+                    if img_u:
+                        with urllib.request.urlopen(img_u, timeout=25) as ir:
+                            raw_f = ir.read()
+                            if len(raw_f) > 6000:
+                                ext = ".png" if raw_f[:4] == b"\x89PNG" else ".jpg"
+                                return raw_f, ext, fal_lbl
+            except Exception as exc:
+                logger.warning("Fal.ai %s skipped: %s", fal_lbl, exc)
+
+    # Tier 1D: HuggingFace Inference FLUX.1-schnell (if HF_TOKEN configured)
     hf_token = os.getenv("HF_TOKEN", "").strip() or os.getenv("HUGGINGFACE_API_KEY", "").strip()
     if hf_token:
         try:
@@ -5023,7 +5153,7 @@ def _generate_real_image_sync(
         except Exception as exc:
             logger.warning("HuggingFace FLUX skipped: %s", exc)
 
-    # Tier 1D: Together AI FLUX.1 (if TOGETHER_API_KEY configured)
+    # Tier 1E: Together AI FLUX.1 (if TOGETHER_API_KEY configured)
     tog_key = os.getenv("TOGETHER_API_KEY", "").strip()
     if tog_key:
         try:
@@ -5050,15 +5180,52 @@ def _generate_real_image_sync(
         except Exception as exc:
             logger.warning("Together FLUX skipped: %s", exc)
 
+    # Tier 1F: Replicate FLUX.1 Schnell (if REPLICATE_API_TOKEN configured)
+    rep_key = os.getenv("REPLICATE_API_TOKEN", "").strip()
+    if rep_key:
+        try:
+            aspect = "16:9" if width > height else ("9:16" if height > width else "1:1")
+            r_body = json.dumps({
+                "input": {
+                    "prompt": prompt,
+                    "aspect_ratio": aspect,
+                    "seed": use_seed,
+                    "num_outputs": 1,
+                    "output_format": "png",
+                }
+            }).encode("utf-8")
+            r_req = urllib.request.Request(
+                "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions",
+                data=r_body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {rep_key}",
+                    "Prefer": "wait=30",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(r_req, timeout=36) as resp:
+                r_data = json.loads(resp.read().decode("utf-8"))
+                out_list = r_data.get("output") or []
+                out_u = out_list[0] if isinstance(out_list, list) and out_list else (out_list if isinstance(out_list, str) else None)
+                if out_u and isinstance(out_u, str) and out_u.startswith("http"):
+                    with urllib.request.urlopen(out_u, timeout=25) as ir:
+                        raw_r = ir.read()
+                        if len(raw_r) > 6000:
+                            ext = ".png" if raw_r[:4] == b"\x89PNG" else ".jpg"
+                            return raw_r, ext, "Replicate FLUX.1 HD"
+        except Exception as exc:
+            logger.warning("Replicate FLUX skipped: %s", exc)
+
     def _try_pollinations() -> Optional[tuple[bytes, str, str]]:
         global _POLLINATIONS_COOLDOWN_UNTIL
         poll_key = os.getenv("POLLINATIONS_API_KEY", "").strip()
         now_ts = _time.time()
         if not poll_key and now_ts < _POLLINATIONS_COOLDOWN_UNTIL:
             return None
-        encoded_prompt = urllib.parse.quote(prompt[:420], safe="")
-        pw = min(max(width, 512), 1024)
-        ph = min(max(height, 512), 1024)
+        encoded_prompt = urllib.parse.quote(prompt[:460], safe="")
+        pw = min(max(width, 512), 1280)
+        ph = min(max(height, 512), 1280)
         p_headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
             "Accept": "image/jpeg,image/png,image/webp,*/*",
@@ -5068,7 +5235,7 @@ def _generate_real_image_sync(
         for attempt_idx, (m_slug, eng_lbl) in enumerate([("flux", "RoseChatAI FLUX.1 HD"), ("flux", "RoseChatAI FLUX.1 HD"), ("turbo", "RoseChatAI Diffusion HD")]):
             p_url = (
                 f"https://image.pollinations.ai/prompt/{encoded_prompt}"
-                f"?width={pw}&height={ph}&model={m_slug}&nologo=true&seed={use_seed + attempt_idx}"
+                f"?width={pw}&height={ph}&model={m_slug}&nologo=true&enhance=true&seed={use_seed + attempt_idx}"
             )
             try:
                 req = urllib.request.Request(p_url, headers=p_headers)
@@ -5120,11 +5287,11 @@ def _generate_real_image_sync(
             h_headers = {
                 "Content-Type": "application/json",
                 "apikey": os.getenv("AIHORDE_API_KEY", "").strip() or "0000000000",
-                "Client-Agent": "RoseChatAI:1.3:github.com/RoeunVathana/RoseChat",
+                "Client-Agent": "RoseChatAI:2.0:github.com/RoeunVathana/RoseChat",
                 "User-Agent": "Mozilla/5.0",
             }
             h_body = json.dumps({
-                "prompt": f"{prompt} ### blurry, watermark, text, lowres, ugly",
+                "prompt": f"{prompt} ### {neg_str}",
                 "models": ["Flux.1-Schnell fp8 (Compact)"],
                 "params": {"width": hw, "height": hh, "steps": 4, "cfg_scale": 1.0, "sampler_name": "k_euler", "n": 1},
                 "nsfw": False,
@@ -5193,13 +5360,13 @@ async def _render_cinema_video_frames_async(
     vw: int,
     vh: int,
 ) -> List[Dict[str, Any]]:
-    """Render 4 HD cinema video scenes (parallel with cloud API key, or fast smart-cooldown zero-key mode)."""
+    """Render 4 or 6 HD cinema video scenes (parallel batches with cloud API key, or fast smart-cooldown zero-key mode)."""
     import random as _vrand
 
     base_seed = _vrand.randint(1000, 999999)
     ready_frames: List[Dict[str, Any]] = []
     if _has_unlimited_image_api():
-        for batch_start in (0, 2):
+        for batch_start in range(0, len(shots_list), 2):
             batch = shots_list[batch_start : batch_start + 2]
             if not batch:
                 continue
@@ -5233,7 +5400,7 @@ async def _render_cinema_video_frames_async(
             pass
 
     if rendered_urls:
-        choreography = ["zoom-in", "pan-right", "dolly-up", "zoom-out"]
+        choreography = ["epic-crane", "pan-right", "orbit-drift", "dolly-up", "whip-zoom", "zoom-out"]
         for idx_s, shot in enumerate(shots_list):
             u_url, u_eng = rendered_urls[idx_s % len(rendered_urls)]
             ready_frames.append({
@@ -5725,6 +5892,173 @@ class SandboxCodeRunRequest(BaseModel):
     language: str = Field(default="python", max_length=24)
 
 
+class CodeAutoFixRequest(BaseModel):
+    code: str = Field(..., min_length=1, max_length=16000)
+    language: str = Field(default="python", max_length=24)
+    error_output: Optional[str] = Field(default=None, max_length=6000)
+    goal: Optional[str] = Field(default=None, max_length=1200)
+    model_profile: Optional[str] = Field(default="auto", max_length=32)
+
+
+_JS_SANDBOX_BLOCKED_PATTERNS: List[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\brequire\s*\(", re.I), "require()"),
+    (re.compile(r"\bimport\s*\(|\bimport\s+[\s\S]{0,80}\bfrom\b", re.I), "ES module import"),
+    (re.compile(r"\b(?:process|child_process|worker_threads|fs|net|http|https|dgram|dns|tls|vm|os|cluster|inspector|module|exports|__dirname|__filename)\b"), "Node system global/module"),
+    (re.compile(r"\b(?:eval|Function|WebAssembly|SharedArrayBuffer|Atomics)\b"), "dynamic code execution"),
+    (re.compile(r"\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\b"), "network access"),
+    (re.compile(r"\b(?:globalThis|global)\s*[\[.]"), "global scope reflection"),
+    (re.compile(r"\bconstructor\s*\.\s*constructor\b"), "prototype constructor escape"),
+]
+
+
+def _run_sandboxed_javascript(code: str) -> str:
+    """Execute pure JavaScript in a hardened, secret-free isolated Node.js subprocess."""
+    import shutil as _shutil
+    import subprocess as _sub
+    import tempfile as _tmp
+
+    code_str = (code or "").strip()
+    if not code_str:
+        return "Error: Empty JavaScript code."
+    if len(code_str) > 12000:
+        return "Error: Code exceeds 12,000-character sandbox limit."
+
+    for pat, label in _JS_SANDBOX_BLOCKED_PATTERNS:
+        if pat.search(code_str):
+            return f"Sandbox blocked unsafe JavaScript feature ({label}). Pure JS computation, algorithms, arrays, JSON, Math & RegExp are allowed."
+
+    node_bin = _shutil.which("node")
+    if not node_bin:
+        return "Error: Node.js runtime is not installed on this host."
+
+    safe_env: Dict[str, str] = {"NODE_ENV": "sandbox"}
+    for keep_var in ("SYSTEMROOT", "WINDIR", "PATH"):
+        if os.environ.get(keep_var):
+            safe_env[keep_var] = os.environ[keep_var]
+
+    # Wrap in strict-mode IIFE shadowing Node globals inside isolated temp directory
+    wrapped = (
+        "'use strict';\n"
+        "(function(process, require, module, exports, global, globalThis, fetch, __dirname, __filename) {\n"
+        f"{code_str}\n"
+        "})(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined);\n"
+    )
+
+    def _apply_posix_limits() -> None:
+        if os.name != "posix":
+            return
+        try:
+            import resource as _res  # type: ignore[import-not-found]
+            _res.setrlimit(_res.RLIMIT_CPU, (8, 8))
+            _res.setrlimit(_res.RLIMIT_FSIZE, (0, 0))
+        except Exception:
+            pass
+
+    with _tmp.TemporaryDirectory(prefix="rosechat_agent_js_") as tdir:
+        script_file = Path(tdir) / "sandbox_script.js"
+        script_file.write_text(wrapped, encoding="utf-8")
+        try:
+            run_kwargs: Dict[str, Any] = {
+                "cwd": tdir,
+                "env": safe_env,
+                "capture_output": True,
+                "text": True,
+                "timeout": 10,
+            }
+            if os.name == "posix":
+                run_kwargs["preexec_fn"] = _apply_posix_limits
+            proc = _sub.run(
+                [node_bin, "--disallow-code-generation-from-strings", "--max-old-space-size=128", str(script_file)],
+                **run_kwargs,
+            )
+        except _sub.TimeoutExpired:
+            return "Error: JavaScript execution timed out after 10 seconds."
+
+        out = (proc.stdout or "").strip()
+        err = (proc.stderr or "").strip()
+        parts: List[str] = []
+        if out:
+            parts.append(f"STDOUT:\n{out[:3800]}")
+        if err:
+            # Redact temp directory path from stack traces
+            err_clean = err.replace(str(script_file), "sandbox.js").replace(tdir, "<sandbox>")
+            parts.append(f"STDERR:\n{err_clean[:1600]}")
+        if proc.returncode != 0 and not err:
+            parts.append(f"Error: Process exited with non-zero code {proc.returncode}.")
+        if not parts:
+            parts.append("(Executed cleanly with exit code 0, no stdout — tip: use console.log() to output results.)")
+        return "\n\n".join(parts)
+
+
+def _validate_structured_code(code: str, lang: str) -> tuple[bool, str]:
+    """Static syntax & structural validator for JSON, CSS, HTML, and SQL snippets."""
+    code_str = (code or "").strip()
+    if lang == "json":
+        try:
+            parsed = json.loads(code_str)
+            kind = type(parsed).__name__
+            size = len(parsed) if isinstance(parsed, (dict, list, str)) else 1
+            return True, f"Valid JSON ({kind}, {size} top-level item(s))."
+        except json.JSONDecodeError as exc:
+            return False, f"JSON SyntaxError at line {exc.lineno}, col {exc.colno}: {exc.msg}"
+    if lang == "css":
+        opens, closes = code_str.count("{"), code_str.count("}")
+        if opens != closes:
+            return False, f"CSS Error: Unbalanced curly braces ({opens} '{{' vs {closes} '}}')."
+        return True, f"Valid CSS structure ({opens} rule block(s), balanced braces)."
+    if lang == "html":
+        if "<" not in code_str or ">" not in code_str:
+            return False, "HTML Warning: No HTML elements detected."
+        s_open = len(re.findall(r"<script\b", code_str, re.I))
+        s_close = len(re.findall(r"</script>", code_str, re.I))
+        st_open = len(re.findall(r"<style\b", code_str, re.I))
+        st_close = len(re.findall(r"</style>", code_str, re.I))
+        if s_open != s_close:
+            return False, f"HTML Error: Unclosed <script> tag ({s_open} open vs {s_close} close)."
+        if st_open != st_close:
+            return False, f"HTML Error: Unclosed <style> tag ({st_open} open vs {st_close} close)."
+        return True, f"Valid HTML structure ({s_open} script block(s), {st_open} style block(s)). Use Live Preview to render interactively."
+    if lang == "sql":
+        opens, closes = code_str.count("("), code_str.count(")")
+        if opens != closes:
+            return False, f"SQL Error: Unbalanced parentheses ({opens} '(' vs {closes} ')')."
+        if code_str.count("'") % 2 != 0:
+            return False, "SQL Error: Unterminated single-quoted string literal."
+        stmts = [s.strip() for s in code_str.split(";") if s.strip()]
+        return True, f"SQL syntax check passed ({len(stmts)} statement(s), balanced quotes & parentheses)."
+    return False, f"Unsupported validation language '{lang}'."
+
+
+def _execute_sandbox_code_sync(code: str, lang: str) -> tuple[bool, str, str]:
+    """Unified multi-language sandbox runner & validator. Returns (ok, normalized_lang, output)."""
+    low = (lang or "python").strip().lower()
+    if low in {"python", "py", "python3"}:
+        out = _run_sandboxed_python(code)
+        ok = not (
+            out.startswith("Sandbox blocked")
+            or out.startswith("Python SyntaxError")
+            or out.startswith("Error:")
+            or "Traceback (most recent call last):" in out
+            or "STDERR:" in out
+        )
+        return ok, "python", out
+    if low in {"javascript", "js", "node", "nodejs", "mjs"}:
+        out = _run_sandboxed_javascript(code)
+        ok = not (
+            out.startswith("Sandbox blocked")
+            or out.startswith("Error:")
+            or "STDERR:" in out
+        )
+        return ok, "javascript", out
+    if low in {"json", "css", "html", "sql"}:
+        ok, out = _validate_structured_code(code, low)
+        return ok, low, out
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=f"Server sandbox supports Python, JavaScript, JSON, CSS, HTML & SQL (got '{low}').",
+    )
+
+
 @app.post("/api/code/run")
 @limiter.limit(CHAT_RATE_LIMIT)
 async def run_sandboxed_code_endpoint(
@@ -5732,28 +6066,133 @@ async def run_sandboxed_code_endpoint(
     payload: SandboxCodeRunRequest,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    """Execute Python snippets inside RoseChatAI's hardened pure-stdlib sandbox (Code Interpreter)."""
+    """Execute Python/JavaScript or validate JSON/CSS/HTML/SQL inside RoseChatAI's hardened sandbox."""
     _ = (request, current_user)
-    lang = (payload.language or "python").strip().lower()
-    if lang not in {"python", "py", "python3"}:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Server sandbox currently runs Python code blocks (got '{lang}'). HTML/JS can be run via Live Preview.",
-        )
     t0 = datetime.now(timezone.utc)
-    output = await asyncio.to_thread(_run_sandboxed_python, payload.code)
+    ok, norm_lang, output = await asyncio.to_thread(_execute_sandbox_code_sync, payload.code, payload.language)
     duration_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
-    ok = not (
-        output.startswith("Sandbox blocked")
-        or output.startswith("Python execution timed out")
-        or output.startswith("Error:")
-        or "Traceback (most recent call last):" in output
-    )
     return {
         "ok": ok,
-        "language": "python",
+        "language": norm_lang,
         "output": output[:5000],
         "duration_ms": duration_ms,
+    }
+
+
+def _extract_first_code_block(markdown_text: str) -> Optional[str]:
+    m = re.search(r"```[A-Za-z0-9_+-]*\n([\s\S]*?)```", markdown_text or "")
+    if m and m.group(1).strip():
+        return m.group(1).strip()
+    return None
+
+
+@app.post("/api/code/autofix")
+@limiter.limit(CHAT_RATE_LIMIT)
+async def autofix_and_verify_code(
+    request: Request,
+    payload: CodeAutoFixRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """
+    2-Pass Autonomous Code Repair & Verification Engine:
+      1. Runs the failing code in the hardened sandbox to capture exact traceback/output.
+      2. Asks the AI Principal Debugger to repair it.
+      3. Re-runs the patched code in the sandbox to VERIFY it exits cleanly (up to 2 passes!).
+    """
+    _ = request
+    admin_flags = get_admin_feature_flags()
+    if admin_flags.get("maintenance_mode", False) and not current_user.get("is_admin", False):
+        raise HTTPException(status_code=503, detail="AI Studio is currently in maintenance mode.")
+
+    t0 = datetime.now(timezone.utc)
+    cur_ok, norm_lang, initial_out = await asyncio.to_thread(_execute_sandbox_code_sync, payload.code, payload.language)
+    err_ctx = (payload.error_output or "").strip() or initial_out
+
+    if cur_ok and not payload.error_output and not payload.goal:
+        return {
+            "ok": True,
+            "verified": True,
+            "attempts": 0,
+            "language": norm_lang,
+            "fixed_code": payload.code,
+            "explanation": "Code already executes cleanly with zero errors.",
+            "output": initial_out[:5000],
+            "duration_ms": int((datetime.now(timezone.utc) - t0).total_seconds() * 1000),
+        }
+
+    ai_client, configured_model = get_ai_client()
+    exec_plan = resolve_model_execution(payload.model_profile, "high", payload.code, "debug", configured_model)
+    active_model = str(exec_plan.get("model") or configured_model)
+
+    user_id = str(current_user["id"])
+    with get_db_cursor() as cur:
+        used_credit, usage_event_id, usage = _reserve_usage_or_credit(
+            cur, user_id, cost_units=1, effort_key="high", session_id=None
+        )
+
+    best_code = payload.code
+    best_output = err_ctx
+    best_explanation = ""
+    verified = False
+    attempts_used = 0
+
+    try:
+        for attempt in range(1, 3):
+            attempts_used = attempt
+            sys_prompt = (
+                f"You are RoseChatAI Autonomous Code Repair Engine ({norm_lang}). "
+                "Fix ALL syntax, runtime, type, and logic errors in the user's code. "
+                "Output a 1-2 sentence root-cause summary followed by ONE complete, runnable fenced "
+                f"```{norm_lang} ... ``` block containing the full fixed code (ZERO placeholders, ZERO skipped lines). "
+                "Do not use forbidden OS/network/filesystem calls inside the sandbox."
+            )
+            user_prompt = (
+                f"Language: {norm_lang}\n"
+                + (f"Goal: {payload.goal.strip()}\n" if payload.goal and payload.goal.strip() else "")
+                + f"\nCurrent code:\n```{norm_lang}\n{best_code}\n```\n\n"
+                + f"Observed sandbox error/output:\n```\n{best_output[:2000]}\n```"
+            )
+            comp = await asyncio.wait_for(
+                ai_client.chat.completions.create(
+                    model=active_model,
+                    messages=[
+                        {"role": "system", "content": sys_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    temperature=0.15,
+                    max_tokens=2200,
+                    stream=False,
+                    **_provider_extra_kwargs(ai_client),
+                ),
+                timeout=35,
+            )
+            reply = (comp.choices[0].message.content or "").strip() if comp.choices else ""
+            reply = re.sub(r"<think>[\s\S]*?</think>", "", reply, flags=re.I).strip()
+            candidate = _extract_first_code_block(reply)
+            if not candidate:
+                break
+            best_code = candidate
+            best_explanation = re.sub(r"```[\s\S]*?```", "", reply).strip()[:600] or "Applied automated code fix."
+            v_ok, _, v_out = await asyncio.to_thread(_execute_sandbox_code_sync, best_code, norm_lang)
+            best_output = v_out
+            if v_ok:
+                verified = True
+                break
+    except Exception as exc:
+        _refund_usage_or_credit(usage_event_id, user_id, used_credit)
+        logger.warning("Autonomous code autofix failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Autonomous code repair failed temporarily. Please try again.") from exc
+
+    return {
+        "ok": verified,
+        "verified": verified,
+        "attempts": attempts_used,
+        "language": norm_lang,
+        "fixed_code": best_code,
+        "explanation": best_explanation or ("Verified clean fix!" if verified else "Generated best-effort patch; review output below."),
+        "output": best_output[:5000],
+        "duration_ms": int((datetime.now(timezone.utc) - t0).total_seconds() * 1000),
+        "usage": usage,
     }
 
 
@@ -6270,29 +6709,31 @@ async def chat_stream(
             yield sse_event({"type": "sources", "sources": public_sources})
 
         try:
-            # Fast Path 0A: Ultra Photorealistic AI Image Generation (FLUX.1 HD + Optional 2x Variations!)
+            # Fast Path 0A: Ultra Pro AI Image Generation (8-Tier FLUX.1 / Imagen 4 HD + up to 4x Variations + Seed + Negative Prompt)
             if active_tool == "image":
                 import random as _irand
                 width, height, ratio_label = _parse_media_dimensions(payload.message)
                 variant_count = _parse_image_variant_count(payload.message)
-                yield sse_event({"type": "progress", "step": 1, "total": 3, "label": "Art Director: Crafting ultra-detailed FLUX.1 HD prompt..."})
+                requested_seed = _parse_media_seed(payload.message)
+                negative_prompt = _parse_negative_prompt(payload.message)
+                yield sse_event({"type": "progress", "step": 1, "total": 3, "label": "Art Director: Crafting Ultra HD diffusion prompt..."})
                 palette_str = ", ".join(attached_palette) if attached_palette else None
                 clean_subj, enhanced_prompt = await _enhance_image_prompt(ai_client, active_model, payload.message, palette_str)
 
-                gen_label = f"Rendering {variant_count} HD FLUX.1 variations ({width}×{height})..." if variant_count > 1 else f"Rendering photorealistic FLUX.1 HD image ({width}×{height})..."
+                gen_label = f"Rendering {variant_count} Ultra HD variations ({width}×{height})..." if variant_count > 1 else f"Rendering Ultra HD image ({width}×{height})..."
                 yield sse_event({"type": "progress", "step": 2, "total": 3, "label": gen_label})
                 try:
-                    base_img_seed = _irand.randint(1000, 999999)
+                    base_img_seed = requested_seed if requested_seed is not None else _irand.randint(1000, 999999)
                     if variant_count > 1 and _has_unlimited_image_api():
-                        results = await asyncio.gather(
-                            asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height, base_img_seed),
-                            asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height, base_img_seed + 97),
-                            return_exceptions=True,
-                        )
+                        var_tasks = [
+                            asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height, base_img_seed + vi * 97, False, 18, negative_prompt)
+                            for vi in range(variant_count)
+                        ]
+                        results = await asyncio.gather(*var_tasks, return_exceptions=True)
                         valid_results = [r for r in results if isinstance(r, tuple)]
                         if not valid_results:
                             raise RuntimeError("All parallel image variants failed.")
-                        yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving HD variations to your Library..."})
+                        yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving Ultra HD variations to your Library..."})
                         variant_urls: List[str] = []
                         engine_name = valid_results[0][2]
                         for v_idx, (vb, vext, _veng) in enumerate(valid_results):
@@ -6310,8 +6751,10 @@ async def chat_stream(
                             "engine": engine_name,
                         }
                     else:
-                        img_bytes, ext, engine_name = await asyncio.to_thread(_generate_real_image_sync, enhanced_prompt, width, height, base_img_seed, True, 18)
-                        yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving HD image to your Library..."})
+                        img_bytes, ext, engine_name = await asyncio.to_thread(
+                            _generate_real_image_sync, enhanced_prompt, width, height, base_img_seed, True, 18, negative_prompt
+                        )
+                        yield sse_event({"type": "progress", "step": 3, "total": 3, "label": "Saving Ultra HD image to your Library..."})
                         img_url = await asyncio.to_thread(_save_generated_media_file, "img", img_bytes, ext)
                         img_meta = {
                             "url": img_url,
@@ -6335,12 +6778,13 @@ async def chat_stream(
                 accumulated_chunks.append(reply_md)
                 yield sse_event({"type": "delta", "content": reply_md})
 
-            # Fast Path 0B: Ultra Cinema AI Video Engine (Cloud Veo 2/Wan 2.1 MP4 OR 4-Scene FLUX.1 60fps Studio!)
+            # Fast Path 0B: Ultra Cinema AI Video Engine (Cloud Veo 2/Wan 2.1 MP4 OR 4-to-6 Scene FLUX.1 60fps Studio!)
             elif active_tool == "video":
                 width, height, ratio_label = _parse_media_dimensions(payload.message)
-                vw, vh = (1024, 576) if ratio_label in {"16:9", "21:9"} else ((576, 1024) if ratio_label == "9:16" else (1024, 1024))
+                vw, vh = (1280, 720) if ratio_label in {"16:9", "21:9"} else ((720, 1280) if ratio_label == "9:16" else (1024, 1024))
+                target_scenes = _parse_video_scene_count(payload.message)
 
-                yield sse_event({"type": "progress", "step": 1, "total": 5, "label": "AI Film Director: Crafting visual bible & 4 cinematic scenes..."})
+                yield sse_event({"type": "progress", "step": 1, "total": 5, "label": f"AI Film Director: Crafting visual bible & {target_scenes} cinematic scenes..."})
                 board = await _direct_video_storyboard(ai_client, active_model, payload.message)
 
                 # Optional Tier 1: Real Native Cloud MP4 Video (Google Veo 2 / Fal.ai Wan 2.1 when keys configured)
@@ -6370,19 +6814,19 @@ async def chat_stream(
                         f"**Native AI Video Ready — {board['title']}** ({mp4_eng} • {ratio_label} MP4)"
                     )
                 else:
-                    shots_list = board["shots"][:4]
+                    shots_list = board["shots"][:target_scenes]
                     yield sse_event({
                         "type": "progress",
                         "step": 3,
                         "total": 5,
-                        "label": f"Rendering FLUX.1 HD Cinema Scenes ({vw}×{vh})...",
+                        "label": f"Rendering {len(shots_list)} FLUX.1 HD Cinema Scenes ({vw}×{vh})...",
                     })
                     ready_frames = await _render_cinema_video_frames_async(shots_list, vw, vh)
 
                     if not ready_frames:
-                        raise RuntimeError("Could not render AI video scenes right now. Please try again in a moment or add GEMINI_API_KEY / OPENAI_API_KEY / HF_TOKEN / POLLINATIONS_API_KEY in .env.")
+                        raise RuntimeError("Could not render AI video scenes right now. Please try again in a moment or add GEMINI_API_KEY / OPENAI_API_KEY / FAL_KEY / HF_TOKEN / POLLINATIONS_API_KEY in .env.")
 
-                    yield sse_event({"type": "progress", "step": 5, "total": 5, "label": "Mastering 60fps Cinema Engine, Color Grade & Synth Audio..."})
+                    yield sse_event({"type": "progress", "step": 5, "total": 5, "label": "Mastering 60fps Cinema Engine, 10-Motion Camera Rig & Synth Audio..."})
                     video_payload = {
                         "title": board["title"],
                         "fx": board["fx"],
@@ -8846,6 +9290,66 @@ AI_PROCESS_CATALOG: Dict[str, Dict[str, str]] = {
         "icon": "✍️",
         "desc": "Fix grammar, clarity, and professional tone while preserving exact intent.",
         "system": "Rewrite the user's text with crystal-clear professional grammar and flow, then briefly list the key improvements made.",
+    },
+    "architect": {
+        "label": "System & Full-Stack Architect",
+        "icon": "🏗️",
+        "desc": "Design scalable architectures with Mermaid diagrams, API contracts, DB schema & security plan.",
+        "system": (
+            "You are a Principal Distributed Systems & Full-Stack Architect. Produce a complete blueprint: "
+            "1) Mermaid `flowchart LR` architecture diagram, 2) Tech Stack & Rationale, 3) Normalized Data Schema, "
+            "4) Core API Endpoints table, 5) Security, Caching & Scaling strategy."
+        ),
+    },
+    "refactor": {
+        "label": "Clean Code & Perf Refactor",
+        "icon": "⚡",
+        "desc": "Optimize Big-O complexity, eliminate bugs/duplication, and return clean refactored code.",
+        "system": (
+            "You are a Staff Performance & Clean-Code Engineer. Analyze time/space complexity and maintainability "
+            "issues in the user's code, output the complete refactored runnable code in a fenced block with ZERO placeholders, "
+            "and summarize the before vs. after improvements."
+        ),
+    },
+    "convert": {
+        "label": "Cross-Language Code Translator",
+        "icon": "🔄",
+        "desc": "Translate code idiomatically between Python, TypeScript, Go, Rust, Java, C#, C++, PHP & Swift.",
+        "system": (
+            "You are a polyglot compiler & systems engineer. Translate the user's code into the requested target "
+            "language using 100% idiomatic patterns, proper types, error handling, and standard library equivalents "
+            "while preserving exact edge-case behavior. Output complete runnable code."
+        ),
+    },
+    "api_design": {
+        "label": "REST / GraphQL API Designer",
+        "icon": "🔌",
+        "desc": "Design production REST/GraphQL specs with schemas, auth, pagination, rate limits & error codes.",
+        "system": (
+            "You are a Principal API Architect. Design a clean, versioned production API specification including "
+            "Endpoint Table (Method, Path, Auth, Rate Limit), Request/Response JSON or Pydantic/TypeScript schemas, "
+            "pagination/filtering conventions, and standardized HTTP error responses."
+        ),
+    },
+    "algorithm": {
+        "label": "Algorithm & DSA Solver",
+        "icon": "🧮",
+        "desc": "Derive optimal O(n)/O(n log n) algorithms with proof, complexity analysis & runnable tests.",
+        "system": (
+            "You are an ICPC World Finalist & Algorithms Engineer. Derive the optimal algorithm, prove correctness, "
+            "state exact Time & Space complexity, provide clean complete runnable code with inline comments, and include "
+            "runnable test assertions covering normal and boundary edge cases."
+        ),
+    },
+    "debug_deep": {
+        "label": "Deep Root-Cause Debugger",
+        "icon": "🐛",
+        "desc": "Pinpoint subtle bugs, race conditions & edge cases with verified patched code & regression tests.",
+        "system": (
+            "You are a Principal Debugging Engineer. Perform deep root-cause analysis: 1) Pinpoint the exact faulty "
+            "line/condition, 2) Explain the failure trace clearly, 3) Provide complete corrected code, and "
+            "4) Provide a small regression test proving the bug is permanently fixed."
+        ),
     },
 }
 
