@@ -155,7 +155,54 @@ CREATE TABLE IF NOT EXISTS admin_settings (
 );
 
 -- ----------------------------------------------------------------------------
--- 8. Custom AI Agents Table (User-Built Autonomous AI Agents)
+-- 8. AI Support Knowledge Base (Admin CRUD + Public Support Widget)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS support_articles (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title        VARCHAR(180) NOT NULL,
+    category     VARCHAR(80) NOT NULL DEFAULT 'General',
+    content      TEXT NOT NULL,
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_articles_published
+    ON support_articles (is_published, sort_order, updated_at DESC);
+
+INSERT INTO support_articles (title, category, content, is_published, sort_order)
+SELECT
+    'How do I get help with RoseChatAI?',
+    'Getting started',
+    'Ask me about RoseChatAI features, account access, AI tools, payments, installers, or troubleshooting. If you need a human administrator, use the Telegram Admin Support button.',
+    TRUE,
+    0
+WHERE NOT EXISTS (SELECT 1 FROM support_articles);
+
+-- ----------------------------------------------------------------------------
+-- 9. Security Events (Redacted Threat Detection & Telegram Alert Audit)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS security_events (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_type     VARCHAR(80) NOT NULL,
+    severity       VARCHAR(16) NOT NULL DEFAULT 'high',
+    source_ip      VARCHAR(80) NOT NULL DEFAULT 'unknown',
+    path           VARCHAR(240) NOT NULL DEFAULT '',
+    user_agent     VARCHAR(500) NOT NULL DEFAULT '',
+    details        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    telegram_sent  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_security_events_created
+    ON security_events (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_security_events_type_created
+    ON security_events (event_type, created_at DESC);
+
+-- ----------------------------------------------------------------------------
+-- 10. Custom AI Agents Table (User-Built Autonomous AI Agents)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ai_agents (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -175,7 +222,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_agents_user_updated
     ON ai_agents (user_id, updated_at DESC);
 
 -- ----------------------------------------------------------------------------
--- 9. AI Agent Runs Table (Persistent Step-by-Step Execution Traces)
+-- 10. AI Agent Runs Table (Persistent Step-by-Step Execution Traces)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS agent_runs (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -194,7 +241,7 @@ CREATE INDEX IF NOT EXISTS idx_agent_runs_user_created
     ON agent_runs (user_id, created_at DESC);
 
 -- ----------------------------------------------------------------------------
--- 10. Payment Orders Table (Protected Visa Card & KHQR Bakong Checkout)
+-- 11. Payment Orders Table (Protected Visa Card & KHQR Bakong Checkout)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS payment_orders (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),

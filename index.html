@@ -8213,6 +8213,67 @@
         display: none;
       }
     }
+
+    /* AI Support widget */
+    .support-widget {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 80;
+      font-family: inherit;
+    }
+    .support-toggle {
+      width: 54px;
+      height: 54px;
+      border: 1px solid rgba(167, 139, 250, 0.55);
+      border-radius: 50%;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      box-shadow: 0 14px 34px rgba(37, 99, 235, 0.35), 0 0 0 4px rgba(124, 58, 237, 0.12);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .support-toggle:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 18px 40px rgba(37, 99, 235, 0.45), 0 0 0 5px rgba(124, 58, 237, 0.16); }
+    .support-panel {
+      position: absolute;
+      right: 0;
+      bottom: 68px;
+      width: min(380px, calc(100vw - 28px));
+      max-height: min(650px, calc(100vh - 110px));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--panel) 94%, #15112b);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .42);
+    }
+    .support-panel[hidden] { display: none; }
+    .support-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 17px 13px; border-bottom: 1px solid var(--border); }
+    .support-title { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text-primary); }
+    .support-title-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 11px; background: rgba(124, 58, 237, .2); color: #c4b5fd; }
+    .support-close { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 22px; line-height: 1; }
+    .support-subtitle { padding: 10px 17px 0; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
+    .support-articles { display: flex; flex-wrap: wrap; gap: 7px; padding: 11px 17px 4px; }
+    .support-quick { border: 1px solid rgba(167, 139, 250, .23); border-radius: 999px; padding: 7px 10px; color: var(--text-secondary); background: rgba(124, 58, 237, .08); cursor: pointer; font: inherit; font-size: 11px; }
+    .support-quick:hover { color: var(--text-primary); border-color: rgba(167, 139, 250, .55); }
+    .support-messages { min-height: 90px; max-height: 310px; overflow-y: auto; padding: 10px 17px; display: flex; flex-direction: column; gap: 8px; }
+    .support-message { max-width: 91%; padding: 9px 11px; border-radius: 13px; white-space: pre-wrap; font-size: 12.5px; line-height: 1.5; }
+    .support-message.user { align-self: flex-end; color: #fff; background: linear-gradient(135deg, #6d28d9, #2563eb); }
+    .support-message.assistant { align-self: flex-start; color: var(--text-secondary); border: 1px solid var(--border); background: rgba(255,255,255,.035); }
+    .support-form { display: flex; gap: 8px; padding: 10px 17px 13px; border-top: 1px solid var(--border); }
+    .support-input { min-width: 0; flex: 1; resize: none; min-height: 42px; max-height: 100px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--input-bg, rgba(255,255,255,.05)); color: var(--text-primary); font: inherit; font-size: 12.5px; outline: none; }
+    .support-input:focus { border-color: rgba(167, 139, 250, .65); }
+    .support-send { width: 42px; height: 42px; flex: 0 0 42px; border: 0; border-radius: 13px; background: #7c3aed; color: #fff; cursor: pointer; font-weight: 800; }
+    .support-send:disabled { opacity: .55; cursor: wait; }
+    .support-telegram { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 17px 16px; padding: 10px 12px; border-radius: 12px; text-decoration: none; color: #dbeafe; background: rgba(37, 99, 235, .16); border: 1px solid rgba(96, 165, 250, .28); font-size: 12px; font-weight: 700; }
+    .support-telegram:hover { background: rgba(37, 99, 235, .27); }
+    @media (max-width: 640px) {
+      .support-widget { right: 14px; bottom: 14px; }
+      .support-panel { bottom: 64px; }
+    }
   </style>
 </head>
 <body>
@@ -8706,6 +8767,32 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- Dynamic AI Support + Telegram Admin Contact -->
+  <div id="supportWidget" class="support-widget" hidden>
+    <section id="supportPanel" class="support-panel" hidden aria-label="RoseChatAI support assistant">
+      <div class="support-head">
+        <div class="support-title">
+          <span class="support-title-icon" aria-hidden="true">✦</span>
+          <span>RoseChatAI Support</span>
+        </div>
+        <button id="supportCloseBtn" class="support-close" type="button" aria-label="Close support">&times;</button>
+      </div>
+      <div id="supportSubtitle" class="support-subtitle">Ask any question about the app.</div>
+      <div id="supportArticles" class="support-articles" aria-label="Support topics"></div>
+      <div id="supportMessages" class="support-messages" aria-live="polite"></div>
+      <form id="supportForm" class="support-form">
+        <textarea id="supportInput" class="support-input" rows="1" maxlength="4000" placeholder="Ask support anything..."></textarea>
+        <button id="supportSendBtn" class="support-send" type="submit" aria-label="Ask support">↑</button>
+      </form>
+      <a id="supportTelegramLink" class="support-telegram" href="https://t.me/RoeunVathana" target="_blank" rel="noopener noreferrer">
+        <span aria-hidden="true">✈</span><span id="supportTelegramLabel">Contact Telegram Admin</span>
+      </a>
+    </section>
+    <button id="supportToggleBtn" class="support-toggle" type="button" aria-expanded="false" aria-controls="supportPanel" aria-label="Open AI support" title="Ask AI Support">
+      <span aria-hidden="true">?</span>
+    </button>
   </div>
 
   <!-- Login / Register Modal -->
@@ -13057,7 +13144,7 @@ ${S_CLOSE}`;
 
         // 3. Smart Context-Aware Follow-Up Chips on the latest assistant message
         if (isLatestAssistant) {
-          const hasCode = (files && files.length > 0) || /```[\s\S]+```/.test(rawContent || '');
+          const hasCode = (extractedFiles && extractedFiles.length > 0) || /```[\s\S]+```/.test(rawContent || '');
           const smartFollowups = hasCode
             ? [
                 { label: '🧪 Add unit tests', prompt: 'Write complete runnable unit tests covering happy paths and edge cases for the code above.' },
@@ -15896,6 +15983,113 @@ ${S_CLOSE}`;
       });
 
       // ======================================================================
+      // Dynamic AI Support Widget + Telegram Admin Contact
+      // ======================================================================
+      async function initSupportWidget() {
+        const widget = document.getElementById('supportWidget');
+        const panel = document.getElementById('supportPanel');
+        const toggle = document.getElementById('supportToggleBtn');
+        const close = document.getElementById('supportCloseBtn');
+        const subtitle = document.getElementById('supportSubtitle');
+        const articlesEl = document.getElementById('supportArticles');
+        const messagesEl = document.getElementById('supportMessages');
+        const form = document.getElementById('supportForm');
+        const input = document.getElementById('supportInput');
+        const send = document.getElementById('supportSendBtn');
+        const telegram = document.getElementById('supportTelegramLink');
+        const telegramLabel = document.getElementById('supportTelegramLabel');
+        if (!widget || !panel || !toggle || !form || !input) return;
+
+        let config;
+        try {
+          const response = await fetch('/api/support/config');
+          if (!response.ok) throw new Error('Support configuration unavailable.');
+          config = await response.json();
+        } catch {
+          config = {
+            enabled: true,
+            welcome_message: 'Ask any question about RoseChatAI, or contact the Telegram administrator.',
+            telegram: { username: '@RoeunVathana', label: 'Telegram Admin Support', url: 'https://t.me/RoeunVathana' },
+            articles: [],
+          };
+        }
+        if (!config.enabled) return;
+
+        widget.hidden = false;
+        subtitle.textContent = config.welcome_message || 'Ask any question about the app.';
+        const telegramInfo = config.telegram || {};
+        telegram.href = telegramInfo.url || 'https://t.me/RoeunVathana';
+        telegramLabel.textContent = `${telegramInfo.label || 'Contact Telegram Admin'} ${telegramInfo.username || '@RoeunVathana'}`;
+        const supportHistory = [];
+
+        const appendMessage = (role, text) => {
+          const el = document.createElement('div');
+          el.className = `support-message ${role}`;
+          el.textContent = text;
+          messagesEl.appendChild(el);
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+          return el;
+        };
+        appendMessage('assistant', subtitle.textContent);
+
+        (config.articles || []).slice(0, 5).forEach((article) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'support-quick';
+          button.textContent = article.title || 'Ask about RoseChatAI';
+          button.addEventListener('click', () => {
+            input.value = article.title || '';
+            input.focus();
+          });
+          articlesEl.appendChild(button);
+        });
+
+        const setOpen = (open) => {
+          panel.hidden = !open;
+          toggle.setAttribute('aria-expanded', String(open));
+          if (open) input.focus();
+        };
+        toggle.addEventListener('click', () => setOpen(panel.hidden));
+        close.addEventListener('click', () => setOpen(false));
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const question = input.value.trim();
+          if (!question || send.disabled) return;
+          if (!state.token) {
+            appendMessage('user', question);
+            appendMessage('assistant', 'Please sign in first so I can securely help with your account and app questions.');
+            state.pendingPrompt = question;
+            openAuthModal('login');
+            return;
+          }
+          appendMessage('user', question);
+          input.value = '';
+          send.disabled = true;
+          const thinking = appendMessage('assistant', 'Thinking...');
+          try {
+            const result = await apiFetch('/api/support/ask', {
+              method: 'POST',
+              body: JSON.stringify({ question, history: supportHistory.slice(-8) }),
+            });
+            thinking.textContent = result.answer || 'I could not generate an answer right now.';
+            supportHistory.push({ role: 'user', content: question }, { role: 'assistant', content: thinking.textContent });
+          } catch (error) {
+            thinking.textContent = error.message || 'Support is temporarily unavailable. Please use Telegram Admin Support.';
+          } finally {
+            send.disabled = false;
+            input.focus();
+          }
+        });
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            form.requestSubmit();
+          }
+        });
+      }
+
+      // ======================================================================
       // Live Zero-Data-Loss Update Alert & Safe In-Place Updater
       // ======================================================================
       let appVersionInfo = { current_version: '1.2.1', latest_version: '1.2.1', update_available: false, release_notes: [] };
@@ -16010,6 +16204,7 @@ ${S_CLOSE}`;
       }
 
       async function bootstrap() {
+        initSupportWidget();
         const params = new URLSearchParams(window.location.search);
         let signedInViaGoogle = false;
         try {

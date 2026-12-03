@@ -1,8 +1,11 @@
 {
   "version": "1.2.2",
-  "released_at": "2026-12-02",
+  "released_at": "2026-12-03",
   "title": "RoseChatAI v1.2.2 — Native RoseChatAI Windows Installer",
   "notes": [
+    "Ultra FLUX.1 HD (1024px) AI Image Engine with 6-tier provider failover (Imagen 4/3, GPT-Image-1, HF/Together FLUX.1, Pollinations FLUX.1 HD, AI Horde FLUX.1-Schnell), 2x variations & smart cooldown",
+    "Ultra 4-Scene 60fps AI Cinema Video Studio with Cloud Veo 2 / Fal.ai Wan 2.1 MP4 support, 6 eased camera moves, light-leak transitions, 8 volumetric FX, 6 color grades, procedural synth soundtrack & 8 Mbps HD .webm export",
+    "Performance improvements: gzip-compressed large responses, bounded chat-history reads, and short-lived cached admin settings with immediate invalidation",
     "Autonomous multi-step AI Agent Engine (Plan -> Act -> Self-Correct -> Verify, up to 8 steps) with 10 hardened sandboxed tools, Khmer bridge, quota enforcement & mission history controls",
     "Custom AI Agent Builder Studio: create, edit & delete custom AI Agents in PostgreSQL",
     "Auto-New Chat when switching sidebar functions (AI Agents, Students, Images, Videos, Library, Customise)",
@@ -16,17 +19,19 @@
     "Windows launcher opens the hosted Railway app when local AI configuration is unavailable",
     "Windows installer continues in hosted mode when optional local Python setup is unavailable",
     "Google OAuth now uses the public HTTPS callback, CSRF state cookie, and verified-email checks",
-    "Visa and Mastercard checkout now uses Stripe-hosted payment pages and signed webhooks; raw card data never reaches RoseChat"
+    "Visa and Mastercard checkout now uses Stripe-hosted payment pages and signed webhooks; raw card data never reaches RoseChat",
+    "Dynamic AI Support widget with administrator-managed Telegram contact and CRUD support knowledge articles",
+    "Security event detection for repeated failed logins and rate-limit abuse with Redis deduplication, redacted PostgreSQL audit events, and admin-managed Telegram bot alerts"
   ],
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "584208022e95d67e2306c583e455eb7930a06f01fc3fe94f1f6035312ed1bfad",
-    "index.html": "801f76bb91587cb969cb18fb99b645f48387b9d764da3ad941ebe8363908af83",
+    "main.py": "08c1e5da3d982f82056a20607bd7c02821bc4ee3ff824ab746f8c8f7a2bdda05",
+    "index.html": "9bc597346b705ca859c4570c27b5fd5d598e0ce531f2d231575865ca180a2b13",
     "landing.html": "f8b8f91c05a2e13ad2dcecc22ef88b9aa2b00cc0cf52cae3e08cd2bad6933a59",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
-    "admin.html": "0ff7b26fa3addf89dae9b987996c3917647f7db0c36a6dbff62513319bc8b14c",
-    "schema.sql": "5e41e8872e55b541b23bfd0ede8395d1b25c1787c88cedfdeda4e69324b619af",
+    "admin.html": "bd148228d4601eecee4576d3682726a74fc920dd6c31a9651ca7345b881319a3",
+    "schema.sql": "82163df9174dbf4688ac59ef11b0a2dd1c3b34809bfa16b00ad24e99116f66bb",
     "requirements.txt": "4bbee0add560d1f1884cac2c2b66905ce268d0da8e889d583a3aa1d524c82e3a",
     "assets/nebuladesk-icon.png": "a64ee29db2ee0934c5b3e5088bd6f46c05857e1a1de4a103ab607f92708568b4",
     "assets/rosechatai-mark.png": "f86057243ad39750bc5512f010f1d87a3e3c3002f77060fd461dd33398359fb5",
