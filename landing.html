@@ -3056,16 +3056,297 @@
         height: 22px;
       }
     }
+
+    /* ======================================================================
+       CLEAN & EASY-TO-USE MINIMAL UI OVERRIDE (Calm, Clear, Few Animations)
+       ====================================================================== */
+    body {
+      background: var(--bg);
+    }
+
+    .container {
+      max-width: 1220px;
+    }
+
+    section.band {
+      min-height: auto;
+      display: block;
+      padding: 72px 0;
+    }
+
+    section.band.subtle {
+      background: var(--bg-subtle) !important;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    html[data-theme="dark"] section.band.subtle {
+      background: #11131B !important;
+    }
+
+    /* Subtle, calm fade-up scroll reveal (no heavy 3D rotation) */
+    .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 480ms ease, transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .stagger-child {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 420ms ease, transform 460ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 200ms ease;
+    }
+
+    .reveal.in-view .stagger-child {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Calm buttons — remove flashy continuous shimmer & glow loops */
+    .btn-blue-pill::after {
+      display: none !important;
+    }
+
+    .floating-bot-btn {
+      animation: none !important;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22) !important;
+    }
+
+    .floating-bottom-bar {
+      animation: none !important;
+      box-shadow: 0 14px 38px rgba(15, 23, 42, 0.16) !important;
+    }
+
+    /* Clean single-row slow infinite capability strip */
+    .marquee-band {
+      padding: 18px 0;
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: none;
+      perspective: none;
+    }
+
+    html[data-theme="dark"] .marquee-band {
+      background: #11131B;
+    }
+
+    .ribbon-viewport {
+      transform: none !important;
+      gap: 0;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+    }
+
+    .marquee-track.ribbon-left {
+      animation: ribbonFlowLeft 42s linear infinite;
+      gap: 12px;
+    }
+
+    .marquee-item {
+      padding: 9px 15px;
+      font-size: 13.5px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 180ms ease, transform 180ms ease;
+    }
+
+    html[data-theme="dark"] .marquee-item {
+      background: #171924;
+      border-color: rgba(255, 255, 255, 0.09);
+      box-shadow: none;
+    }
+
+    .marquee-item::after {
+      display: none !important;
+    }
+
+    .marquee-item:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Clean Desktop App Summary Card (replaces busy spinning 3D planetarium) */
+    .clean-app-summary {
+      margin-top: 24px;
+      padding: 20px;
+      border-radius: 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      max-width: 420px;
+    }
+
+    html[data-theme="dark"] .clean-app-summary {
+      background: #161822;
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+
+    .clean-app-summary-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .clean-app-summary-head img {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      display: block;
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.24);
+      animation: subtleFloat 4.5s ease-in-out infinite;
+    }
+
+    @keyframes subtleFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .clean-app-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .clean-app-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    /* Crisp, readable 5-Step & FAQ cards without spotlight/3D wobble */
+    .five-step-row {
+      padding: 14px 16px !important;
+      border-radius: 16px !important;
+      background: var(--bg-card) !important;
+      border: 1px solid var(--border) !important;
+      box-shadow: var(--shadow-sm) !important;
+      backdrop-filter: none !important;
+    }
+
+    .five-step-row::before {
+      display: none !important;
+    }
+
+    .five-step-row:hover {
+      transform: translateY(-2px) !important;
+      border-color: rgba(147, 51, 234, 0.34) !important;
+      box-shadow: var(--shadow-md) !important;
+    }
+
+    .five-step-row:hover .five-step-badge {
+      transform: none !important;
+      box-shadow: 0 6px 14px rgba(147, 51, 234, 0.28) !important;
+    }
+
+    .faq-item {
+      padding: 10px 16px !important;
+      background: var(--bg-card) !important;
+      border: 1px solid var(--border) !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+    }
+
+    .faq-item:hover {
+      transform: none !important;
+      border-color: var(--border-strong) !important;
+      box-shadow: var(--shadow-sm) !important;
+    }
+
+    /* Clean, Calm Bottom Download CTA Card */
+    .cta-band-3d {
+      padding: 68px 0 124px !important;
+    }
+
+    .cta-3d-shell {
+      max-width: 720px;
+      padding: 0 !important;
+      border-radius: 24px !important;
+      background: transparent !important;
+      animation: none !important;
+      box-shadow: none !important;
+    }
+
+    .sit-down-cta {
+      padding: 40px 32px 36px !important;
+      border-radius: 24px !important;
+      background: var(--bg-card) !important;
+      border: 1px solid var(--border-strong) !important;
+      box-shadow: var(--shadow-md) !important;
+      backdrop-filter: none !important;
+    }
+
+    html[data-theme="dark"] .sit-down-cta {
+      background: #151722 !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+
+    .sit-down-cta h2 {
+      background: none !important;
+      -webkit-text-fill-color: var(--text) !important;
+      color: var(--text) !important;
+      animation: none !important;
+      padding: 6px 0 !important;
+    }
+
+    .sit-down-cta p {
+      padding: 6px 0 !important;
+    }
+
+    .cta-logo-clean {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      display: block;
+      margin: 0 auto 16px;
+      box-shadow: 0 10px 26px rgba(225, 29, 72, 0.28);
+    }
+
+    @media (max-width: 640px) {
+      section.band {
+        padding: 46px 0;
+      }
+
+      .clean-app-summary {
+        margin: 18px auto 0;
+        text-align: left;
+      }
+
+      #privacy .five-steps-grid > div:first-child {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        text-align: left;
+      }
+
+      .cta-band-3d {
+        padding: 44px 0 72px !important;
+      }
+
+      .sit-down-cta {
+        padding: 28px 18px 26px !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <!-- Full-Screen Interactive 3D WebGL Cosmic Canvas + Ambient Aurora Orbs -->
-  <canvas id="bg3dCanvas" aria-hidden="true"></canvas>
-  <div class="aurora-layer" aria-hidden="true">
-    <div class="aurora-orb orb-rose"></div>
-    <div class="aurora-orb orb-violet"></div>
-    <div class="aurora-orb orb-cyan"></div>
-  </div>
   <!-- Live Scroll Progress Line -->
   <div id="scrollProgressBar" class="scroll-progress-bar" aria-hidden="true"></div>
 
@@ -3494,41 +3775,23 @@
     </div>
   </section>
 
-  <!-- Dual-Row 3D Infinite Holographic Ribbon Carousel (Counter-Scrolling!) -->
-  <div class="marquee-band" aria-label="RoseChatAI capabilities showcase">
+  <!-- Clean Single-Row Infinite Capability Strip -->
+  <div class="marquee-band" aria-label="RoseChatAI highlights">
     <div class="ribbon-viewport">
-      <!-- Row 1: Smooth Infinite Left Flow -->
       <div class="marquee-track ribbon-left">
-        <span class="marquee-item"><span class="ribbon-icon-orb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg></span>3-Second Express Install</span>
-        <span class="marquee-item"><span class="ribbon-icon-orb cyan"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3l2.4 6.2L21 12l-6.6 2.8L12 21l-2.4-6.2L3 12l6.6-2.8L12 3z" /></svg></span>Ultra 2-Pass AI Reasoning</span>
-        <span class="marquee-item"><span class="ribbon-icon-orb emerald"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg></span>Live Python Sandbox &amp; Tests</span>
-        <span class="marquee-item"><span class="ribbon-icon-orb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="4" width="18" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /></svg></span>Live Web App Preview</span>
-        <span class="marquee-item"><span class="ribbon-icon-orb cyan"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg></span>1-Click Full ZIP Export</span>
-        <span class="marquee-item"><span class="ribbon-icon-orb emerald"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg></span>100% Local &amp; Private GPU</span>
-        <!-- Seamless Infinite Loop Duplicate -->
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-icon-orb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg></span>3-Second Express Install</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-icon-orb cyan"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3l2.4 6.2L21 12l-6.6 2.8L12 21l-2.4-6.2L3 12l6.6-2.8L12 3z" /></svg></span>Ultra 2-Pass AI Reasoning</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-icon-orb emerald"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg></span>Live Python Sandbox &amp; Tests</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-icon-orb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="4" width="18" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /></svg></span>Live Web App Preview</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-icon-orb cyan"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg></span>1-Click Full ZIP Export</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-icon-orb emerald"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg></span>100% Local &amp; Private GPU</span>
-      </div>
-
-      <!-- Row 2: Smooth Counter-Scrolling Infinite Right Flow -->
-      <div class="marquee-track ribbon-right">
-        <span class="marquee-item"><span class="ribbon-pulse-dot"></span>Ollama RTX GPU &bull; 12K Context</span>
-        <span class="marquee-item"><span class="ribbon-pulse-dot rose"></span>8 Autonomous AI Specialist Agents</span>
-        <span class="marquee-item"><span class="ribbon-pulse-dot violet"></span>OpenAI GPT-4o &bull; Claude &bull; Gemini</span>
-        <span class="marquee-item"><span class="ribbon-pulse-dot cyan"></span>Cross-Chat Long-Term Memory</span>
-        <span class="marquee-item"><span class="ribbon-pulse-dot"></span>PostgreSQL Notebooks &amp; RAG</span>
-        <span class="marquee-item"><span class="ribbon-pulse-dot rose"></span>Windows &bull; macOS &bull; Linux Desktop</span>
-        <!-- Seamless Infinite Loop Duplicate -->
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-pulse-dot"></span>Ollama RTX GPU &bull; 12K Context</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-pulse-dot rose"></span>8 Autonomous AI Specialist Agents</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-pulse-dot violet"></span>OpenAI GPT-4o &bull; Claude &bull; Gemini</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-pulse-dot cyan"></span>Cross-Chat Long-Term Memory</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-pulse-dot"></span>PostgreSQL Notebooks &amp; RAG</span>
-        <span class="marquee-item" aria-hidden="true"><span class="ribbon-pulse-dot rose"></span>Windows &bull; macOS &bull; Linux Desktop</span>
+        <span class="marquee-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>3-Second Express Install</span>
+        <span class="marquee-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l2.4 6.2L21 12l-6.6 2.8L12 21l-2.4-6.2L3 12l6.6-2.8L12 3z" /></svg>FLUX.1 HD Images &amp; Cinema Videos</span>
+        <span class="marquee-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12" /></svg>Live Python Sandbox &amp; Tests</span>
+        <span class="marquee-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /></svg>Live Web App Preview</span>
+        <span class="marquee-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>1-Click Full ZIP Export</span>
+        <span class="marquee-item"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>Local Ollama GPU &amp; Cloud AI</span>
+        <!-- Seamless Loop Duplicate -->
+        <span class="marquee-item" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>3-Second Express Install</span>
+        <span class="marquee-item" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l2.4 6.2L21 12l-6.6 2.8L12 21l-2.4-6.2L3 12l6.6-2.8L12 3z" /></svg>FLUX.1 HD Images &amp; Cinema Videos</span>
+        <span class="marquee-item" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12" /></svg>Live Python Sandbox &amp; Tests</span>
+        <span class="marquee-item" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /></svg>Live Web App Preview</span>
+        <span class="marquee-item" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>1-Click Full ZIP Export</span>
+        <span class="marquee-item" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>Local Ollama GPU &amp; Cloud AI</span>
       </div>
     </div>
   </div>
@@ -3538,25 +3801,27 @@
     <div class="container reveal">
       <div class="five-steps-grid">
         <div>
-          <div class="section-eyebrow">Quick Setup &amp; 3D Desktop Studio</div>
+          <div class="section-eyebrow">Quick Setup &amp; Privacy</div>
           <h2 class="section-title">Set up in five steps.</h2>
           <p class="section-lead" style="margin-bottom: 18px;">
             Install Express Cloud Desktop in <strong>3 seconds</strong> (zero Python required) or run 100% privately with local Ollama GPU &amp; PostgreSQL.
           </p>
           <a href="/" class="btn-outline-pill">Open Your Workspace &rarr;</a>
 
-          <!-- HUGE 3D Holographic Orbital AI Core -->
-          <div class="orb-3d-stage" aria-hidden="true">
-            <div class="orb-3d-glow"></div>
-            <div class="orb-3d-ring r1"><span class="orb-3d-planet"></span></div>
-            <div class="orb-3d-ring r2"><span class="orb-3d-planet"></span></div>
-            <div class="orb-3d-ring r3"></div>
-            <div class="orb-3d-core">
-              <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI 3D Core" />
+          <!-- Clean Desktop Summary Card -->
+          <div class="clean-app-summary">
+            <div class="clean-app-summary-head">
+              <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" />
+              <div>
+                <div style="font-weight: 700; font-size: 15px;">RoseChatAI Desktop v1.2.2</div>
+                <div style="font-size: 12.5px; color: var(--text-muted);">Lightweight 1.6 MB native Windows installer</div>
+              </div>
             </div>
-            <span class="orb-3d-chip c1">&#9889; 3-Sec Install</span>
-            <span class="orb-3d-chip c2">&#129302; 8 AI Agents</span>
-            <span class="orb-3d-chip c3">&#127760; GPT &bull; Claude &bull; Ollama</span>
+            <div class="clean-app-pills">
+              <span class="clean-app-pill">&#9889; 3-Sec Install</span>
+              <span class="clean-app-pill">&#129302; 8 AI Agents</span>
+              <span class="clean-app-pill">&#127760; GPT &bull; Claude &bull; Ollama</span>
+            </div>
           </div>
         </div>
 
@@ -3630,17 +3895,12 @@
     </div>
   </section>
 
-  <!-- Frame 00:04: "Sit down at your desk." Bottom Download CTA (Ultra 3D Stage + 10px Prismatic Frame) -->
+  <!-- Frame 00:04: Clean Bottom Download CTA -->
   <section class="band cta-band-3d">
     <div class="container reveal">
-      <div class="cta-3d-shell tilt-3d-card">
-        <div class="cta-float-cube cube-l" aria-hidden="true"></div>
-        <div class="cta-float-cube cube-r" aria-hidden="true"></div>
+      <div class="cta-3d-shell">
         <div class="sit-down-cta">
-          <div class="cta-logo-3d">
-            <span class="cta-logo-ring-b" aria-hidden="true"></span>
-            <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width: 68px; height: 68px; border-radius: 18px; display: block; box-shadow: 0 16px 38px rgba(225, 29, 72, 0.48);" />
-          </div>
+          <img class="cta-logo-clean" src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" />
           <h2>Install RoseChatAI on your desktop.</h2>
           <p>RoseChatAI v1.2.2 is ready for Windows, macOS, and Linux. Download the native installer (<code>RoseChatAI_1.2.2_x64-setup.exe</code>) or launch the live web studio right now.</p>
           <div class="cta-download-row">
@@ -4223,341 +4483,17 @@
         a.remove();
       }
 
-      // ======================================================================
-      // 3D Sparkle Confetti Burst on Download CTAs & Interactive Elements
-      // ======================================================================
-      function spawnSparkleBurst(x, y) {
-        const colors = ['#F43F5E', '#A855F7', '#38BDF8', '#FB923C', '#FDE047', '#FFFFFF'];
-        const count = 24;
-        for (let i = 0; i < count; i++) {
-          const dot = document.createElement('span');
-          dot.className = 'sparkle-burst';
-          const color = colors[i % colors.length];
-          const size = 5 + Math.random() * 7;
-          dot.style.width = `${size.toFixed(1)}px`;
-          dot.style.height = `${size.toFixed(1)}px`;
-          dot.style.left = `${x}px`;
-          dot.style.top = `${y}px`;
-          dot.style.background = color;
-          dot.style.boxShadow = `0 0 14px ${color}, 0 0 26px ${color}`;
-          dot.style.opacity = '1';
-          document.body.appendChild(dot);
-
-          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-          const dist = 58 + Math.random() * 96;
-          const dx = Math.cos(angle) * dist;
-          const dy = Math.sin(angle) * dist - 18;
-          requestAnimationFrame(() => {
-            dot.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.12)`;
-            dot.style.opacity = '0';
-          });
-          setTimeout(() => dot.remove(), 760);
-        }
-      }
-
       ['navDownloadBtn', 'heroDownloadBtn', 'ctaDownloadWinBtn', 'fbDownloadBtn'].forEach((id) => {
         const btn = document.getElementById(id);
-        if (btn) {
-          btn.addEventListener('click', (e) => {
-            const rect = btn.getBoundingClientRect();
-            const cx = e.clientX || rect.left + rect.width / 2;
-            const cy = e.clientY || rect.top + rect.height / 2;
-            spawnSparkleBurst(cx, cy);
-            triggerDownloadWithWave('windows');
-          });
-        }
+        if (btn) btn.addEventListener('click', () => triggerDownloadWithWave('windows'));
       });
       const macBtnEl = document.getElementById('ctaDownloadMacBtn');
       if (macBtnEl) {
-        macBtnEl.addEventListener('click', (e) => {
-          const rect = macBtnEl.getBoundingClientRect();
-          spawnSparkleBurst(e.clientX || rect.left + rect.width / 2, e.clientY || rect.top + rect.height / 2);
-          triggerDownloadWithWave('mac');
-        });
+        macBtnEl.addEventListener('click', () => triggerDownloadWithWave('mac'));
       }
 
       // ======================================================================
-      // Full-Screen Interactive Three.js 3D Cosmic WebGL Universe Engine (ULTRA)
-      // ======================================================================
-      function initCosmicBg3D() {
-        const bgCanvas = document.getElementById('bg3dCanvas');
-        if (!bgCanvas || typeof window.THREE === 'undefined') return;
-
-        const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-        bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-        bgRenderer.setSize(window.innerWidth, window.innerHeight, false);
-
-        const bgScene = new THREE.Scene();
-        const bgCamera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 240);
-        bgCamera.position.z = 54;
-
-        const cosmosGroup = new THREE.Group();
-        bgScene.add(cosmosGroup);
-
-        // 1. 420 Multi-Color 3D Starfield Particles (Rose, Violet, Cyan, Amber, Pink)
-        const starCount = 420;
-        const starPos = new Float32Array(starCount * 3);
-        const starColors = new Float32Array(starCount * 3);
-        const palette = [
-          new THREE.Color(0xf43f5e),
-          new THREE.Color(0x9333ea),
-          new THREE.Color(0x06b6d4),
-          new THREE.Color(0xec4899),
-          new THREE.Color(0xf59e0b),
-        ];
-        for (let i = 0; i < starCount; i++) {
-          starPos[i * 3] = (Math.random() - 0.5) * 155;
-          starPos[i * 3 + 1] = (Math.random() - 0.5) * 120;
-          starPos[i * 3 + 2] = (Math.random() - 0.5) * 95;
-          const col = palette[i % palette.length];
-          starColors[i * 3] = col.r;
-          starColors[i * 3 + 1] = col.g;
-          starColors[i * 3 + 2] = col.b;
-        }
-        const starGeo = new THREE.BufferGeometry();
-        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-        starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
-        const starMat = new THREE.PointsMaterial({
-          size: 1.15,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.88,
-          depthWrite: false,
-        });
-        const starField = new THREE.Points(starGeo, starMat);
-        cosmosGroup.add(starField);
-
-        // 2. HUGE Dual-Layer Rose & Magenta 3D TorusKnot Sculpture (Right)
-        const knotGroup = new THREE.Group();
-        knotGroup.position.set(27, 6, -12);
-        const knotOuter = new THREE.Mesh(
-          new THREE.TorusKnotGeometry(14.5, 3.5, 112, 18),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.30 })
-        );
-        const knotInner = new THREE.Mesh(
-          new THREE.TorusKnotGeometry(9.6, 2.1, 80, 14),
-          new THREE.MeshBasicMaterial({ color: 0xec4899, wireframe: true, transparent: true, opacity: 0.24 })
-        );
-        knotGroup.add(knotOuter, knotInner);
-        cosmosGroup.add(knotGroup);
-
-        // 3. HUGE Violet 3D Planet with Dual Counter-Rotating 3D Saturn Rings (Left)
-        const planetGroup = new THREE.Group();
-        planetGroup.position.set(-28, -4, -14);
-        const icoMesh = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(11.8, 1),
-          new THREE.MeshBasicMaterial({ color: 0x8b5cf6, wireframe: true, transparent: true, opacity: 0.32 })
-        );
-        const ringA = new THREE.Mesh(
-          new THREE.TorusGeometry(17.5, 0.38, 12, 84),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.40 })
-        );
-        ringA.rotation.x = Math.PI * 0.36;
-        const ringB = new THREE.Mesh(
-          new THREE.TorusGeometry(21.2, 0.28, 10, 96),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.34 })
-        );
-        ringB.rotation.x = -Math.PI * 0.32;
-        ringB.rotation.y = Math.PI * 0.22;
-        planetGroup.add(icoMesh, ringA, ringB);
-        cosmosGroup.add(planetGroup);
-
-        // 4. Giant Cyan 3D Dodecahedron Crystal (Lower Center)
-        const dodecaMesh = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(9.2, 0),
-          new THREE.MeshBasicMaterial({ color: 0x06b6d4, wireframe: true, transparent: true, opacity: 0.28 })
-        );
-        dodecaMesh.position.set(2, -23, -18);
-        cosmosGroup.add(dodecaMesh);
-
-        // 5. 3D Holographic Twisting DNA Helix of 36 Glowing Orbs
-        const helixGroup = new THREE.Group();
-        helixGroup.position.set(0, 0, -24);
-        const orbGeo = new THREE.SphereGeometry(0.68, 10, 10);
-        const helixOrbs = [];
-        for (let i = 0; i < 36; i++) {
-          const strand = i % 2;
-          const step = Math.floor(i / 2);
-          const orb = new THREE.Mesh(
-            orbGeo,
-            new THREE.MeshBasicMaterial({
-              color: strand === 0 ? 0xf43f5e : 0x38bdf8,
-              transparent: true,
-              opacity: 0.56,
-            })
-          );
-          orb.userData = { step, strand };
-          helixGroup.add(orb);
-          helixOrbs.push(orb);
-        }
-        cosmosGroup.add(helixGroup);
-
-        // 6. 24 Orbiting 3D Gem Crystals (Octahedrons + Tetrahedrons)
-        const miniCrystals = [];
-        const octGeo = new THREE.OctahedronGeometry(1.35, 0);
-        const tetGeo = new THREE.TetrahedronGeometry(1.45, 0);
-        for (let i = 0; i < 24; i++) {
-          const c = new THREE.Mesh(
-            i % 2 === 0 ? octGeo : tetGeo,
-            new THREE.MeshBasicMaterial({
-              color: palette[i % palette.length],
-              wireframe: i % 3 !== 0,
-              transparent: true,
-              opacity: 0.48,
-            })
-          );
-          const angle = (Math.PI * 2 * i) / 24;
-          const radius = 18 + (i % 5) * 8.5;
-          c.userData = { angle, radius, yBase: ((i % 7) - 3) * 7.5, speed: 0.14 + (i % 4) * 0.06 };
-          c.position.set(Math.cos(angle) * radius, c.userData.yBase, Math.sin(angle) * radius - 10);
-          cosmosGroup.add(c);
-          miniCrystals.push(c);
-        }
-
-        // 7. 3D Shooting Light Meteors
-        const meteors = [];
-        const meteorGeo = new THREE.CylinderGeometry(0.06, 0.34, 8.5, 6);
-        meteorGeo.rotateZ(Math.PI * 0.32);
-        for (let i = 0; i < 4; i++) {
-          const m = new THREE.Mesh(
-            meteorGeo,
-            new THREE.MeshBasicMaterial({
-              color: palette[i % 3],
-              transparent: true,
-              opacity: 0.65,
-            })
-          );
-          m.userData = {
-            speed: 36 + i * 9,
-            offset: i * 2.1,
-            yStart: 28 + (i % 3) * 10,
-            zPos: -10 - i * 4,
-          };
-          cosmosGroup.add(m);
-          meteors.push(m);
-        }
-
-        let ptrX = 0;
-        let ptrY = 0;
-        let lastTrailTs = 0;
-        const trailColors = ['#F43F5E', '#A855F7', '#38BDF8', '#EC4899', '#F59E0B'];
-        let trailIdx = 0;
-
-        window.addEventListener('pointermove', (e) => {
-          ptrX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-          ptrY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
-
-          // Subtle Magic Cursor Star Trail (throttled for silky 60fps)
-          const now = performance.now();
-          if (now - lastTrailTs > 48) {
-            lastTrailTs = now;
-            const spark = document.createElement('span');
-            spark.className = 'cursor-star-trail';
-            const col = trailColors[trailIdx++ % trailColors.length];
-            const sz = 4 + Math.random() * 5;
-            spark.style.width = `${sz.toFixed(1)}px`;
-            spark.style.height = `${sz.toFixed(1)}px`;
-            spark.style.left = `${e.clientX}px`;
-            spark.style.top = `${e.clientY}px`;
-            spark.style.background = col;
-            spark.style.boxShadow = `0 0 12px ${col}, 0 0 22px ${col}`;
-            spark.style.opacity = '0.85';
-            document.body.appendChild(spark);
-            const dx = (Math.random() - 0.5) * 26;
-            const dy = -12 - Math.random() * 20;
-            requestAnimationFrame(() => {
-              spark.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px)) scale(0.1)`;
-              spark.style.opacity = '0';
-            });
-            setTimeout(() => spark.remove(), 600);
-          }
-        }, { passive: true });
-
-        window.addEventListener('resize', () => {
-          const w = window.innerWidth;
-          const h = window.innerHeight;
-          bgCamera.aspect = w / Math.max(1, h);
-          bgCamera.updateProjectionMatrix();
-          bgRenderer.setSize(w, h, false);
-        });
-
-        const bgClock = new THREE.Clock();
-        function animateBg() {
-          requestAnimationFrame(animateBg);
-          if (document.hidden) return;
-          const t = bgClock.getElapsedTime();
-          const scrollNorm = (window.scrollY || 0) / Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-
-          starField.rotation.y = t * 0.03 + ptrX * 0.14;
-          starField.rotation.x = t * 0.015 + ptrY * 0.09;
-
-          // Giant Dual-Layer TorusKnot
-          knotOuter.rotation.x = t * 0.20 + scrollNorm * 2.8;
-          knotOuter.rotation.y = t * 0.28;
-          knotInner.rotation.x = -t * 0.34;
-          knotInner.rotation.z = t * 0.25;
-          knotGroup.position.y = 6 + Math.sin(t * 0.72) * 3.4 - scrollNorm * 14;
-
-          // Giant Saturn-Ringed Violet 3D Planet
-          icoMesh.rotation.x = -t * 0.16;
-          icoMesh.rotation.y = t * 0.26 - scrollNorm * 2.3;
-          ringA.rotation.z = t * 0.42;
-          ringB.rotation.z = -t * 0.34;
-          planetGroup.position.y = -4 + Math.cos(t * 0.60) * 3.5 + scrollNorm * 12;
-
-          // Giant Cyan Dodecahedron
-          dodecaMesh.rotation.x = t * 0.22;
-          dodecaMesh.rotation.y = t * 0.38;
-          dodecaMesh.position.x = 2 + Math.sin(t * 0.5) * 8;
-
-          // Twisting 3D DNA Helix
-          for (let i = 0; i < helixOrbs.length; i++) {
-            const o = helixOrbs[i];
-            const theta = o.userData.step * 0.48 + t * 0.95 + (o.userData.strand ? Math.PI : 0);
-            o.position.x = Math.cos(theta) * 14;
-            o.position.z = Math.sin(theta) * 14;
-            o.position.y = (o.userData.step - 9) * 3.2;
-          }
-          helixGroup.rotation.z = Math.sin(t * 0.35) * 0.28;
-
-          // 24 Orbiting Gem Crystals
-          for (let i = 0; i < miniCrystals.length; i++) {
-            const c = miniCrystals[i];
-            const a = c.userData.angle + t * c.userData.speed;
-            c.position.x = Math.cos(a) * c.userData.radius;
-            c.position.z = Math.sin(a) * c.userData.radius - 12;
-            c.position.y = c.userData.yBase + Math.sin(t * 1.2 + i) * 2.8;
-            c.rotation.x = t * 0.9 + i;
-            c.rotation.y = t * 0.7;
-          }
-
-          // Shooting Meteors
-          for (let i = 0; i < meteors.length; i++) {
-            const m = meteors[i];
-            const cycle = ((t + m.userData.offset) % 5.5) / 5.5;
-            m.position.x = 68 - cycle * 145;
-            m.position.y = m.userData.yStart - cycle * 66;
-            m.position.z = m.userData.zPos;
-            m.material.opacity = cycle < 0.15 ? cycle * 4 : cycle > 0.75 ? Math.max(0, (1 - cycle) * 2.6) : 0.65;
-          }
-
-          cosmosGroup.rotation.y += (ptrX * 0.19 - cosmosGroup.rotation.y) * 0.045;
-          cosmosGroup.rotation.x += (-ptrY * 0.13 - cosmosGroup.rotation.x) * 0.045;
-          bgCamera.position.y += (-scrollNorm * 7 - bgCamera.position.y) * 0.05;
-
-          bgRenderer.render(bgScene, bgCamera);
-        }
-        animateBg();
-      }
-
-      try {
-        initCosmicBg3D();
-      } catch (err) {
-        console.warn('Cosmic 3D background skipped:', err);
-      }
-
-      // ======================================================================
-      // Scroll Progress Bar + 3D Scroll Reveals + Interactive 3D Hover Tilt
+      // Scroll Progress Bar + Gentle Fade-Up Reveals
       // ======================================================================
       const navbar = document.getElementById('navbar');
       const floatingBar = document.getElementById('floatingBottomBar');
@@ -4576,46 +4512,11 @@
       window.addEventListener('scroll', updateScrollEffects, { passive: true });
       updateScrollEffects();
 
-      // Add smooth stagger delays to setup rows, tabs, and FAQs
+      // Add subtle stagger delays to setup rows, tabs, and FAQs
       document.querySelectorAll('.five-step-row, .sync-step-item, .faq-item').forEach((el, idx) => {
         el.classList.add('stagger-child');
-        el.style.transitionDelay = `${(idx % 5) * 75}ms`;
+        el.style.transitionDelay = `${(idx % 5) * 45}ms`;
       });
-
-      // Interactive 3D Perspective Tilt + Cursor Spotlight Glow on cards
-      document.querySelectorAll('.tilt-3d-card, .five-step-row').forEach((card) => {
-        card.addEventListener('mousemove', (e) => {
-          const rect = card.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          card.style.setProperty('--mx', `${x.toFixed(1)}px`);
-          card.style.setProperty('--my', `${y.toFixed(1)}px`);
-          const rx = (y / rect.height - 0.5) * -9;
-          const ry = (x / rect.width - 0.5) * 10;
-          card.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-4px) scale(1.015)`;
-        });
-        card.addEventListener('mouseleave', () => {
-          card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0) scale(1)';
-        });
-      });
-
-      // Interactive 3D Orbital AI Core hover tilt + click sparkle burst
-      const orbStage = document.querySelector('.orb-3d-stage');
-      if (orbStage) {
-        orbStage.style.cursor = 'pointer';
-        orbStage.addEventListener('mousemove', (e) => {
-          const rect = orbStage.getBoundingClientRect();
-          const rx = ((e.clientY - rect.top) / rect.height - 0.5) * -22;
-          const ry = ((e.clientX - rect.left) / rect.width - 0.5) * 24;
-          orbStage.style.transform = `perspective(900px) rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) scale(1.04)`;
-        });
-        orbStage.addEventListener('mouseleave', () => {
-          orbStage.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) scale(1)';
-        });
-        orbStage.addEventListener('click', (e) => {
-          spawnSparkleBurst(e.clientX, e.clientY);
-        });
-      }
 
       const io = new IntersectionObserver(
         (entries) => {

@@ -28,7 +28,7 @@
   "sha256": {
     "main.py": "08c1e5da3d982f82056a20607bd7c02821bc4ee3ff824ab746f8c8f7a2bdda05",
     "index.html": "9bc597346b705ca859c4570c27b5fd5d598e0ce531f2d231575865ca180a2b13",
-    "landing.html": "f8b8f91c05a2e13ad2dcecc22ef88b9aa2b00cc0cf52cae3e08cd2bad6933a59",
+    "landing.html": "b1e9099d17d7fb3b17e08aab89da3d4b15727f6c4ce7f94128013fe54910ca58",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
     "admin.html": "bd148228d4601eecee4576d3682726a74fc920dd6c31a9651ca7345b881319a3",
     "schema.sql": "82163df9174dbf4688ac59ef11b0a2dd1c3b34809bfa16b00ad24e99116f66bb",
