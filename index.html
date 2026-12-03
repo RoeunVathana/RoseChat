@@ -14514,6 +14514,117 @@ ${S_CLOSE}`;
                   populateAssistantFooter(assistantFooter, accumulated, files, true);
                   speakAssistantReply(accumulated);
                 }
+              }
+            }
+          }
+
+          if (accumulated) {
+            const files = renderMarkdownInto(assistantMd, accumulated, false);
+            populateAssistantFooter(assistantFooter, accumulated, files, true);
+            state.messages.push({ role: 'assistant', content: accumulated });
+          } else {
+            assistantRow.remove();
+          }
+        } catch (err) {
+          if (err.name === 'AbortError') {
+            if (accumulated) {
+              const files = renderMarkdownInto(assistantMd, accumulated, false);
+              populateAssistantFooter(assistantFooter, accumulated, files, true);
+              state.messages.push({ role: 'assistant', content: accumulated });
+            } else {
+              assistantRow.remove();
+            }
+            showToast('Generation stopped.', 'info');
+          } else {
+            assistantBubble.classList.add('error-bubble');
+            assistantMd.classList.remove('streaming-cursor');
+            assistantMd.textContent = err.message || 'An error occurred while contacting the server.';
+            showToast(err.message || 'Chat request failed.', 'error');
+          }
+        } finally {
+          state.abortController = null;
+          setStreamingUI(false);
+          scrollToBottom(false);
+          els.messageInput.focus();
+        }
+      }
+
+      // ======================================================================
+      // Auto-Expanding Textarea & Listeners
+      // ======================================================================
+      function recordPromptHistory(text) {
+        const cleaned = String(text || '').trim();
+        if (!cleaned) return;
+        const last = state.promptHistory[state.promptHistory.length - 1];
+        if (last !== cleaned) {
+          state.promptHistory.push(cleaned);
+          if (state.promptHistory.length > 80) {
+            state.promptHistory.splice(0, state.promptHistory.length - 80);
+          }
+          try {
+            localStorage.setItem(STORAGE_PROMPT_HISTORY_KEY, JSON.stringify(state.promptHistory));
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+        state.historyIndex = -1;
+        state.historyDraft = '';
+      }
+
+      function syncPromptHistoryFromMessages(messages) {
+        if (!Array.isArray(messages)) return;
+        let changed = false;
+        for (const m of messages) {
+          if (m.role !== 'user' || !m.content) continue;
+          const cleaned = m.content.trim();
+          if (cleaned && !state.promptHistory.includes(cleaned)) {
+            state.promptHistory.push(cleaned);
+            changed = true;
+          }
+        }
+        if (changed) {
+          if (state.promptHistory.length > 80) {
+            state.promptHistory.splice(0, state.promptHistory.length - 80);
+          }
+          try {
+            localStorage.setItem(STORAGE_PROMPT_HISTORY_KEY, JSON.stringify(state.promptHistory));
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      function autoResizeTextarea() {
+        if (!els.messageInput.value) {
+          els.messageInput.style.height = '40px';
+          return;
+        }
+        els.messageInput.style.height = 'auto';
+        els.messageInput.style.height = `${Math.min(Math.max(els.messageInput.scrollHeight, 40), 180)}px`;
+      }
+
+      els.collapseSidebarBtn.addEventListener('click', () => toggleSidebar(false));
+      els.expandSidebarBtn.addEventListener('click', () => toggleSidebar());
+      els.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+      els.newChatBtn.addEventListener('click', startNewChat);
+      els.topbarAuthBtn.addEventListener('click', () => {
+        window.location.href = '/auth/login?next=/';
+      });
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        const nextMode = isLight ? 'dark' : 'light';
+        applyColorTheme(nextMode);
+        if (els.settingsModal.classList.contains('open') && activeSettingsTab === 'appearance') {
+          renderSettingsTab('appearance');
+        }
+      });
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+          if ((localStorage.getItem('nebuladesk_theme') || 'dark') === 'system') {
+            applyColorTheme('system');
+          }
+        });
+      }
       applyColorTheme(localStorage.getItem('nebuladesk_theme') || 'dark');
 
       els.sessionSearchInput.addEventListener('input', (e) => {
