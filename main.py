@@ -3973,7 +3973,7 @@ async def update_account(
                    SET {", ".join(updates)}
                  WHERE id = %s
                 RETURNING id, username, email, display_name, builder_profile, age_group,
-                          custom_instructions, voice_rate, theme_accent, created_at
+                          custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
                 """,
                 tuple(values),
             )
@@ -7489,7 +7489,8 @@ async def admin_pull_ollama_model(
         res = await asyncio.to_thread(_pull)
         return {"message": f"Model '{model_name}' pulled successfully.", "result": res}
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Could not pull Ollama model: {exc}") from exc
+        logger.warning("Admin Ollama model pull failed for '%s': %s", model_name, exc)
+        raise HTTPException(status_code=502, detail="Could not pull Ollama model. Ensure local Ollama is running and the model name is valid.") from exc
 
 
 @app.delete("/api/admin/models/{model_name:path}")
@@ -7516,7 +7517,8 @@ async def admin_delete_ollama_model(
         await asyncio.to_thread(_del)
         return {"message": f"Deleted model '{cleaned}' from Ollama."}
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Could not delete Ollama model: {exc}") from exc
+        logger.warning("Admin Ollama model delete failed for '%s': %s", cleaned, exc)
+        raise HTTPException(status_code=502, detail="Could not delete Ollama model. Ensure local Ollama is running.") from exc
 
 
 @app.get("/api/admin/config")
@@ -8925,7 +8927,8 @@ async def run_ai_process(
         output_text = (completion.choices[0].message.content or "").strip() if completion.choices else ""
     except Exception as exc:
         _refund_usage_or_credit(usage_event_id, proc_user_id, used_credit)
-        raise HTTPException(status_code=502, detail=f"AI process failed: {exc}") from exc
+        logger.warning("AI process '%s' failed: %s", proc_key, exc)
+        raise HTTPException(status_code=502, detail="AI process failed temporarily. Please try again.") from exc
 
     return {
         "process": proc_key,
@@ -10670,7 +10673,8 @@ async def admin_verify_order_via_bakong(
     try:
         bk = await asyncio.to_thread(_query_bakong_md5_live, str(order["khqr_md5"]), gw)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Bakong API request failed: {exc}") from exc
+        logger.warning("Admin Bakong live MD5 verification failed for order %s: %s", order_id, exc)
+        raise HTTPException(status_code=502, detail="Bakong Open API request failed. Verify network connectivity and Bakong API credentials.") from exc
 
     if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
         tx_data = bk["data"] if isinstance(bk["data"], dict) else {}

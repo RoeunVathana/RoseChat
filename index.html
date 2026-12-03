@@ -49,6 +49,8 @@
       --bg-card-hover: rgba(40, 37, 52, 0.92);
       --border-subtle: rgba(255, 255, 255, 0.08);
       --border-strong: rgba(255, 255, 255, 0.15);
+      --border: var(--border-subtle);
+      --panel: var(--bg-card);
       --accent: #7C3AED;
       --accent-hover: #8B5CF6;
       --accent-light: #C4B5FD;
@@ -3393,6 +3395,8 @@
       --bg-card-hover: #FFFFFF;
       --border-subtle: rgba(15, 23, 42, 0.08);
       --border-strong: rgba(15, 23, 42, 0.15);
+      --border: var(--border-subtle);
+      --panel: var(--bg-card);
       --accent-light: #6D28D9;
       --accent-soft: rgba(124, 58, 237, 0.10);
       --accent-glow: rgba(124, 58, 237, 0.24);
@@ -8324,7 +8328,7 @@
       white-space: normal;
     }
 
-    body.light-theme .desktop-step-tile code {
+    html[data-theme="light"] .desktop-step-tile code {
       background: rgba(124, 58, 237, 0.08);
       border-color: rgba(124, 58, 237, 0.2);
       color: #4c1d95;
@@ -11596,7 +11600,7 @@
                 <div class="settings-row-title">Active Sessions</div>
                 <div class="settings-row-sub">Immediately revoke all other signed-in browsers and devices while keeping this session active.</div>
               </div>
-              <button id="logoutAllSessionsBtn" type="button" class="btn-outline-sm" style="height: 36px; padding: 0 14px; white-space: nowrap;">Sign out other devices</button>
+              <button id="logoutAllSessionsBtn" type="button" class="btn-add-credits" style="height: 36px; padding: 0 14px; white-space: nowrap;">Sign out other devices</button>
             </div>
           `;
           document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
@@ -15042,7 +15046,7 @@ ${S_CLOSE}`;
       function renderImagesHub() {
         showHubView('images', false);
         els.activeChatTitle.textContent = 'Create images';
-        const activeModelText = els.effortTriggerLabel?.textContent || 'Auto';
+        const activeModelText = els.modelTriggerLabel?.textContent || 'Auto';
 
         studioHubView.innerHTML = `
           <div class="media-hero-glow">
@@ -15139,7 +15143,7 @@ ${S_CLOSE}`;
       function renderVideosHub() {
         showHubView('videos', false);
         els.activeChatTitle.textContent = 'Videos';
-        const activeModelText = els.effortTriggerLabel?.textContent || 'Auto';
+        const activeModelText = els.modelTriggerLabel?.textContent || 'Auto';
         const categories = ['All', 'Style', 'GIFs', 'Celebration', 'Creators'];
 
         studioHubView.innerHTML = `
