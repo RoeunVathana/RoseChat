@@ -105,7 +105,21 @@ if JWT_ALGORITHM not in {"HS256", "HS384", "HS512"}:
     raise RuntimeError("JWT_ALGORITHM must be one of HS256, HS384, or HS512.")
 if APP_ENV == "production" and len(JWT_SECRET_KEY.encode("utf-8")) < 32:
     raise RuntimeError("JWT_SECRET_KEY must be at least 32 UTF-8 bytes in production.")
-JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "10080"))  # 7 days
+JWT_ISSUER = os.getenv("JWT_ISSUER", "rosechatai").strip() or "rosechatai"
+JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "rosechatai-web").strip() or "rosechatai-web"
+OAUTH_STATE_AUDIENCE = "rosechatai-oauth-state"
+_configured_jwt_expire_minutes = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))
+if _configured_jwt_expire_minutes < 5:
+    raise RuntimeError("JWT_EXPIRE_MINUTES must be at least 5 minutes.")
+JWT_EXPIRE_MINUTES = (
+    min(_configured_jwt_expire_minutes, 1440)
+    if APP_ENV == "production"
+    else _configured_jwt_expire_minutes
+)  # production maximum: 24 hours
+if APP_ENV == "production" and _configured_jwt_expire_minutes > JWT_EXPIRE_MINUTES:
+    logger.warning("JWT_EXPIRE_MINUTES capped at 1440 minutes in production.")
+
+PASSWORD_MIN_LENGTH = 12
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
@@ -1609,6 +1623,31 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def validate_password_strength(password: str) -> str:
+    """Require a strong password for every newly created or changed credential."""
+    if len(password) < PASSWORD_MIN_LENGTH:
+        raise ValueError(f"Password must be at least {PASSWORD_MIN_LENGTH} characters.")
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("Password cannot exceed 72 UTF-8 bytes.")
+    if not re.search(r"[A-Z]", password):
+        raise ValueError("Password must contain at least one uppercase letter.")
+    if not re.search(r"[a-z]", password):
+        raise ValueError("Password must contain at least one lowercase letter.")
+    if not re.search(r"\d", password):
+        raise ValueError("Password must contain at least one number.")
+    if not re.search(r"[^A-Za-z0-9]", password):
+        raise ValueError("Password must contain at least one special character.")
+    if password.casefold() in {
+        "passwordpassword",
+        "qwertyuiop12!",
+        "letmein1234!",
+        "welcome1234!",
+        "admin1234!",
+    }:
+        raise ValueError("Choose a less predictable password.")
+    return password
+
+
 def hash_password(password: str) -> str:
     """Hash a plaintext password using bcrypt via passlib (with bcrypt>=4.1 compatibility)."""
     password_bytes = password.encode("utf-8")
@@ -1652,6 +1691,8 @@ def create_access_token(user_id: str, username: str, min_iat_ms: Optional[int] =
         "username": username,
         "typ": "access",
         "jti": secrets.token_urlsafe(12),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "iat": iat_ts,
         "iat_ms": iat_ms,
         "exp": iat_ts + (JWT_EXPIRE_MINUTES * 60),
@@ -2318,7 +2359,9 @@ def get_current_user(
             token,
             JWT_SECRET_KEY,
             algorithms=[JWT_ALGORITHM],
-            options={"require": ["exp", "iat", "sub", "jti"]},
+            issuer=JWT_ISSUER,
+            audience=JWT_AUDIENCE,
+            options={"require": ["exp", "iat", "sub", "jti", "iss", "aud"]},
         )
         token_typ = payload.get("typ")
         if token_typ != "access":
@@ -2410,7 +2453,7 @@ def get_admin_user(
 class RegisterRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=50)
     email: str = Field(..., max_length=255)
-    password: str = Field(..., min_length=6, max_length=72)
+    password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=72)
 
     @field_validator("username")
     @classmethod
@@ -2427,6 +2470,11 @@ class RegisterRequest(BaseModel):
         if not EMAIL_REGEX.match(cleaned):
             raise ValueError("Please enter a valid email address.")
         return cleaned
+
+    @field_validator("password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class LoginRequest(BaseModel):
@@ -2527,7 +2575,12 @@ class UpdateAccountRequest(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=72)
-    new_password: str = Field(..., min_length=6, max_length=72)
+    new_password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class CheckEmailRequest(BaseModel):
@@ -2874,6 +2927,15 @@ app.add_middleware(
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 _BASELINE_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https:; "
+    "connect-src 'self' https: wss:; "
+    "media-src 'self' data: blob: https:; "
+    "frame-src 'self' https://checkout.stripe.com; "
+    "worker-src 'self' blob:; "
     "frame-ancestors 'self'; "
     "base-uri 'self'; "
     "object-src 'none'; "
@@ -2889,6 +2951,8 @@ async def security_headers_middleware(request: Request, call_next: Any) -> Respo
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("X-XSS-Protection", "0")
+    response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
     response.headers.setdefault(
         "Permissions-Policy",
@@ -7438,8 +7502,13 @@ class AdminUpdateUserRequest(BaseModel):
     add_credits: Optional[int] = Field(default=None, ge=-10000, le=100000)
     is_admin: Optional[bool] = None
     is_active: Optional[bool] = None
-    new_password: Optional[str] = Field(default=None, min_length=6, max_length=72)
+    new_password: Optional[str] = Field(default=None, min_length=PASSWORD_MIN_LENGTH, max_length=72)
     force_reset: bool = False
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: Optional[str]) -> Optional[str]:
+        return validate_password_strength(value) if value is not None else None
 
 
 class AdminSelectModelRequest(BaseModel):
@@ -11467,6 +11536,32 @@ class AdminGoogleOAuthConfigRequest(BaseModel):
     redirect_uri: Optional[str] = Field(default="", max_length=320)
 
 
+def _safe_google_redirect_uri(value: str) -> str:
+    """Accept only the fixed callback path on a trusted application origin."""
+    candidate = (value or "").strip()
+    try:
+        parsed = urllib.parse.urlparse(candidate)
+    except ValueError:
+        return ""
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.fragment
+        or parsed.query
+        or parsed.path.rstrip("/") != "/api/auth/google/callback"
+    ):
+        return ""
+    host = parsed.hostname.lower().rstrip(".")
+    if APP_ENV == "production":
+        if parsed.scheme != "https" or host not in set(_configured_allowed_hosts()):
+            return ""
+    elif host not in {"localhost", "127.0.0.1", "::1"}:
+        return ""
+    return candidate.rstrip("/")
+
+
 def get_google_oauth_config(request: Optional[Request] = None) -> Dict[str, Any]:
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
@@ -11491,18 +11586,21 @@ def get_google_oauth_config(request: Optional[Request] = None) -> Dict[str, Any]
     except Exception:
         pass
 
+    redirect_uri = _safe_google_redirect_uri(redirect_uri)
     if not redirect_uri:
-        if request is not None:
-            public_base = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
+        if APP_ENV == "production":
+            public_base = (
+                os.getenv("PUBLIC_APP_URL", "").strip()
+                or os.getenv("APP_BASE_URL", "").strip()
+            ).rstrip("/")
             if public_base:
-                base = public_base
-            else:
-                forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
-                forwarded_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
-                scheme = forwarded_proto if forwarded_proto in {"http", "https"} else request.url.scheme
-                host = forwarded_host or request.url.netloc
-                base = f"{scheme}://{host}".rstrip("/")
-            redirect_uri = f"{base}/api/auth/google/callback"
+                redirect_uri = _safe_google_redirect_uri(f"{public_base}/api/auth/google/callback")
+        elif request is not None:
+            # Development fallback uses the direct ASGI URL; forwarded headers are
+            # intentionally ignored so an untrusted client cannot choose the OAuth origin.
+            redirect_uri = _safe_google_redirect_uri(
+                f"{request.url.scheme}://{request.url.netloc}/api/auth/google/callback"
+            )
         else:
             redirect_uri = "http://localhost:8000/api/auth/google/callback"
 
@@ -11510,7 +11608,7 @@ def get_google_oauth_config(request: Optional[Request] = None) -> Dict[str, Any]
         "client_id": client_id,
         "client_secret": client_secret,
         "redirect_uri": redirect_uri,
-        "configured": bool(client_id and client_secret),
+        "configured": bool(client_id and client_secret and redirect_uri),
     }
 
 
@@ -11600,6 +11698,8 @@ async def google_oauth_start(request: Request) -> RedirectResponse:
         {
             "purpose": "google_oauth_state",
             "nonce": secrets.token_urlsafe(12),
+            "iss": JWT_ISSUER,
+            "aud": OAUTH_STATE_AUDIENCE,
             "iat": now,
             "exp": now + timedelta(minutes=10),
         },
@@ -11650,7 +11750,14 @@ async def google_oauth_callback(
 
     # 1. Verify signed CSRF state JWT
     try:
-        st_payload = jwt.decode(state, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        st_payload = jwt.decode(
+            state,
+            JWT_SECRET_KEY,
+            algorithms=[JWT_ALGORITHM],
+            issuer=JWT_ISSUER,
+            audience=OAUTH_STATE_AUDIENCE,
+            options={"require": ["exp", "iat", "iss", "aud"]},
+        )
         if st_payload.get("purpose") != "google_oauth_state":
             raise ValueError("Invalid OAuth state")
     except Exception:
@@ -11730,8 +11837,15 @@ async def google_oauth_session(request: Request) -> JSONResponse:
     if not token:
         return response
     try:
-        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
-        if not payload.get("sub"):
+        payload = jwt.decode(
+            token,
+            JWT_SECRET_KEY,
+            algorithms=[JWT_ALGORITHM],
+            issuer=JWT_ISSUER,
+            audience=JWT_AUDIENCE,
+            options={"require": ["exp", "iat", "sub", "jti", "iss", "aud"]},
+        )
+        if payload.get("typ") != "access" or not payload.get("sub"):
             raise ValueError("OAuth session is missing a subject")
     except Exception:
         return response

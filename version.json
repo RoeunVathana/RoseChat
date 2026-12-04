@@ -22,12 +22,12 @@
     "Visa and Mastercard checkout now uses Stripe-hosted payment pages and signed webhooks; raw card data never reaches RoseChat",
     "Dynamic AI Support widget with administrator-managed Telegram contact and CRUD support knowledge articles",
     "Security event detection for repeated failed logins and rate-limit abuse with Redis deduplication, redacted PostgreSQL audit events, and admin-managed Telegram bot alerts",
-    "Defensive hardening: strict production host allowlisting, bounded API request bodies, strict access-token claims, and throttled Google sign-in endpoints"
+    "Defensive hardening: strict production host allowlisting, bounded API request bodies, strict access-token claims, strong password policy, CSP, and dependency auditing"
   ],
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "e5e3cc967c4e181a5373218528d41fc76a3ea343b028688a55857a2ee9b2eedd",
+    "main.py": "89dd4933746f20c304006f278be02f4d643650a5879a3e51d487883a6dbc158e",
     "index.html": "fb0f1eb1e863be0eee717d9e9cdbac96cbad6dc0dc09cb0538d66238ce3c58c0",
     "landing.html": "f8b8f91c05a2e13ad2dcecc22ef88b9aa2b00cc0cf52cae3e08cd2bad6933a59",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
