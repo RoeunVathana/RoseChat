@@ -2949,7 +2949,23 @@ _BASELINE_CSP = (
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next: Any) -> Response:
     """Attach OWASP security headers and disable caching on sensitive API responses."""
-    response = await call_next(request)
+    # Railway probes the service over its private network and sends an
+    # internal Host header that is not the public Railway domain. Keep strict
+    # host validation for every user-facing route, but normalize that header
+    # for the deliberately public, read-only health endpoint so deployment
+    # healthchecks are not rejected with HTTP 400 by TrustedHostMiddleware.
+    healthcheck_host_normalized = request.url.path == "/api/health"
+    original_headers = request.scope.get("headers")
+    if healthcheck_host_normalized and original_headers is not None:
+        request.scope["headers"] = [
+            (name, b"localhost") if name.lower() == b"host" else (name, value)
+            for name, value in original_headers
+        ]
+    try:
+        response = await call_next(request)
+    finally:
+        if healthcheck_host_normalized and original_headers is not None:
+            request.scope["headers"] = original_headers
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
