@@ -56,6 +56,7 @@ from redis.asyncio import Redis
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 # ============================================================================
 # Configuration & Logging
@@ -100,6 +101,10 @@ if not JWT_SECRET_KEY:
     logger.warning("JWT_SECRET_KEY is not set; generated an ephemeral development key for this process.")
 
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+if JWT_ALGORITHM not in {"HS256", "HS384", "HS512"}:
+    raise RuntimeError("JWT_ALGORITHM must be one of HS256, HS384, or HS512.")
+if APP_ENV == "production" and len(JWT_SECRET_KEY.encode("utf-8")) < 32:
+    raise RuntimeError("JWT_SECRET_KEY must be at least 32 UTF-8 bytes in production.")
 JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "10080"))  # 7 days
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
@@ -1087,6 +1092,8 @@ CHAT_RATE_LIMIT = os.getenv("CHAT_RATE_LIMIT", "20/minute")
 AUTH_RATE_LIMIT = os.getenv("AUTH_RATE_LIMIT", "10/minute")
 LOGIN_LOCKOUT_THRESHOLD = max(5, int(os.getenv("LOGIN_LOCKOUT_THRESHOLD", "8")))
 LOGIN_LOCKOUT_SECONDS = max(60, int(os.getenv("LOGIN_LOCKOUT_SECONDS", "300")))
+MAX_REQUEST_BODY_BYTES = max(256 * 1024, int(os.getenv("MAX_REQUEST_BODY_BYTES", str(8 * 1024 * 1024))))
+MAX_EXPORT_BODY_BYTES = max(MAX_REQUEST_BODY_BYTES, int(os.getenv("MAX_EXPORT_BODY_BYTES", str(64 * 1024 * 1024))))
 CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "").strip()
 if APP_ENV == "production" and (not CORS_ORIGINS_RAW or CORS_ORIGINS_RAW == "*"):
     CORS_ORIGINS_RAW = os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app")
@@ -2307,9 +2314,14 @@ def get_current_user(
 
     token = credentials.credentials
     try:
-        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(
+            token,
+            JWT_SECRET_KEY,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["exp", "iat", "sub", "jti"]},
+        )
         token_typ = payload.get("typ")
-        if token_typ is not None and token_typ != "access":
+        if token_typ != "access":
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid authentication token.",
@@ -2687,6 +2699,111 @@ class AdminSecuritySettingsRequest(BaseModel):
 limiter = Limiter(key_func=get_remote_address, storage_uri=RATE_LIMIT_STORAGE_URI)
 
 
+class RequestBodyLimitMiddleware:
+    """Reject oversized API bodies before FastAPI/Pydantic allocates them."""
+
+    def __init__(self, app: Any, default_limit: int, export_limit: int) -> None:
+        self.app = app
+        self.default_limit = default_limit
+        self.export_limit = export_limit
+
+    @staticmethod
+    async def _send_too_large(send: Any) -> None:
+        body = b'{"detail":"Request body is too large."}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": status.HTTP_413_CONTENT_TOO_LARGE,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                    (b"cache-control", b"no-store"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope: Dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = str(scope.get("path") or "")
+        method = str(scope.get("method") or "").upper()
+        if not path.startswith("/api/") or method in {"GET", "HEAD", "OPTIONS"}:
+            await self.app(scope, receive, send)
+            return
+
+        limit = self.export_limit if path == "/api/export-zip" else self.default_limit
+        headers = dict(scope.get("headers") or [])
+        raw_length = headers.get(b"content-length")
+        if raw_length:
+            try:
+                if int(raw_length) > limit:
+                    await self._send_too_large(send)
+                    return
+            except (TypeError, ValueError):
+                await self._send_too_large(send)
+                return
+
+        bytes_seen = 0
+        response_started = False
+
+        async def limited_receive() -> Dict[str, Any]:
+            nonlocal bytes_seen
+            message = await receive()
+            if message.get("type") == "http.request":
+                bytes_seen += len(message.get("body") or b"")
+                if bytes_seen > limit:
+                    raise RequestBodyTooLarge
+            return message
+
+        async def tracked_send(message: Dict[str, Any]) -> None:
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except RequestBodyTooLarge:
+            if not response_started:
+                await self._send_too_large(send)
+
+
+class RequestBodyTooLarge(Exception):
+    """Internal signal used by RequestBodyLimitMiddleware."""
+
+
+def _configured_allowed_hosts() -> List[str]:
+    """Build a strict host allowlist from deployment configuration."""
+    if APP_ENV != "production":
+        return []
+    raw_values = [
+        os.getenv("ALLOWED_HOSTS", ""),
+        os.getenv("RAILWAY_PUBLIC_DOMAIN", ""),
+        os.getenv("PUBLIC_APP_URL", ""),
+        os.getenv("APP_BASE_URL", ""),
+    ]
+    hosts: set[str] = {"localhost", "127.0.0.1"}
+    external_host_configured = False
+    for raw in raw_values:
+        for item in raw.split(","):
+            candidate = item.strip()
+            if not candidate:
+                continue
+            if "://" in candidate:
+                candidate = urllib.parse.urlparse(candidate).hostname or ""
+            else:
+                candidate = candidate.split("/", 1)[0].split(":", 1)[0]
+            candidate = candidate.strip().lower().rstrip(".")
+            if candidate and candidate != "*":
+                hosts.add(candidate)
+                if candidate not in {"localhost", "127.0.0.1"}:
+                    external_host_configured = True
+    return sorted(hosts) if external_host_configured else []
+
+
 async def _monthly_token_reset_scheduler() -> None:
     """Background worker that automatically runs monthly token resets on each UTC month boundary."""
     while True:
@@ -2729,6 +2846,18 @@ app = FastAPI(
     openapi_url=None if APP_ENV == "production" else "/openapi.json",
 )
 app.state.limiter = limiter
+
+allowed_hosts = _configured_allowed_hosts()
+if allowed_hosts:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+else:
+    logger.info("Strict host validation is disabled; configure ALLOWED_HOSTS or PUBLIC_APP_URL for production deployments.")
+
+app.add_middleware(
+    RequestBodyLimitMiddleware,
+    default_limit=MAX_REQUEST_BODY_BYTES,
+    export_limit=MAX_EXPORT_BODY_BYTES,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -11446,6 +11575,7 @@ def _upsert_google_oauth_user(
 
 
 @app.get("/api/auth/google/status")
+@limiter.limit(AUTH_RATE_LIMIT)
 async def google_oauth_status(request: Request) -> Dict[str, Any]:
     cfg = get_google_oauth_config(request)
     return {
@@ -11456,6 +11586,7 @@ async def google_oauth_status(request: Request) -> Dict[str, Any]:
 
 
 @app.get("/api/auth/google/start", include_in_schema=False)
+@limiter.limit(AUTH_RATE_LIMIT)
 async def google_oauth_start(request: Request) -> RedirectResponse:
     """Redirect browser directly to Google's official remote OAuth 2.0 Account Picker."""
     cfg = get_google_oauth_config(request)
@@ -11500,6 +11631,7 @@ async def google_oauth_start(request: Request) -> RedirectResponse:
 
 
 @app.get("/api/auth/google/callback", include_in_schema=False)
+@limiter.limit(AUTH_RATE_LIMIT)
 async def google_oauth_callback(
     request: Request,
     code: Optional[str] = None,
@@ -11582,10 +11714,14 @@ async def google_oauth_callback(
         return response
     except Exception as exc:
         logger.warning("Remote Google OAuth callback failed: %s", exc)
-        return RedirectResponse(url=f"/auth/login?google_error={urllib.parse.quote(str(exc)[:180])}", status_code=302)
+        return RedirectResponse(
+            url="/auth/login?google_error=Google+sign-in+could+not+be+completed.+Please+try+again.",
+            status_code=302,
+        )
 
 
 @app.get("/api/auth/google/session", include_in_schema=False)
+@limiter.limit(AUTH_RATE_LIMIT)
 async def google_oauth_session(request: Request) -> JSONResponse:
     """Exchange the short-lived HttpOnly OAuth callback cookie for a browser token."""
     token = request.cookies.get("google_auth_session")
@@ -11605,6 +11741,7 @@ async def google_oauth_session(request: Request) -> JSONResponse:
 
 
 @app.post("/api/auth/google/id-token")
+@limiter.limit(AUTH_RATE_LIMIT)
 async def google_id_token_sign_in(
     request: Request,
     payload: GoogleIdTokenRequest,
