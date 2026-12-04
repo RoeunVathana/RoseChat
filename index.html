@@ -16125,6 +16125,7 @@ ${S_CLOSE}`;
       web_search: '🌐 Live Web',
       fetch_url: '🔗 URL Reader',
       run_python: '🐍 Python',
+      run_javascript: '🟨 JavaScript',
       search_notebooks: '📚 Notebooks',
       save_notebook: '📝 Save Note',
       workspace_files: '📁 Files',
@@ -16396,7 +16397,7 @@ ${S_CLOSE}`;
         }).join('')
         : `<div class="session-empty" style="grid-column: 1 / -1; padding: 20px;">${activeAgentsCategory === 'custom' ? 'No custom agents yet — click "+ Build New Agent" above to create one in seconds!' : 'Sign in to launch Autonomous AI Agents.'}</div>`;
 
-      const toolCount = Object.keys(agentsPayload.tools || AGENT_TOOL_LABELS).length || 10;
+      const toolCount = Object.keys(agentsPayload.available_tools || agentsPayload.tools || AGENT_TOOL_LABELS).length || 10;
 
       const runsHtml = (agentsPayload.recent_runs || []).length > 0
         ? (agentsPayload.recent_runs || []).map((run, idx) => `
