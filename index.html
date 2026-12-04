@@ -12826,7 +12826,10 @@
           const langMatch = (codeEl.className || '').match(/language-([\w#+.-]+)/i);
           let langName = langMatch ? langMatch[1].toLowerCase() : '';
 
-          if (window.hljs) {
+          // Syntax highlighting is expensive for long responses. Keep the
+          // streaming view responsive and apply the final highlight once the
+          // assistant finishes rendering.
+          if (window.hljs && !isStreaming) {
             try {
               if (langName && hljs.getLanguage(langName)) {
                 codeEl.innerHTML = hljs.highlight(rawCode, { language: langName }).value;
@@ -14362,21 +14365,56 @@ ${S_CLOSE}`;
 
         let accumulated = '';
         let renderScheduled = false;
+        let streamRenderTimer = null;
+        let streamRenderFrame = null;
+        let lastStreamRenderAt = 0;
+        let streamCompleted = false;
+        const STREAM_RENDER_INTERVAL_MS = 80;
+
+        const cancelScheduledStreamRender = () => {
+          if (streamRenderTimer !== null) {
+            clearTimeout(streamRenderTimer);
+            streamRenderTimer = null;
+          }
+          if (streamRenderFrame !== null) {
+            cancelAnimationFrame(streamRenderFrame);
+            streamRenderFrame = null;
+          }
+          renderScheduled = false;
+        };
+
+        const renderFrame = (stillStreaming) => {
+          streamRenderFrame = null;
+          renderScheduled = false;
+          lastStreamRenderAt = performance.now();
+          const liveFiles = renderMarkdownInto(assistantMd, accumulated, stillStreaming);
+          if (buildBanner && stillStreaming) {
+            const codeBlockCount = (accumulated.match(/```/g) || []).length;
+            if (codeBlockCount >= 1 || liveFiles.length > 0) {
+              updateBuildProgress(2, Math.max(liveFiles.length, Math.ceil(codeBlockCount / 2)));
+            }
+          }
+          scrollToBottom(false);
+        };
 
         const scheduleRender = (stillStreaming) => {
-          if (renderScheduled && stillStreaming) return;
+          if (!stillStreaming) {
+            cancelScheduledStreamRender();
+            return;
+          }
+
+          if (renderScheduled) return;
           renderScheduled = true;
-          requestAnimationFrame(() => {
-            renderScheduled = false;
-            const liveFiles = renderMarkdownInto(assistantMd, accumulated, stillStreaming);
-            if (buildBanner && stillStreaming) {
-              const codeBlockCount = (accumulated.match(/```/g) || []).length;
-              if (codeBlockCount >= 1 || liveFiles.length > 0) {
-                updateBuildProgress(2, Math.max(liveFiles.length, Math.ceil(codeBlockCount / 2)));
-              }
-            }
-            scrollToBottom(false);
-          });
+          const waitMs = Math.max(0, STREAM_RENDER_INTERVAL_MS - (performance.now() - lastStreamRenderAt));
+          const queueFrame = () => {
+            streamRenderTimer = null;
+            streamRenderFrame = requestAnimationFrame(() => renderFrame(true));
+          };
+          if (waitMs > 0) {
+            streamRenderTimer = setTimeout(queueFrame, waitMs);
+          } else {
+            queueFrame();
+          }
         };
 
         try {
@@ -14509,23 +14547,24 @@ ${S_CLOSE}`;
                   const pCard = assistantBubble.querySelector('.media-progress-card');
                   if (pCard) pCard.remove();
                   if (evt.usage) updateUsageUI(evt.usage);
-                  const files = renderMarkdownInto(assistantMd, accumulated, false);
-                  updateBuildProgress(3, files.length);
-                  populateAssistantFooter(assistantFooter, accumulated, files, true);
-                  speakAssistantReply(accumulated);
+                  streamCompleted = true;
                 }
               }
             }
           }
 
           if (accumulated) {
+            cancelScheduledStreamRender();
             const files = renderMarkdownInto(assistantMd, accumulated, false);
+            if (streamCompleted) updateBuildProgress(3, files.length);
             populateAssistantFooter(assistantFooter, accumulated, files, true);
             state.messages.push({ role: 'assistant', content: accumulated });
+            if (streamCompleted) speakAssistantReply(accumulated);
           } else {
             assistantRow.remove();
           }
         } catch (err) {
+          cancelScheduledStreamRender();
           if (err.name === 'AbortError') {
             if (accumulated) {
               const files = renderMarkdownInto(assistantMd, accumulated, false);
