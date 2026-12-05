@@ -21,6 +21,7 @@ import io
 import ipaddress
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -377,6 +378,8 @@ def resolve_model_execution(
     if effort_key not in THINKING_EFFORT_CONFIG:
         effort_key = "medium"
 
+    intent = _detect_smart_chat_intent(message, mode, active_tool)
+
     selected_model = configured_model
     if profile_key not in MODEL_PROFILES:
         # Treat unrecognized non-empty value as a direct model override (e.g. another Ollama/cloud tag)
@@ -388,9 +391,13 @@ def resolve_model_execution(
             ai_cfg = get_ai_config()
             fast_m = ai_cfg.get("fast_model") or configured_model
             code_m = ai_cfg.get("code_model") or configured_model
-            if profile_key == "everyday":
+            if profile_key == "everyday" and not intent["is_code_or_debug"]:
                 selected_model = fast_m
-            elif profile_key in {"deeper", "ultra"} or mode in {"project", "debug"} or active_tool in {"review", "security", "sql", "tests", "research"}:
+            elif (
+                profile_key in {"deeper", "ultra"}
+                or intent["is_code_or_debug"]
+                or active_tool in {"review", "security", "sql", "tests", "research"}
+            ):
                 selected_model = code_m
         except Exception:
             selected_model = configured_model
@@ -399,7 +406,7 @@ def resolve_model_execution(
     effective_effort = effort_key
     msg_lower = (message or "").lower()
     is_complex = (
-        mode in {"project", "debug"}
+        intent["is_hard_reasoning"]
         or active_tool in {"research", "security", "review", "sql", "tests", "business"}
         or len(message or "") > 160
         or any(
@@ -432,15 +439,17 @@ def resolve_model_execution(
 
     # Task-precision temperature tuning: coding/debug/SQL/security need sharp low temperature
     base_temp = float(effort_cfg["temperature"]) + float(profile_cfg["temperature_delta"])
-    if mode == "debug" or active_tool in {"sql", "security", "review", "tests"}:
-        base_temp = min(base_temp, 0.28)
+    if mode == "debug" or active_tool in {"sql", "security", "review", "tests"} or intent["is_code_or_debug"]:
+        base_temp = min(base_temp, 0.26)
     elif mode == "project":
-        base_temp = min(base_temp, 0.38)
+        base_temp = min(base_temp, 0.36)
     temperature = max(0.12, min(0.85, base_temp))
 
     max_tokens = int(effort_cfg["max_tokens"])
     if mode == "project" or profile_key in {"deeper", "ultra"}:
         max_tokens = max(max_tokens, 6144 if profile_key == "ultra" or mode == "project" else 4608)
+    elif intent["is_code_or_debug"]:
+        max_tokens = max(max_tokens, 4096)
 
     cost_units = int(effort_cfg["cost_units"])
     if profile_key == "deeper":
@@ -457,6 +466,7 @@ def resolve_model_execution(
         "max_tokens": max_tokens,
         "cost_units": cost_units,
         "extra_instruction": profile_cfg["extra_instruction"],
+        "intent": intent,
     }
 
 
@@ -938,6 +948,32 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
             except Exception:
                 pass
 
+    # 2B. Loan / Mortgage Monthly Payment word problems
+    if any(k in low for k in ("mortgage", "loan", "monthly payment", "installment", "amortiz")):
+        p_m = re.search(r"(?:\$|usd\s*)([\d,]+(?:\.\d+)?)|(?:loan|mortgage|borrow(?:ing|ed)?|of)\s+\$?([\d,]+(?:\.\d+)?)", text, re.I)
+        r_m = re.search(r"(\d+(?:\.\d+)?)\s*%", text)
+        t_m = re.search(r"(\d+(?:\.\d+)?)\s*(?:years?|yrs?)\b", text, re.I)
+        tm_m = re.search(r"(\d+)\s*months?\b", text, re.I)
+        if p_m and r_m and (t_m or tm_m):
+            try:
+                principal = float((p_m.group(1) or p_m.group(2)).replace(",", ""))
+                annual_rate = float(r_m.group(1)) / 100.0
+                n_months = int(round(float(t_m.group(1)) * 12)) if t_m else int(tm_m.group(1))  # type: ignore[union-attr]
+                if principal > 0 and 1 <= n_months <= 1200:
+                    r_mth = annual_rate / 12.0
+                    if r_mth == 0:
+                        monthly = principal / n_months
+                    else:
+                        monthly = principal * (r_mth * (1.0 + r_mth) ** n_months) / (((1.0 + r_mth) ** n_months) - 1.0)
+                    total_paid = monthly * n_months
+                    total_int = total_paid - principal
+                    _add(
+                        f"Loan/Mortgage (${principal:,.2f} at {annual_rate*100:.2f}% for {n_months} months): "
+                        f"monthly payment = ${monthly:,.2f}, total paid = ${total_paid:,.2f}, total interest = ${total_int:,.2f}"
+                    )
+            except Exception:
+                pass
+
     # 3. Unit Conversions (temperature, length, weight, volume, data)
     unit_m = re.search(
         r"(-?\d+(?:\.\d+)?)\s*(km|kilometers?|mi|miles?|m|meters?|ft|feet|foot|cm|in|inch(?:es)?|kg|kilograms?|lbs?|pounds?|g|grams?|oz|ounces?|°?c|celsius|°?f|fahrenheit|liters?|litres?|gal|gallons?|gb|mb|tb)\s+(?:to|in|into|=)\s+(km|kilometers?|mi|miles?|m|meters?|ft|feet|foot|cm|in|inch(?:es)?|kg|kilograms?|lbs?|pounds?|g|grams?|oz|ounces?|°?c|celsius|°?f|fahrenheit|liters?|litres?|gal|gallons?|gb|mb|tb)\b",
@@ -999,7 +1035,198 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
         except Exception:
             pass
 
-    # 5. Arithmetic & scientific expressions with operators or math functions
+    # 4B. Day of week / Date offset for YYYY-MM-DD
+    if len(iso_dates) == 1:
+        try:
+            d0 = datetime.strptime(iso_dates[0], "%Y-%m-%d").date()
+            if any(k in low for k in ("day of", "weekday", "what day", "which day")):
+                _add(f"{iso_dates[0]} falls on a {d0.strftime('%A')} ({d0.strftime('%B %d, %Y')})")
+            off_m = re.search(r"(\d{1,5})\s+days?\s+(?:after|from|later|before|ago)", low)
+            if off_m:
+                n_days = int(off_m.group(1))
+                delta = -n_days if ("before" in off_m.group(0) or "ago" in off_m.group(0)) else n_days
+                target_d = d0 + timedelta(days=delta)
+                direction = "before" if delta < 0 else "after"
+                _add(f"{n_days:,} days {direction} {iso_dates[0]} is {target_d.isoformat()} ({target_d.strftime('%A, %B %d, %Y')})")
+        except Exception:
+            pass
+
+    # 5. Quadratic & Linear Equation Solver (ax^2 + bx + c = d, ax + b = c)
+    quad_m = re.search(
+        r"(?<![A-Za-z0-9])([+-]?\s*\d*(?:\.\d+)?)\s*\*?\s*x\s*(?:\^2|\*\*2|²)\s*([+-]\s*\d*(?:\.\d+)?)\s*\*?\s*x\s*([+-]\s*\d+(?:\.\d+)?)\s*=\s*([+-]?\s*\d+(?:\.\d+)?)",
+        text,
+        re.IGNORECASE,
+    )
+    if quad_m:
+        try:
+            def _coef(s: str) -> float:
+                s = re.sub(r"\s+", "", s)
+                if s in ("", "+"):
+                    return 1.0
+                if s == "-":
+                    return -1.0
+                return float(s)
+            qa = _coef(quad_m.group(1))
+            qb = _coef(quad_m.group(2))
+            qc = float(re.sub(r"\s+", "", quad_m.group(3))) - float(re.sub(r"\s+", "", quad_m.group(4)))
+            if qa != 0:
+                disc = qb * qb - 4.0 * qa * qc
+                eq_lbl = quad_m.group(0).strip()
+                if disc > 0:
+                    r1 = (-qb + math.sqrt(disc)) / (2.0 * qa)
+                    r2 = (-qb - math.sqrt(disc)) / (2.0 * qa)
+                    _add(f"Quadratic equation ({eq_lbl}): discriminant = {_fmt_verified_num(disc)}, real roots x = {_fmt_verified_num(r1)} and x = {_fmt_verified_num(r2)}")
+                elif disc == 0:
+                    r0 = -qb / (2.0 * qa)
+                    _add(f"Quadratic equation ({eq_lbl}): discriminant = 0, double root x = {_fmt_verified_num(r0)}")
+                else:
+                    real_p = -qb / (2.0 * qa)
+                    imag_p = math.sqrt(-disc) / (2.0 * qa)
+                    _add(f"Quadratic equation ({eq_lbl}): discriminant = {_fmt_verified_num(disc)}, complex roots x = {_fmt_verified_num(real_p)} ± {_fmt_verified_num(abs(imag_p))}i")
+        except Exception:
+            pass
+    else:
+        lin_m = re.search(
+            r"(?<![A-Za-z0-9\^])([+-]?\s*\d*(?:\.\d+)?)\s*\*?\s*x\s*([+-]\s*\d+(?:\.\d+)?)\s*=\s*([+-]?\s*\d+(?:\.\d+)?)",
+            text,
+            re.IGNORECASE,
+        )
+        if lin_m and "^2" not in low and "**2" not in low and "²" not in text:
+            try:
+                raw_a = re.sub(r"\s+", "", lin_m.group(1))
+                la = 1.0 if raw_a in ("", "+") else (-1.0 if raw_a == "-" else float(raw_a))
+                lb = float(re.sub(r"\s+", "", lin_m.group(2)))
+                lc = float(re.sub(r"\s+", "", lin_m.group(3)))
+                if la != 0:
+                    lx = (lc - lb) / la
+                    _add(f"Linear equation ({lin_m.group(0).strip()}): x = {_fmt_verified_num(lx)}")
+            except Exception:
+                pass
+
+    # 6. Descriptive Statistics (mean, median, sum, min, max, sample & population std dev)
+    if any(k in low for k in ("mean", "average", "median", "standard deviation", "std dev", "stddev", "variance", "sum of")):
+        num_tokens = re.findall(r"(?<![A-Za-z0-9_])-?\d+(?:\.\d+)?(?![A-Za-z0-9_%])", text)
+        if 3 <= len(num_tokens) <= 100:
+            try:
+                vals = [float(x) for x in num_tokens]
+                n_v = len(vals)
+                s_vals = sorted(vals)
+                total_v = sum(vals)
+                mean_v = total_v / n_v
+                median_v = s_vals[n_v // 2] if n_v % 2 == 1 else (s_vals[n_v // 2 - 1] + s_vals[n_v // 2]) / 2.0
+                pop_var = sum((x - mean_v) ** 2 for x in vals) / n_v
+                smp_var = sum((x - mean_v) ** 2 for x in vals) / (n_v - 1)
+                _add(
+                    f"Stats (n={n_v}): sum={_fmt_verified_num(total_v)}, mean={_fmt_verified_num(round(mean_v, 6))}, "
+                    f"median={_fmt_verified_num(round(median_v, 6))}, min={_fmt_verified_num(s_vals[0])}, max={_fmt_verified_num(s_vals[-1])}, "
+                    f"pop_std={_fmt_verified_num(round(math.sqrt(pop_var), 6))}, sample_std={_fmt_verified_num(round(math.sqrt(smp_var), 6))}"
+                )
+            except Exception:
+                pass
+
+    # 7. Number Theory & Combinatorics (Fibonacci, Factorial, nCr/nPr, GCD/LCM, Prime check)
+    fib_m = re.search(r"\b(\d{1,3})(?:st|nd|rd|th)?\s+fibonacci|\bfibonacci\s*\(?\s*(\d{1,3})\s*\)?", low)
+    if fib_m:
+        try:
+            fn = int(fib_m.group(1) or fib_m.group(2))
+            if 0 <= fn <= 500:
+                fa, fb = 0, 1
+                for _ in range(fn):
+                    fa, fb = fb, fa + fb
+                _add(f"Fibonacci F({fn}) = {fa:,}")
+        except Exception:
+            pass
+
+    comb_m = re.search(r"\b(\d{1,3})\s+(?:choose|c)\s+(\d{1,3})\b|\b(?:c|ncr)\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)", low)
+    if comb_m:
+        try:
+            cn = int(comb_m.group(1) or comb_m.group(3))
+            ck = int(comb_m.group(2) or comb_m.group(4))
+            if 0 <= ck <= cn <= 1000:
+                _add(f"Combination C({cn}, {ck}) = {math.comb(cn, ck):,}")
+        except Exception:
+            pass
+
+    perm_m = re.search(r"\b(?:p|npr)\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)", low)
+    if perm_m:
+        try:
+            pn, pk = int(perm_m.group(1)), int(perm_m.group(2))
+            if 0 <= pk <= pn <= 100:
+                _add(f"Permutation P({pn}, {pk}) = {math.perm(pn, pk):,}")
+        except Exception:
+            pass
+
+    fact_m = re.search(r"(?:factorial\s+(?:of\s+)?(\d{1,3})|\b(\d{1,2})!)", low)
+    if fact_m:
+        try:
+            fv = int(fact_m.group(1) or fact_m.group(2))
+            if 0 <= fv <= 100:
+                _add(f"{fv}! = {math.factorial(fv):,}")
+        except Exception:
+            pass
+
+    gcd_m = re.search(r"\b(gcd|lcm)\s*(?:of\s*)?\(?\s*(\d{1,12})\s*(?:,|and)\s*(\d{1,12})\s*\)?", low)
+    if gcd_m:
+        try:
+            op_g, ga, gb = gcd_m.group(1), int(gcd_m.group(2)), int(gcd_m.group(3))
+            if ga > 0 and gb > 0:
+                g_val = math.gcd(ga, gb)
+                l_val = math.lcm(ga, gb)
+                _add(f"GCD({ga:,}, {gb:,}) = {g_val:,}, LCM({ga:,}, {gb:,}) = {l_val:,}")
+        except Exception:
+            pass
+
+    prime_m = re.search(r"\bis\s+(\d{1,12})\s+(?:a\s+)?prime\b|prime\s+factor(?:s|ization)\s+(?:of\s+)?(\d{1,12})\b", low)
+    if prime_m:
+        try:
+            pv = int(prime_m.group(1) or prime_m.group(2))
+            if 2 <= pv <= 10**10:
+                rem = pv
+                prime_factors: List[int] = []
+                d = 2
+                while d * d <= rem and len(prime_factors) < 64:
+                    while rem % d == 0:
+                        prime_factors.append(d)
+                        rem //= d
+                    d += 1 if d == 2 else 2
+                if rem > 1:
+                    prime_factors.append(rem)
+                is_p = len(prime_factors) == 1 and prime_factors[0] == pv
+                fac_str = " × ".join(str(x) for x in prime_factors)
+                _add(f"{pv:,} is {'PRIME' if is_p else f'COMPOSITE (prime factorization: {fac_str})'}")
+        except Exception:
+            pass
+
+    # 8. Base Conversions (decimal <-> binary / hex / octal)
+    b_dec_m = re.search(r"(?:convert\s+)?(\d{1,15})\s+(?:to|in|into)\s+(binary|hex(?:adecimal)?|octal)\b", low)
+    if b_dec_m:
+        try:
+            iv = int(b_dec_m.group(1))
+            tgt = b_dec_m.group(2)
+            if tgt.startswith("bin"):
+                _add(f"Base conversion: {iv} (dec) = {bin(iv)} ({format(iv, 'b')} in binary)")
+            elif tgt.startswith("hex"):
+                _add(f"Base conversion: {iv} (dec) = 0x{format(iv, 'X')} (hexadecimal)")
+            elif tgt.startswith("oct"):
+                _add(f"Base conversion: {iv} (dec) = 0o{format(iv, 'o')} (octal)")
+        except Exception:
+            pass
+    b_hex_m = re.search(r"\b0x([0-9a-f]{1,16})\b.*?\b(?:to|in)\s+dec", low)
+    if b_hex_m:
+        try:
+            hx = b_hex_m.group(1)
+            _add(f"Base conversion: 0x{hx.upper()} (hex) = {int(hx, 16):,} (decimal)")
+        except Exception:
+            pass
+    b_bin_m = re.search(r"(?:binary\s+|0b)([01]{2,64})\b.*?\b(?:to|in)\s+dec", low)
+    if b_bin_m:
+        try:
+            bn = b_bin_m.group(1)
+            _add(f"Base conversion: 0b{bn} (binary) = {int(bn, 2):,} (decimal)")
+        except Exception:
+            pass
+
+    # 9. Arithmetic & scientific expressions with operators or math functions
     _fn_call = r"(?:\b(?:sqrt|abs|round|sin|cos|tan|log|log10)\s*\([^()]+\))"
     _expr_token = rf"(?:(?:\(\s*)*(?:{_fn_call}|[\d,]+(?:\.\d+)?)(?:\s*\))*)"
     expr_pattern = re.compile(
@@ -1029,13 +1256,117 @@ def _should_auto_web_search_chat(message: str, active_tool: Optional[str]) -> bo
     if re.search(r"https?://[^\s]+", low):
         return True
     if re.search(
-        r"\b(?:latest|today'?s?|right\s+now|current\s+(?:price|ceo|president|prime\s+minister|version|weather|rate|status)|"
-        r"news\s+(?:about|in|on|today)|weather\s+in|exchange\s+rate|stock\s+price|bitcoin\s+price|btc\s+price|"
-        r"who\s+won|release\s+date|in\s+202[567]\b|as\s+of\s+202[567]\b)\b",
+        r"\b(?:latest|today'?s?|right\s+now|currently|up\s+to\s+date|"
+        r"current\s+(?:price|ceo|president|prime\s+minister|king|leader|version|weather|rate|status|population|market)|"
+        r"who\s+is\s+(?:the\s+)?(?:current\s+)?(?:ceo|president|prime\s+minister|owner|founder)|"
+        r"news\s+(?:about|in|on|today)|weather\s+in|exchange\s+rate|stock\s+price|bitcoin\s+price|btc\s+price|eth\s+price|gold\s+price|"
+        r"how\s+much\s+does\s+.{2,40}\s+cost|who\s+won|release\s+date|in\s+202[567]\b|as\s+of\s+202[567]\b)\b",
         low,
     ):
         return True
     return False
+
+
+def _detect_smart_chat_intent(message: str, mode: Optional[str], active_tool: Optional[str]) -> Dict[str, Any]:
+    """Detect high-precision task intent in chat so routing, temperature, tokens, and guidance auto-adapt."""
+    txt = (message or "").strip()
+    low = txt.lower()
+    is_code_or_debug = (
+        mode in {"project", "debug"}
+        or active_tool in {"review", "security", "sql", "tests"}
+        or "```" in txt
+        or bool(re.search(
+            r"\b(?:traceback|exception|typeerror|syntaxerror|referenceerror|nullpointer|segfault|stack\s*trace|"
+            r"fix\s+(?:this|my)\s+(?:code|bug|error|script|query)|debug\s+|refactor|optimize\s+(?:this|my)\s+(?:code|query|sql)|"
+            r"write\s+(?:a\s+)?(?:python|javascript|typescript|react|sql|java|go|rust|c\+\+|php|html|css|bash|powershell)\b|"
+            r"implement\s+|algorithm\s+for|big[\s-]?o|time\s+complexity|sql\s+query|regex\s+for)\b",
+            low,
+        ))
+    )
+    is_comparison = bool(re.search(r"\b(?:vs\.?|versus|compare|comparison|difference\s+between|pros\s+and\s+cons|better\s+than|trade[\s-]?offs?)\b", low))
+    is_diagram = bool(re.search(r"\b(?:flowchart|sequence\s+diagram|architecture\s+diagram|er\s+diagram|mermaid|draw\s+a\s+diagram|system\s+diagram)\b", low))
+    is_hard_reasoning = (
+        len(txt) > 220
+        or is_code_or_debug
+        or bool(re.search(
+            r"\b(?:prove|proof|derive|step[\s-]?by[\s-]?step|puzzle|riddle|logic|probability|expected\s+value|"
+            r"system\s+design|architecture|scalab|distributed|concurrency|deadlock|race\s+condition|"
+            r"security\s+audit|vulnerabilit|benchmark|dynamic\s+programming|graph\s+algorithm|binary\s+search)\b",
+            low,
+        ))
+    )
+    return {
+        "is_code_or_debug": is_code_or_debug,
+        "is_comparison": is_comparison,
+        "is_diagram": is_diagram,
+        "is_hard_reasoning": is_hard_reasoning,
+    }
+
+
+class _StreamThinkStripper:
+    """Stateful streaming filter that removes <think>...</think> reasoning tags even when split across chunks."""
+
+    def __init__(self) -> None:
+        self._buf: str = ""
+        self._in_think: bool = False
+        self._think_captured: List[str] = []
+        self._emitted_any: bool = False
+
+    def feed(self, chunk: str) -> str:
+        if not chunk:
+            return ""
+        self._buf += chunk
+        out: List[str] = []
+        while self._buf:
+            if not self._in_think:
+                m_open = re.search(r"<think>", self._buf, re.IGNORECASE)
+                if m_open:
+                    before = self._buf[: m_open.start()]
+                    if before:
+                        out.append(before)
+                        self._emitted_any = True
+                    self._buf = self._buf[m_open.end() :]
+                    self._in_think = True
+                    continue
+                # Hold up to 6 trailing chars if they could be a partial "<think>" tag
+                lt_idx = self._buf.rfind("<")
+                if lt_idx != -1 and len(self._buf) - lt_idx < 7:
+                    safe = self._buf[:lt_idx]
+                    if safe:
+                        out.append(safe)
+                        self._emitted_any = True
+                    self._buf = self._buf[lt_idx:]
+                    break
+                out.append(self._buf)
+                self._emitted_any = True
+                self._buf = ""
+            else:
+                m_close = re.search(r"</think>", self._buf, re.IGNORECASE)
+                if m_close:
+                    self._think_captured.append(self._buf[: m_close.start()])
+                    self._buf = self._buf[m_close.end() :].lstrip("\r\n")
+                    self._in_think = False
+                    continue
+                # Keep last 8 chars in case "</think>" is split across chunks
+                if len(self._buf) > 8:
+                    self._think_captured.append(self._buf[:-8])
+                    self._buf = self._buf[-8:]
+                break
+        return "".join(out)
+
+    def flush(self) -> str:
+        if self._in_think:
+            self._think_captured.append(self._buf)
+            self._buf = ""
+            if not self._emitted_any:
+                # Model emitted only <think> without closing tag: return captured text cleanly
+                return "".join(self._think_captured).strip()
+            return ""
+        rem = self._buf
+        self._buf = ""
+        if rem:
+            self._emitted_any = True
+        return rem
 
 
 _NOTEBOOK_STOPWORDS = {
@@ -1098,21 +1429,37 @@ def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str
     return [{"title": t, "content": c} for _, t, c in scored[:2]]
 
 
+_SHORT_TECH_TOKENS = {
+    "api", "sql", "jwt", "aws", "gcp", "css", "php", "llm", "gpu", "rtx",
+    "ios", "vue", "git", "ssh", "dns", "ssl", "tls", "orm", "rag", "mcp",
+    "seo", "crm", "erp", "go", "c++", "js", "ts", "py", "ui", "ux",
+}
+
+
 def _retrieve_relevant_past_chats(
     user_id: str,
     current_session_id: Optional[str],
     query_text: str,
 ) -> List[Dict[str, str]]:
-    """Cross-Session Long-Term Memory: recall high-relevance facts/context from user's other recent chats."""
+    """Cross-Session Long-Term Memory: recall high-relevance facts, projects, & user context from prior chats."""
     q = (query_text or "").strip()
-    if len(q) < 6:
+    if len(q) < 4:
         return []
-    asks_memory = bool(re.search(r"\b(?:remember|earlier|last\s+time|previous\s+chat|before|my\s+project|we\s+discussed)\b", q, re.I))
-    tokens = [
-        t.lower()
-        for t in re.findall(r"[A-Za-z0-9_\u1780-\u17FF]{4,}", q)
-        if t.lower() not in _NOTEBOOK_STOPWORDS
-    ][:10]
+    asks_memory = bool(re.search(
+        r"\b(?:remember|earlier|last\s+time|previous\s+chat|before|my\s+project|my\s+name|my\s+stack|about\s+me|we\s+discussed)\b",
+        q,
+        re.I,
+    ))
+    raw_words = re.findall(r"[A-Za-z0-9_+\u1780-\u17FF]{2,}", q)
+    tokens: List[str] = []
+    for w in raw_words:
+        wl = w.lower()
+        if wl in _NOTEBOOK_STOPWORDS:
+            continue
+        if len(wl) >= 4 or wl in _SHORT_TECH_TOKENS:
+            if wl not in tokens:
+                tokens.append(wl)
+    tokens = tokens[:12]
     if not tokens and not asks_memory:
         return []
 
@@ -1126,7 +1473,7 @@ def _retrieve_relevant_past_chats(
                       JOIN chat_sessions s ON s.id = m.session_id
                      WHERE s.user_id = %s AND s.id != %s
                      ORDER BY m.created_at DESC
-                     LIMIT 40
+                     LIMIT 80
                     """,
                     (user_id, current_session_id),
                 )
@@ -1138,7 +1485,7 @@ def _retrieve_relevant_past_chats(
                       JOIN chat_sessions s ON s.id = m.session_id
                      WHERE s.user_id = %s
                      ORDER BY m.created_at DESC
-                     LIMIT 40
+                     LIMIT 80
                     """,
                     (user_id,),
                 )
@@ -1148,37 +1495,41 @@ def _retrieve_relevant_past_chats(
 
     scored: List[tuple[int, str, str]] = []
     seen_titles: set[str] = set()
+    profile_re = re.compile(r"\b(?:my\s+name\s+is|i\s+am\s+a|i\s+work\s+as|i\s+use|my\s+project\s+is|my\s+stack\s+is|i\s+live\s+in)\b", re.I)
     for row in rows:
         title = str(row.get("title") or "Past Chat").strip()
+        role = str(row.get("role") or "")
         content = str(row.get("content") or "").strip()
-        if len(content) < 20 or title in seen_titles:
+        if len(content) < 12 or title in seen_titles:
             continue
         hay_title = title.lower()
-        hay_body = content[:1000].lower()
+        hay_body = content[:1200].lower()
         score = 0
         for tok in tokens:
             if tok in hay_title:
                 score += 3
             if tok in hay_body:
                 score += 1
+        if asks_memory and role == "user" and profile_re.search(content):
+            score += 4
         threshold = 1 if asks_memory else 3
         if score >= threshold:
             seen_titles.add(title)
-            scored.append((score, title, content[:420]))
+            scored.append((score, title, content[:520]))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    return [{"title": t, "content": c} for _, t, c in scored[:2]]
+    return [{"title": t, "content": c} for _, t, c in scored[:3]]
 
 
 def _provider_extra_kwargs(ai_client: AsyncOpenAI) -> Dict[str, Any]:
-    """Boost local Ollama context window from 4K default to 12K + crisp sampling (safe no-op for Cloud APIs)."""
+    """Boost local Ollama context window from 4K default to 16K + crisp sampling (safe no-op for Cloud APIs)."""
     base_str = str(getattr(ai_client, "base_url", "") or "").lower()
     if "11434" in base_str:
         return {
             "extra_body": {
                 "options": {
-                    "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "12288")),
-                    "repeat_penalty": 1.08,
+                    "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "16384")),
+                    "repeat_penalty": 1.07,
                     "top_p": 0.9,
                 }
             }
@@ -3782,7 +4133,7 @@ def fetch_web_search_results(
     context_text: str = "",
     max_results: int = 5,
 ) -> List[Dict[str, str]]:
-    """Live web lookup combining direct SSRF-safe remote website probing + DDGS multi-engine search."""
+    """Live web lookup combining SSRF-safe URL probing, DDGS search, top-page deep reading & Wikipedia fallback."""
     from concurrent.futures import ThreadPoolExecutor
 
     results: List[Dict[str, str]] = []
@@ -3813,15 +4164,64 @@ def fetch_web_search_results(
         try:
             from ddgs import DDGS
 
-            ddgs_items = DDGS(timeout=7).text(clean_query, max_results=max_results) or []
+            ddgs_items = DDGS(timeout=6).text(clean_query, max_results=max_results) or []
             for row in ddgs_items:
                 href = (row.get("href") or row.get("url") or "").strip()
                 title = (row.get("title") or "").strip()
                 body = (row.get("body") or row.get("snippet") or "").strip()
                 if href.startswith("http") and title:
-                    _push({"title": title[:180], "url": href, "snippet": body[:320]})
+                    _push({"title": title[:180], "url": href, "snippet": body[:360]})
         except Exception as exc:
             logger.warning("DDGS web search lookup failed: %s", exc)
+
+    # 3. Deep-read top 2 search result pages in parallel so the AI sees full facts, not just 1-line snippets
+    to_enrich = [r for r in results if not r.get("page_text") and is_safe_public_url(r.get("url", ""))][:2]
+    if to_enrich:
+        def _read_top(item: Dict[str, str]) -> None:
+            try:
+                page = fetch_single_remote_page(item["url"])
+                if page and page.get("page_text"):
+                    item["page_text"] = page["page_text"][:1600]
+            except Exception:
+                pass
+        try:
+            with ThreadPoolExecutor(max_workers=len(to_enrich)) as pool:
+                futs = [pool.submit(_read_top, it) for it in to_enrich]
+                for f in futs:
+                    try:
+                        f.result(timeout=3.5)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    # 4. Wikipedia API fallback/enrichment when DDGS returned sparse results
+    if clean_query and len(results) < 2:
+        try:
+            wiki_q = urllib.parse.quote(clean_query[:120])
+            wiki_api = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={wiki_q}&srlimit=2&format=json"
+            req = urllib.request.Request(wiki_api, headers={"User-Agent": "RoseChatAI/1.2 (+https://rosechat-production.up.railway.app)"})
+            with _safe_public_urlopen(req, timeout=4) as resp:
+                wdata = json.loads(resp.read(65536).decode("utf-8", errors="ignore"))
+            hits = ((wdata.get("query") or {}).get("search") or [])[:2]
+            for h in hits:
+                wtitle = str(h.get("title") or "").strip()
+                wsnip = re.sub(r"<[^>]+>", "", str(h.get("snippet") or "")).strip()
+                if wtitle:
+                    slug = urllib.parse.quote(wtitle.replace(" ", "_"))
+                    wurl = f"https://en.wikipedia.org/wiki/{slug}"
+                    page_txt = ""
+                    try:
+                        sum_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{slug}"
+                        sreq = urllib.request.Request(sum_url, headers={"User-Agent": "RoseChatAI/1.2"})
+                        with _safe_public_urlopen(sreq, timeout=3) as sresp:
+                            sdata = json.loads(sresp.read(32768).decode("utf-8", errors="ignore"))
+                            page_txt = str(sdata.get("extract") or "")[:1200]
+                    except Exception:
+                        pass
+                    _push({"title": f"{wtitle} — Wikipedia", "url": wurl, "snippet": (page_txt or wsnip)[:360], "page_text": page_txt})
+        except Exception:
+            pass
 
     return results[: max_results + 2]
 
@@ -6170,49 +6570,100 @@ async def _run_ultra_verification_pass(
     ai_client: AsyncOpenAI,
     active_model: str,
     base_messages: Sequence[Any],
-) -> List[Any]:
+    timeout_seconds: float = 28.0,
+) -> tuple[List[Any], bool]:
     """
-    Run Pass 1 of Ultra Architect (internal bug/edge-case/fact verification + live Python
-    sandbox execution if Pass 1 writes a verification snippet) and return enriched messages.
+    Run Pass 1 of Ultra/Deep Think & Verify:
+    - Produces an internal verification checklist of facts, edge cases, and algorithms.
+    - Executes any ```python or ```javascript verification block in a hardened sandbox.
+    - Automatically runs a 1-step self-correction if the verification script throws an error.
+    Returns (enriched_messages, sandbox_verified).
     """
     enriched: List[Any] = list(base_messages)
     extra_kw = _provider_extra_kwargs(ai_client)
+    sandbox_verified = False
     try:
         verify_messages: List[Any] = enriched + [{
             "role": "user",
             "content": (
                 "Before writing the final answer, output a concise internal verification checklist "
-                "(max 200 words): key facts, potential bugs/edge cases, exact APIs, and structure for a 10/10 response. "
-                "If the problem involves non-trivial math, statistics, dates, or algorithm verification, also include "
-                "one short self-contained ```python block that prints the exact verified result."
+                "(max 200 words): exact facts, edge cases, failure modes, exact APIs, and structure for a 10/10 response. "
+                "If the problem involves math, probability, statistics, dates, SQL logic, or an algorithm/code fix, "
+                "include ONE short self-contained ```python (or ```javascript) block that computes or tests the exact result with print()/console.log()."
             ),
         }]
-        verify_pass = await ai_client.chat.completions.create(
-            model=active_model,
-            messages=verify_messages,
-            temperature=0.18,
-            max_tokens=560,
-            stream=False,
-            **extra_kw,
+        verify_pass = await asyncio.wait_for(
+            ai_client.chat.completions.create(
+                model=active_model,
+                messages=verify_messages,
+                temperature=0.16,
+                max_tokens=620,
+                stream=False,
+                **extra_kw,
+            ),
+            timeout=timeout_seconds,
         )
-        scratchpad = (verify_pass.choices[0].message.content or "").strip() if verify_pass.choices else ""
+        raw_scratch = (verify_pass.choices[0].message.content or "").strip() if verify_pass.choices else ""
+        scratchpad = re.sub(r"<think>[\s\S]*?</think>", "", raw_scratch, flags=re.IGNORECASE).strip()
         if scratchpad:
             sandbox_note = ""
-            py_m = re.search(r"```(?:python|py)\s*([\s\S]*?)```", scratchpad, re.I)
-            if py_m:
-                py_code = py_m.group(1).strip()
-                if py_code and len(py_code) <= 3000:
-                    py_out = await asyncio.to_thread(_run_sandboxed_python, py_code)
-                    if py_out and not py_out.startswith("Sandbox blocked"):
-                        sandbox_note = f"\n\n[LIVE PYTHON SANDBOX VERIFICATION OUTPUT]\n{py_out[:1200]}"
+            code_m = re.search(r"```(python|py|javascript|js)\s*([\s\S]*?)```", scratchpad, re.I)
+            if code_m:
+                lang_tag = code_m.group(1).lower()
+                code_body = code_m.group(2).strip()
+                if code_body and len(code_body) <= 3500:
+                    runner = _run_sandboxed_javascript if lang_tag in {"javascript", "js"} else _run_sandboxed_python
+                    run_out = await asyncio.to_thread(runner, code_body)
+                    if run_out and not run_out.startswith("Sandbox blocked"):
+                        has_err = bool(re.search(r"(?:Traceback \(most recent call last\)|SyntaxError|TypeError|NameError|ValueError|ZeroDivisionError|ReferenceError|Error:)", run_out))
+                        if has_err:
+                            # 1-step autonomous sandbox self-correction
+                            try:
+                                fix_msgs = verify_messages + [
+                                    {"role": "assistant", "content": scratchpad},
+                                    {
+                                        "role": "user",
+                                        "content": (
+                                            f"Your verification code failed with:\n{run_out[:900]}\n\n"
+                                            f"Output ONLY a corrected ```{lang_tag} block that runs cleanly and prints the verified result."
+                                        ),
+                                    },
+                                ]
+                                fix_pass = await asyncio.wait_for(
+                                    ai_client.chat.completions.create(
+                                        model=active_model,
+                                        messages=fix_msgs,
+                                        temperature=0.12,
+                                        max_tokens=500,
+                                        stream=False,
+                                        **extra_kw,
+                                    ),
+                                    timeout=16.0,
+                                )
+                                fix_txt = (fix_pass.choices[0].message.content or "").strip() if fix_pass.choices else ""
+                                fix_m = re.search(r"```(?:python|py|javascript|js)\s*([\s\S]*?)```", fix_txt, re.I)
+                                if fix_m and fix_m.group(1).strip():
+                                    retry_out = await asyncio.to_thread(runner, fix_m.group(1).strip())
+                                    if retry_out and not retry_out.startswith("Sandbox blocked"):
+                                        run_out = retry_out
+                                        has_err = bool(re.search(r"(?:Traceback \(most recent call last\)|SyntaxError|TypeError|NameError|ValueError|ZeroDivisionError|ReferenceError|Error:)", run_out))
+                            except Exception:
+                                pass
+                        label = "LIVE JAVASCRIPT SANDBOX" if lang_tag in {"javascript", "js"} else "LIVE PYTHON SANDBOX"
+                        sandbox_note = f"\n\n[{label} VERIFICATION OUTPUT]\n{run_out[:1200]}"
+                        if not has_err:
+                            sandbox_verified = True
             enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}{sandbox_note}"})
             enriched.append({
                 "role": "user",
-                "content": "Now deliver the clean, complete, verified final answer for the user without printing internal notes.",
+                "content": (
+                    "Now deliver the clean, complete, authoritative final answer for the user. "
+                    "Use any verified sandbox output above as ground truth, and do NOT print internal notes or meta-commentary."
+                ),
             })
     except Exception:
         pass
-    return enriched
+    return enriched, sandbox_verified
 
 
 async def _open_chat_stream_with_failover(
@@ -6972,8 +7423,9 @@ async def chat_stream(
             "covering happy paths, boundary edge cases, error states, mocks, and exact commands to execute the suite."
         )
 
-    # Intelligence Boosters: Verified Exact Math + Automatic Notebook Memory RAG
+    # Intelligence Boosters: Verified Exact Math + Smart Intent Precision + Long-Term Memory RAG
     intelligence_boosters: List[str] = []
+    chat_intent: Dict[str, Any] = exec_plan.get("intent") or {}
     if search_sources:
         intelligence_boosters.append("Live Web")
 
@@ -6981,10 +7433,46 @@ async def chat_stream(
         verified_math = _compute_verified_math_context(payload.message) or _compute_verified_math_context(ai_user_message)
         if verified_math:
             intelligence_boosters.append("Verified Math")
+            exec_plan["temperature"] = min(float(exec_plan["temperature"]), 0.16)
             active_system_prompt += (
-                "\n\nVERIFIED EXACT CALCULATION (computed deterministically — use these exact figures):\n"
+                "\n\nVERIFIED EXACT CALCULATION (computed deterministically by Python — you MUST report these exact figures verbatim and NEVER recalculate or guess different numbers):\n"
                 + verified_math
             )
+            ai_user_message = (
+                f"{ai_user_message}\n\n"
+                "[PYTHON-VERIFIED EXACT ANSWER — USE THESE EXACT NUMBERS IN YOUR REPLY, DO NOT GUESS]:\n"
+                f"{verified_math}"
+            )
+
+        if search_sources and active_tool in {None, "search", "research"}:
+            top_web_brief = "\n".join(
+                f"- {s['title']} ({s['url']}): {(s.get('page_text') or s.get('snippet') or '')[:240]}"
+                for s in search_sources[:3]
+            )
+            ai_user_message = (
+                f"{ai_user_message}\n\n"
+                "[VERIFIED LIVE WEB SOURCES — GROUND YOUR ANSWER ON THESE AND CITE MARKDOWN LINKS]:\n"
+                f"{top_web_brief}"
+            )
+
+        if active_tool is None:
+            if chat_intent.get("is_code_or_debug"):
+                intelligence_boosters.append("Code Precision")
+                active_system_prompt += (
+                    "\n\nAUTO-DETECTED CODE / DEBUGGING PRECISION:\n"
+                    "- Identify exact root causes, edge cases, and imports before writing code.\n"
+                    "- Output complete, runnable, syntax-clean code in language-tagged fenced blocks with zero placeholders."
+                )
+            elif chat_intent.get("is_comparison"):
+                active_system_prompt += (
+                    "\n\nCOMPARISON FORMAT GUIDANCE:\n"
+                    "- Start with a clear 1-sentence recommendation, include a crisp Markdown comparison table of key dimensions, and note the main trade-offs."
+                )
+            if chat_intent.get("is_diagram"):
+                active_system_prompt += (
+                    "\n\nVISUAL DIAGRAM GUIDANCE:\n"
+                    "- Include a valid ```mermaid diagram block (flowchart TD/LR, sequenceDiagram, erDiagram, or stateDiagram-v2) so RoseChatAI renders it visually."
+                )
 
         relevant_notebooks = await asyncio.to_thread(_retrieve_relevant_notebooks, str(user_id), payload.message)
         if relevant_notebooks:
@@ -7008,8 +7496,16 @@ async def chat_stream(
                 + past_blocks
             )
 
-    if exec_plan["profile_id"] == "ultra" and active_tool not in {"image", "video"} and direct_khmer_source is None:
-        intelligence_boosters.append("Ultra Think & Verify")
+    run_think_verify = (
+        active_tool not in {"image", "video"}
+        and direct_khmer_source is None
+        and (
+            exec_plan["profile_id"] == "ultra"
+            or (exec_plan["profile_id"] == "deeper" and bool(chat_intent.get("is_hard_reasoning")))
+        )
+    )
+    if run_think_verify:
+        intelligence_boosters.append("Ultra Think & Verify" if exec_plan["profile_id"] == "ultra" else "Deep Think & Verify")
 
     if wants_khmer_output:
         active_system_prompt += (
@@ -7229,10 +7725,12 @@ async def chat_stream(
                     yield sse_event({"type": "delta", "content": piece})
             else:
                 active_msgs: List[Any] = list(openai_messages)
-                if exec_plan["profile_id"] == "ultra":
-                    yield sse_event({"type": "progress", "step": 1, "total": 2, "label": "Ultra Architect: Thinking, checking bugs & verifying accuracy..."})
-                    active_msgs = await _run_ultra_verification_pass(ai_client, active_model, active_msgs)
-                    yield sse_event({"type": "progress", "step": 2, "total": 2, "label": "Streaming verified final answer..."})
+                if run_think_verify:
+                    pass_lbl = "Ultra Architect" if exec_plan["profile_id"] == "ultra" else "Deep Analyst"
+                    yield sse_event({"type": "progress", "step": 1, "total": 2, "label": f"{pass_lbl}: Thinking, verifying edge cases & running sandbox checks..."})
+                    active_msgs, sandbox_ok = await _run_ultra_verification_pass(ai_client, active_model, active_msgs)
+                    step2_lbl = "Sandbox verified — streaming final answer..." if sandbox_ok else "Streaming verified final answer..."
+                    yield sse_event({"type": "progress", "step": 2, "total": 2, "label": step2_lbl})
 
                 stream = await _open_chat_stream_with_failover(
                     ai_client,
@@ -7242,6 +7740,7 @@ async def chat_stream(
                     int(exec_plan["max_tokens"]),
                 )
 
+                think_filter = _StreamThinkStripper()
                 if wants_khmer_output:
                     en_parts: List[str] = []
                     async for chunk in stream:
@@ -7252,7 +7751,12 @@ async def chat_stream(
                             continue
                         token = getattr(chunk.choices[0].delta, "content", None)
                         if token:
-                            en_parts.append(token)
+                            cleaned = think_filter.feed(token)
+                            if cleaned:
+                                en_parts.append(cleaned)
+                    tail = think_filter.flush()
+                    if tail:
+                        en_parts.append(tail)
                     en_full = "".join(en_parts).strip()
                     if en_full:
                         km_full = await asyncio.to_thread(translate_markdown_safe, en_full, "en", "km")
@@ -7269,8 +7773,14 @@ async def chat_stream(
                             continue
                         token = getattr(chunk.choices[0].delta, "content", None)
                         if token:
-                            accumulated_chunks.append(token)
-                            yield sse_event({"type": "delta", "content": token})
+                            cleaned = think_filter.feed(token)
+                            if cleaned:
+                                accumulated_chunks.append(cleaned)
+                                yield sse_event({"type": "delta", "content": cleaned})
+                    tail = think_filter.flush()
+                    if tail:
+                        accumulated_chunks.append(tail)
+                        yield sse_event({"type": "delta", "content": tail})
 
         except AuthenticationError:
             refund_failed_generation_charge()
@@ -10215,6 +10725,12 @@ async def run_autonomous_ai_agent(
         "- If a tool returns an error, inspect it, fix your arguments/code, and self-correct.\n"
         "- NEVER repeat the exact same tool call with identical arguments twice."
     )
+    agent_verified_math = _compute_verified_math_context(goal) or _compute_verified_math_context(working_goal)
+    if agent_verified_math:
+        react_system_prompt += (
+            "\n\nVERIFIED EXACT CALCULATION (computed deterministically — use these exact figures verbatim):\n"
+            + agent_verified_math
+        )
 
     async def agent_event_stream() -> AsyncGenerator[str, None]:
         t0 = datetime.now(timezone.utc)

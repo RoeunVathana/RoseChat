@@ -24,12 +24,12 @@
     "Security event detection for repeated failed logins and rate-limit abuse with Redis deduplication, redacted PostgreSQL audit events, and admin-managed Telegram bot alerts",
     "AI Agent improvements: safe JavaScript verification, prompt-injection-resistant tool guidance, bounded provider/tool timeouts, disconnect cancellation, and clearer mission failures",
     "Defensive hardening: strict production host allowlisting, bounded API request bodies, strict access-token claims, strong password policy, CSP, and dependency auditing",
-    "Strong Question-Answering Engine in /api/chat: deterministic Verified Math (compound/simple interest, percentages, unit conversions, date diffs, scientific expressions), automatic Live Web grounding for current/2025+/URL questions, and enhanced Khmer+English bilingual comprehension"
+    "Strong Question-Answering Engine in /api/chat: deterministic Verified Math (quadratic/linear equations, mortgages, compound/simple interest, descriptive statistics, combinatorics, primes, Fibonacci, base/unit conversions, calendar math), automatic Live Web deep-page reading + Wikipedia fallback, Smart Intent Auto-Routing, 2-Pass Think & Verify with Python/JS sandbox self-correction, streaming <think> stripper, 16K Ollama context, and enhanced Khmer+English comprehension"
   ],
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "4534eae09f32dbc13bf269193342aa16203f20d7d3842a591cec73093a867123",
+    "main.py": "fc2cb3e48f14f6784e16d86d79e21711b3fe474d1cf2f6d813edcf493b754cda",
     "index.html": "94b330a2c6ebc29ec12e2a2fa91340ad17df0772f99f3d4fbcc6267d4ece660a",
     "landing.html": "f8b8f91c05a2e13ad2dcecc22ef88b9aa2b00cc0cf52cae3e08cd2bad6933a59",
     "auth.html": "054581d6b1dd3d70faf0d21e0718eaf0ee14481c050e300e981bd5198dce8cc9",
