@@ -4479,6 +4479,125 @@ async def ask_support_ai(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Support assistant could not answer right now.") from exc
 
 
+@app.post("/api/support/public-ask")
+@limiter.limit("8/minute")
+async def ask_public_install_support_ai(
+    request: Request,
+    payload: SupportAskRequest,
+) -> Dict[str, Any]:
+    """Public IP-rate-limited AI Support endpoint for visitors on the /install landing page (with pure Khmer support)."""
+    _ = request
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        ensure_support_schema(cur)
+        settings = get_support_settings(cur)
+        if not settings["support_enabled"]:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI support is temporarily disabled by the administrator.")
+        cur.execute(
+            """
+            SELECT title, category, content
+              FROM support_articles
+             WHERE is_published = TRUE
+             ORDER BY sort_order ASC, updated_at DESC
+             LIMIT 25
+            """
+        )
+        articles = cur.fetchall()
+
+    raw_q = payload.question.strip()
+    user_has_khmer = bool(KHMER_SCRIPT_REGEX.search(raw_q))
+    wants_khmer = (
+        not ASK_ENGLISH_REGEX.search(raw_q)
+        and not ASK_THAI_REGEX.search(raw_q)
+        and (user_has_khmer or bool(RESPOND_IN_KHMER_REGEX.search(raw_q)))
+    )
+    working_q = raw_q
+    if wants_khmer and user_has_khmer:
+        tr_q = await asyncio.to_thread(translate_markdown_safe, raw_q, "km", "en")
+        if tr_q and tr_q.strip():
+            working_q = tr_q.strip()
+
+    knowledge = "\n\n".join(
+        f"[{row['category']}] {row['title']}\n{row['content']}" for row in articles
+    )[:20000]
+    system_message = (
+        "You are the RoseChatAI Install & Support Assistant on the public /install download page. "
+        "Help visitors install RoseChatAI v1.2.2 on Windows (RoseChatAI_1.2.2_x64-setup.exe — 1-Click Express Cloud Install in ~3 seconds with zero Python required, or Full Local Mode with Ollama GPU + PostgreSQL), macOS, or Linux, "
+        "explain Windows SmartScreen safely ('More info' -> 'Run anyway' after verifying SHA-256), explain free Gold plan vs Plus/Pro plans, AI Agents, and troubleshooting. "
+        "Keep answers friendly, clear, concise (under 180 words), and practical. "
+        f"If human admin help is needed, share Telegram {settings['support_telegram_username']} ({settings['support_telegram_url']}). "
+        + (
+            "CRITICAL: Write your reply in 100% PURE ENGLISH ONLY (no Thai, Khmer, or Lao characters; our Khmer engine will translate it to pure Khmer automatically)."
+            if wants_khmer
+            else "Reply in clean English only (never Thai unless explicitly requested)."
+        )
+        + "\n\nADMINISTRATOR SUPPORT KNOWLEDGE:\n"
+        f"{knowledge or 'No custom articles are published yet.'}"
+    )
+    messages: List[Any] = [{"role": "system", "content": system_message}]
+    for item in (payload.history or [])[-4:]:
+        role = item.role.strip().lower()
+        if role in {"user", "assistant"}:
+            h_txt = item.content.strip()[:1200]
+            if wants_khmer and KHMER_SCRIPT_REGEX.search(h_txt):
+                tr_h = await asyncio.to_thread(translate_markdown_safe, h_txt, "km", "en")
+                if tr_h and tr_h.strip():
+                    h_txt = tr_h.strip()
+            messages.append({"role": role, "content": h_txt})
+    messages.append({"role": "user", "content": working_q[:1500]})
+
+    try:
+        client, model = get_ai_client()
+        try:
+            response = await asyncio.wait_for(
+                client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=0.22,
+                    max_tokens=550,
+                    stream=False,
+                    **_provider_extra_kwargs(client),
+                ),
+                timeout=35,
+            )
+        except (APIConnectionError, RateLimitError, APIError) as primary_exc:
+            fallback = get_fallback_ai_client()
+            if fallback is None:
+                raise primary_exc
+            fallback_client, fallback_model = fallback
+            response = await asyncio.wait_for(
+                fallback_client.chat.completions.create(
+                    model=fallback_model,
+                    messages=messages,
+                    temperature=0.22,
+                    max_tokens=550,
+                    stream=False,
+                    **_provider_extra_kwargs(fallback_client),
+                ),
+                timeout=35,
+            )
+        answer = (response.choices[0].message.content or "").strip() if response.choices else ""
+        answer = re.sub(r"<think>[\s\S]*?</think>", "", answer, flags=re.I).strip()
+        if not answer:
+            raise RuntimeError("Empty support answer.")
+        if wants_khmer:
+            km_ans = await asyncio.to_thread(translate_markdown_safe, answer, "auto", "km")
+            if km_ans:
+                answer = await asyncio.to_thread(_ensure_pure_khmer_output, km_ans)
+        return {
+            "answer": answer[:6000],
+            "telegram_username": settings["support_telegram_username"],
+            "telegram_url": settings["support_telegram_url"],
+        }
+    except RateLimitError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=provider_limit_message(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Public install support AI failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Support AI is temporarily busy. Please contact Telegram Admin Support below.") from exc
+
+
 # ============================================================================
 # Authentication Endpoints
 # ============================================================================
