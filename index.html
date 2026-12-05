@@ -16116,7 +16116,8 @@ ${S_CLOSE}`;
     // 7. Autonomous AI Agents Studio & Custom Agent Builder (v1.2.0)
     // ======================================================================
     let agentsPayload = { builtin_agents: [], custom_agents: [], available_tools: {}, recent_runs: [] };
-    let selectedAgentId = 'builtin_coder';
+    let selectedAgentId = 'builtin_auto';
+    let agentConversationHistory = [];
     let editingAgentId = null;
     let activeAgentAbort = null;
     const agentBuilderModal = document.getElementById('agentBuilderModal');
@@ -16502,6 +16503,9 @@ ${S_CLOSE}`;
       studioHubView.querySelectorAll('[data-select-agent]').forEach((card) => {
         card.addEventListener('click', (e) => {
           if (e.target.closest('[data-edit-agent]') || e.target.closest('[data-del-agent]')) return;
+          if (selectedAgentId !== card.dataset.selectAgent) {
+            agentConversationHistory = [];
+          }
           selectedAgentId = card.dataset.selectAgent;
           renderAgentsHub().then(() => {
             const goalBox = document.getElementById('agentGoalInput');
@@ -16525,7 +16529,10 @@ ${S_CLOSE}`;
           if (!window.confirm('Delete this custom AI Agent?')) return;
           try {
             await apiFetch(`/api/agents/${id}`, { method: 'DELETE' });
-            if (selectedAgentId === id) selectedAgentId = 'builtin_coder';
+            if (selectedAgentId === id) {
+              selectedAgentId = 'builtin_auto';
+              agentConversationHistory = [];
+            }
             await loadAgentsData();
             renderAgentsHub();
             showToast('Custom AI Agent deleted.', 'info');
@@ -16802,6 +16809,7 @@ ${S_CLOSE}`;
             goal,
             max_steps: maxSteps,
             model_profile: state.modelProfile || 'auto',
+            history: agentConversationHistory.slice(-6),
           }),
           signal: activeAgentAbort.signal,
         });
@@ -16894,6 +16902,13 @@ ${S_CLOSE}`;
                 agentName: activeAgentName,
                 sessionId: ev.session ? ev.session.id : null,
               });
+              agentConversationHistory.push(
+                { role: 'user', content: goal.slice(0, 1000) },
+                { role: 'assistant', content: String(ev.content || '').slice(0, 1400) },
+              );
+              if (agentConversationHistory.length > 8) {
+                agentConversationHistory = agentConversationHistory.slice(-8);
+              }
               if (ev.usage) updateUsageUI(ev.usage);
               if (ev.session) upsertSession(ev.session);
               await loadAgentsData();
