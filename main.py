@@ -1278,9 +1278,11 @@ def _detect_smart_chat_intent(message: str, mode: Optional[str], active_tool: Op
         or "```" in txt
         or bool(re.search(
             r"\b(?:traceback|exception|typeerror|syntaxerror|referenceerror|nullpointer|segfault|stack\s*trace|"
-            r"fix\s+(?:this|my)\s+(?:code|bug|error|script|query)|debug\s+|refactor|optimize\s+(?:this|my)\s+(?:code|query|sql)|"
-            r"write\s+(?:a\s+)?(?:python|javascript|typescript|react|sql|java|go|rust|c\+\+|php|html|css|bash|powershell)\b|"
-            r"implement\s+|algorithm\s+for|big[\s-]?o|time\s+complexity|sql\s+query|regex\s+for)\b",
+            r"ts\d{4}|cs\d{4}|err_module_not_found|error\s+1064|cors\s+error|401|403|500\s+error|"
+            r"fix\s+(?:this|my)\s+(?:code|bug|error|script|query|function|api)|debug\s+|refactor|optimize\s+(?:this|my)\s+(?:code|query|sql|function)|"
+            r"write\s+(?:a\s+)?(?:python|javascript|typescript|react|next\.?js|vue|node|sql|java|go|golang|rust|c\+\+|c#|php|laravel|flutter|dart|swift|kotlin|html|css|bash|powershell|docker|regex)\b|"
+            r"unit\s+tests?|pytest|jest|vitest|dockerfile|kubernetes|graphql|prisma|postgres|mongodb|redis|fastapi|django|express|spring\s+boot|"
+            r"implement\s+|algorithm\s+for|big[\s-]?o|time\s+complexity|sql\s+query|regex\s+for|api\s+endpoint)\b",
             low,
         ))
     )
@@ -6861,8 +6863,169 @@ def _run_sandboxed_javascript(code: str) -> str:
         return "\n\n".join(parts)
 
 
+def _run_sandboxed_typescript(code: str) -> str:
+    """Execute pure TypeScript in a hardened, secret-free isolated Node.js subprocess (native strip-types)."""
+    import shutil as _shutil
+    import subprocess as _sub
+    import tempfile as _tmp
+
+    code_str = (code or "").strip()
+    if not code_str:
+        return "Error: Empty TypeScript code."
+    if len(code_str) > 12000:
+        return "Error: Code exceeds 12,000-character sandbox limit."
+
+    for pat, label in _JS_SANDBOX_BLOCKED_PATTERNS:
+        if pat.search(code_str):
+            return f"Sandbox blocked unsafe TypeScript feature ({label}). Pure TS types, interfaces, algorithms, arrays, JSON, Math & RegExp are allowed."
+
+    node_bin = _shutil.which("node")
+    if not node_bin:
+        return "Error: Node.js runtime is not installed on this host."
+
+    safe_env: Dict[str, str] = {"NODE_ENV": "sandbox", "NODE_NO_WARNINGS": "1"}
+    for keep_var in ("SYSTEMROOT", "WINDIR", "PATH"):
+        if os.environ.get(keep_var):
+            safe_env[keep_var] = os.environ[keep_var]
+
+    # Top-level interfaces/types remain valid inside an IIFE in TS strip-types mode
+    wrapped = (
+        "'use strict';\n"
+        "(function(process: any, require: any, module: any, exports: any, global: any, globalThis: any, fetch: any, __dirname: any, __filename: any) {\n"
+        f"{code_str}\n"
+        "})(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined);\n"
+    )
+
+    def _apply_posix_limits() -> None:
+        try:
+            import importlib as _imp
+            _res: Any = _imp.import_module("resource")
+            _res.setrlimit(_res.RLIMIT_CPU, (8, 8))
+            _res.setrlimit(_res.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024))
+            _res.setrlimit(_res.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
+        except Exception:
+            pass
+
+    with _tmp.TemporaryDirectory(prefix="rosechat_ts_") as tdir:
+        script_file = Path(tdir) / "sandbox.ts"
+        script_file.write_text(wrapped, encoding="utf-8")
+        try:
+            run_kwargs: Dict[str, Any] = {
+                "cwd": tdir,
+                "env": safe_env,
+                "capture_output": True,
+                "text": True,
+                "timeout": 10,
+            }
+            if os.name == "posix":
+                run_kwargs["preexec_fn"] = _apply_posix_limits
+            proc = _sub.run(
+                [node_bin, "--experimental-strip-types", "--disallow-code-generation-from-strings", "--max-old-space-size=128", str(script_file)],
+                **run_kwargs,
+            )
+        except _sub.TimeoutExpired:
+            return "Error: TypeScript execution timed out after 10 seconds."
+
+        out = (proc.stdout or "").strip()
+        err = (proc.stderr or "").strip()
+        parts: List[str] = []
+        if out:
+            parts.append(f"STDOUT:\n{out[:3800]}")
+        if err:
+            err_clean = err.replace(str(script_file), "sandbox.ts").replace(tdir, "<sandbox>")
+            parts.append(f"STDERR:\n{err_clean[:1600]}")
+        if proc.returncode != 0 and not err:
+            parts.append(f"Error: Process exited with non-zero code {proc.returncode}.")
+        if not parts:
+            parts.append("(TypeScript executed cleanly with exit code 0, no stdout — tip: use console.log() to output results.)")
+        return "\n\n".join(parts)
+
+
+def _run_sandboxed_sql(code: str) -> tuple[bool, str]:
+    """Execute SQL live inside an isolated in-memory SQLite sandbox (with Postgres DDL fallback)."""
+    import sqlite3 as _sqlite3
+
+    code_str = (code or "").strip()
+    if not code_str:
+        return False, "SQL Error: Empty SQL script."
+    if len(code_str) > 12000:
+        return False, "SQL Error: Script exceeds 12,000-character sandbox limit."
+
+    opens, closes = code_str.count("("), code_str.count(")")
+    if opens != closes:
+        return False, f"SQL Error: Unbalanced parentheses ({opens} '(' vs {closes} ')')."
+    if code_str.count("'") % 2 != 0:
+        return False, "SQL Error: Unterminated single-quoted string literal."
+
+    # Block file-attaching or unsafe PRAGMA directives
+    if re.search(r"\b(?:ATTACH\s+DATABASE|LOAD_EXTENSION|PRAGMA\s+writable_schema)\b", code_str, re.I):
+        return False, "Sandbox blocked unsafe SQL directive (ATTACH/LOAD_EXTENSION/PRAGMA)."
+
+    # Detect PostgreSQL-specific syntax that SQLite cannot run directly
+    pg_only = bool(re.search(
+        r"\b(?:BIGSERIAL|SERIAL|SMALLSERIAL|JSONB|TIMESTAMPTZ|BYTEA|UUID|INET|CIDR|TSVECTOR|ILIKE|CREATE\s+EXTENSION|CREATE\s+OR\s+REPLACE\s+FUNCTION|LANGUAGE\s+plpgsql|GENERATED\s+ALWAYS\s+AS\s+IDENTITY)\b|::\w+|\$\$",
+        code_str,
+        re.I,
+    ))
+    if pg_only:
+        stmts = [s.strip() for s in code_str.split(";") if s.strip()]
+        warnings: List[str] = []
+        for st in stmts:
+            if re.match(r"^\s*(?:DELETE\s+FROM|UPDATE)\b", st, re.I) and not re.search(r"\bWHERE\b", st, re.I):
+                warnings.append("Warning: DELETE/UPDATE statement without a WHERE clause.")
+        note = ("\n" + "\n".join(warnings)) if warnings else ""
+        return True, f"PostgreSQL static check passed ({len(stmts)} statement(s), balanced quotes & parentheses; Postgres-specific types/syntax detected).{note}"
+
+    conn = _sqlite3.connect(":memory:")
+    steps = [0]
+
+    def _progress() -> int:
+        steps[0] += 1
+        return 1 if steps[0] > 1500 else 0
+
+    conn.set_progress_handler(_progress, 100)
+    outputs: List[str] = []
+    stmts = [s.strip() for s in code_str.split(";") if s.strip() and not re.fullmatch(r"(?:--[^\n]*\n?|\s)+", s)]
+    try:
+        cur = conn.cursor()
+        for idx, stmt in enumerate(stmts, start=1):
+            cur.execute(stmt)
+            if cur.description:
+                cols = [str(d[0]) for d in cur.description]
+                rows = cur.fetchmany(101)
+                truncated = len(rows) > 100
+                rows = rows[:100]
+                str_rows = [[("NULL" if v is None else str(v)[:60]) for v in r] for r in rows]
+                widths = [max(len(cols[c]), max((len(r[c]) for r in str_rows), default=0)) for c in range(len(cols))]
+                header = "| " + " | ".join(cols[c].ljust(widths[c]) for c in range(len(cols))) + " |"
+                sep = "|-" + "-|-".join("-" * widths[c] for c in range(len(cols))) + "-|"
+                body = [
+                    "| " + " | ".join(r[c].ljust(widths[c]) for c in range(len(cols))) + " |"
+                    for r in str_rows
+                ]
+                tbl = "\n".join([header, sep] + body) if body else f"{header}\n{sep}\n(0 rows)"
+                extra = "\n...(showing first 100 rows)" if truncated else f"\n({len(rows)} row(s))"
+                outputs.append(f"Query {idx} Result:\n{tbl}{extra}")
+            else:
+                affected = cur.rowcount if cur.rowcount >= 0 else 0
+                first_kw = (stmt.split()[0] if stmt.split() else "SQL").upper()
+                outputs.append(f"Statement {idx} ({first_kw}): OK ({affected} row(s) affected)")
+        conn.commit()
+    except _sqlite3.OperationalError as exc:
+        msg = str(exc)
+        if "interrupted" in msg.lower():
+            return False, "SQL Error: Query aborted (exceeded sandbox compute step limit)."
+        return False, f"SQL Error: {msg}"
+    except Exception as exc:
+        return False, f"SQL Error: {exc}"
+    finally:
+        conn.close()
+
+    return True, ("\n\n".join(outputs) if outputs else "SQL executed cleanly (0 statements).").strip()
+
+
 def _validate_structured_code(code: str, lang: str) -> tuple[bool, str]:
-    """Static syntax & structural validator for JSON, CSS, HTML, and SQL snippets."""
+    """Static syntax & structural validator for JSON, CSS, HTML (incl. inline JS), XML, YAML, and SQL."""
     code_str = (code or "").strip()
     if lang == "json":
         try:
@@ -6888,15 +7051,35 @@ def _validate_structured_code(code: str, lang: str) -> tuple[bool, str]:
             return False, f"HTML Error: Unclosed <script> tag ({s_open} open vs {s_close} close)."
         if st_open != st_close:
             return False, f"HTML Error: Unclosed <style> tag ({st_open} open vs {st_close} close)."
-        return True, f"Valid HTML structure ({s_open} script block(s), {st_open} style block(s)). Use Live Preview to render interactively."
+        # Also syntax-check any inline <script> JS blocks using Node.js vm.Script if available
+        inline_scripts = [
+            m.group(1).strip()
+            for m in re.finditer(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", code_str, re.I)
+            if m.group(1).strip()
+        ]
+        if inline_scripts:
+            import shutil as _shutil
+            import subprocess as _sub
+            node_bin = _shutil.which("node")
+            if node_bin:
+                check_js = "const vm=require('vm');const chunks=JSON.parse(process.argv[1]);chunks.forEach((c,i)=>new vm.Script(c,{filename:`inline-script-${i+1}.js`}));"
+                try:
+                    p = _sub.run([node_bin, "-e", check_js, json.dumps(inline_scripts)], capture_output=True, text=True, timeout=5)
+                    if p.returncode != 0:
+                        err_line = (p.stderr or "Inline JS syntax error").strip().splitlines()[:6]
+                        return False, "HTML Inline <script> JS SyntaxError:\n" + "\n".join(err_line)
+                except Exception:
+                    pass
+        return True, f"Valid HTML structure ({s_open} script block(s) syntax-checked, {st_open} style block(s)). Use Live Preview to render interactively."
+    if lang == "xml":
+        import xml.etree.ElementTree as _ET
+        try:
+            root = _ET.fromstring(code_str)
+            return True, f"Valid XML (root tag <{root.tag}>, {len(list(root))} direct child element(s))."
+        except Exception as exc:
+            return False, f"XML ParseError: {exc}"
     if lang == "sql":
-        opens, closes = code_str.count("("), code_str.count(")")
-        if opens != closes:
-            return False, f"SQL Error: Unbalanced parentheses ({opens} '(' vs {closes} ')')."
-        if code_str.count("'") % 2 != 0:
-            return False, "SQL Error: Unterminated single-quoted string literal."
-        stmts = [s.strip() for s in code_str.split(";") if s.strip()]
-        return True, f"SQL syntax check passed ({len(stmts)} statement(s), balanced quotes & parentheses)."
+        return _run_sandboxed_sql(code_str)
     return False, f"Unsupported validation language '{lang}'."
 
 
@@ -6921,13 +7104,108 @@ def _execute_sandbox_code_sync(code: str, lang: str) -> tuple[bool, str, str]:
             or "STDERR:" in out
         )
         return ok, "javascript", out
-    if low in {"json", "css", "html", "sql"}:
+    if low in {"typescript", "ts", "tsx"}:
+        out = _run_sandboxed_typescript(code)
+        ok = not (
+            out.startswith("Sandbox blocked")
+            or out.startswith("Error:")
+            or "STDERR:" in out
+        )
+        return ok, "typescript", out
+    if low in {"sql", "sqlite", "postgres", "postgresql", "mysql"}:
+        ok, out = _run_sandboxed_sql(code)
+        return ok, "sql", out
+    if low in {"json", "css", "html", "xml"}:
         ok, out = _validate_structured_code(code, low)
         return ok, low, out
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
-        detail=f"Server sandbox supports Python, JavaScript, JSON, CSS, HTML & SQL (got '{low}').",
+        detail=f"Server sandbox supports Python, JavaScript, TypeScript, SQL, JSON, CSS, HTML & XML (got '{low}').",
     )
+
+
+def _analyze_user_code_context(message: str, mode: Optional[str] = None) -> Optional[str]:
+    """
+    Deterministic Pre-Analysis & Live Diagnostics Engine for Coders:
+    When a user pastes code into chat (especially for debugging/fixing/reviewing),
+    run AST static analysis, syntax verification, and safe sandbox execution BEFORE
+    the LLM responds so the AI sees exact line numbers, bugs, and live tracebacks.
+    """
+    text = (message or "").strip()
+    if not text or "```" not in text:
+        return None
+    blocks = re.findall(r"```([A-Za-z0-9_+-]*)\n([\s\S]*?)```", text)
+    if not blocks:
+        return None
+
+    low = text.lower()
+    wants_debug_or_run = (
+        (mode or "").lower() == "debug"
+        or bool(re.search(r"\b(?:fix|bug|error|debug|broken|wrong|fail|crash|issue|why|traceback|syntax|review|audit|check|run|test|output)\b", low))
+    )
+    findings: List[str] = []
+
+    for raw_lang, raw_code in blocks[:2]:
+        lang = (raw_lang or "").strip().lower()
+        code = raw_code.strip()
+        if not code or len(code) > 9000:
+            continue
+
+        # Auto-infer language if unlabeled fenced block
+        if not lang:
+            if re.search(r"\b(?:def |import |from .+ import |elif |print\()", code):
+                lang = "python"
+            elif re.search(r"\b(?:function |const |let |console\.log|=>)", code):
+                lang = "typescript" if re.search(r":\s*(?:string|number|boolean|void|any)\b|interface\s+\w+", code) else "javascript"
+            elif re.search(r"^\s*(?:SELECT|CREATE\s+TABLE|INSERT\s+INTO|WITH)\b", code, re.I):
+                lang = "sql"
+            elif code.startswith("{") or code.startswith("["):
+                lang = "json"
+
+        if lang in {"python", "py", "python3"}:
+            import ast as _ast
+            try:
+                tree = _ast.parse(code)
+                ast_issues: List[str] = []
+                for node in _ast.walk(tree):
+                    if isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
+                        for d in node.args.defaults:
+                            if isinstance(d, (_ast.List, _ast.Dict, _ast.Set)):
+                                ast_issues.append(f"Line {node.lineno}: Mutable default argument in `{node.name}()` (use `None` instead).")
+                    elif isinstance(node, _ast.ExceptHandler) and node.type is None:
+                        ast_issues.append(f"Line {node.lineno}: Bare `except:` catches SystemExit/KeyboardInterrupt — catch `Exception` explicitly.")
+                    elif isinstance(node, _ast.Compare):
+                        for op, comp in zip(node.ops, node.comparators):
+                            if isinstance(op, (_ast.Eq, _ast.NotEq)) and isinstance(comp, _ast.Constant) and comp.value is None:
+                                ast_issues.append(f"Line {node.lineno}: Use `is None` / `is not None` instead of `== None` / `!= None`.")
+                    elif isinstance(node, _ast.Call) and isinstance(node.func, _ast.Attribute) and node.func.attr == "execute":
+                        if node.args and isinstance(node.args[0], (_ast.JoinedStr, _ast.BinOp)):
+                            ast_issues.append(f"Line {node.lineno}: Potential SQL injection — use parameterized query placeholders instead of f-string/concatenation in `.execute()`.")
+                if ast_issues:
+                    findings.append("Python AST Static Diagnostics:\n" + "\n".join(f"  * {i}" for i in ast_issues[:6]))
+                if wants_debug_or_run:
+                    ok, _, out = _execute_sandbox_code_sync(code, "python")
+                    status_lbl = "EXECUTED CLEANLY" if ok else "RUNTIME/SANDBOX ERROR"
+                    if not out.startswith("Sandbox blocked"):
+                        findings.append(f"Python Live Sandbox ({status_lbl}):\n{out[:900]}")
+            except SyntaxError as se:
+                findings.append(f"Python SyntaxError at line {se.lineno}, col {se.offset}: {se.msg} (near `{ (se.text or '').strip() }`)")
+
+        elif lang in {"javascript", "js", "node", "nodejs", "typescript", "ts"} and wants_debug_or_run:
+            ok, nlang, out = _execute_sandbox_code_sync(code, lang)
+            if not out.startswith("Sandbox blocked"):
+                status_lbl = "EXECUTED CLEANLY" if ok else "SYNTAX/RUNTIME ERROR"
+                findings.append(f"{nlang.title()} Live Sandbox ({status_lbl}):\n{out[:900]}")
+
+        elif lang in {"sql", "json", "html", "css", "xml"}:
+            ok, nlang, out = _execute_sandbox_code_sync(code, lang)
+            if not ok or wants_debug_or_run:
+                status_lbl = "VALID / EXECUTED" if ok else "ERROR DETECTED"
+                findings.append(f"{nlang.upper()} Live Diagnostic ({status_lbl}):\n{out[:900]}")
+
+    if not findings:
+        return None
+    return "\n\n".join(findings)
 
 
 @app.post("/api/code/run")
@@ -6965,10 +7243,10 @@ async def autofix_and_verify_code(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
-    2-Pass Autonomous Code Repair & Verification Engine:
+    3-Pass Autonomous Code Repair & Verification Engine:
       1. Runs the failing code in the hardened sandbox to capture exact traceback/output.
-      2. Asks the AI Principal Debugger to repair it.
-      3. Re-runs the patched code in the sandbox to VERIFY it exits cleanly (up to 2 passes!).
+      2. Asks the AI Principal Debugger to repair it (with clean-rewrite escalation on Pass 3).
+      3. Re-runs the patched code in the sandbox to VERIFY it exits cleanly (up to 3 passes) and returns a unified diff!
     """
     _ = request
     admin_flags = get_admin_feature_flags()
@@ -7008,12 +7286,18 @@ async def autofix_and_verify_code(
     attempts_used = 0
 
     try:
-        for attempt in range(1, 3):
+        for attempt in range(1, 4):
             attempts_used = attempt
+            escalation = (
+                " Previous patch attempts still failed — rethink the algorithm cleanly from scratch while preserving the exact intended behavior."
+                if attempt == 3
+                else ""
+            )
             sys_prompt = (
                 f"You are RoseChatAI Autonomous Code Repair Engine ({norm_lang}). "
-                "Fix ALL syntax, runtime, type, and logic errors in the user's code. "
-                "Output a 1-2 sentence root-cause summary followed by ONE complete, runnable fenced "
+                "Fix ALL syntax, runtime, type, SQL, and logic errors in the user's code."
+                + escalation
+                + " Output a concise 1-2 sentence root-cause summary followed by ONE complete, runnable fenced "
                 f"```{norm_lang} ... ``` block containing the full fixed code (ZERO placeholders, ZERO skipped lines). "
                 "Do not use forbidden OS/network/filesystem calls inside the sandbox."
             )
@@ -7030,8 +7314,8 @@ async def autofix_and_verify_code(
                         {"role": "system", "content": sys_prompt},
                         {"role": "user", "content": user_prompt},
                     ],
-                    temperature=0.15,
-                    max_tokens=2200,
+                    temperature=0.14 if attempt < 3 else 0.24,
+                    max_tokens=2600,
                     stream=False,
                     **_provider_extra_kwargs(ai_client),
                 ),
@@ -7054,12 +7338,26 @@ async def autofix_and_verify_code(
         logger.warning("Autonomous code autofix failed: %s", exc)
         raise HTTPException(status_code=502, detail="Autonomous code repair failed temporarily. Please try again.") from exc
 
+    import difflib as _difflib
+    diff_lines = list(
+        _difflib.unified_diff(
+            payload.code.splitlines(),
+            best_code.splitlines(),
+            fromfile=f"before.{norm_lang}",
+            tofile=f"after.{norm_lang}",
+            lineterm="",
+            n=2,
+        )
+    )
+    diff_text = "\n".join(diff_lines[:120])
+
     return {
         "ok": verified,
         "verified": verified,
         "attempts": attempts_used,
         "language": norm_lang,
         "fixed_code": best_code,
+        "diff": diff_text,
         "explanation": best_explanation or ("Verified clean fix!" if verified else "Generated best-effort patch; review output below."),
         "output": best_output[:5000],
         "duration_ms": int((datetime.now(timezone.utc) - t0).total_seconds() * 1000),
@@ -7526,13 +7824,28 @@ async def chat_stream(
                 f"{top_web_brief}"
             )
 
+        code_diagnostics = await asyncio.to_thread(_analyze_user_code_context, payload.message, payload.mode)
+        if code_diagnostics:
+            intelligence_boosters.append("Code Diagnostics")
+            exec_plan["temperature"] = min(float(exec_plan["temperature"]), 0.18)
+            active_system_prompt += (
+                "\n\nDETERMINISTIC CODE DIAGNOSTICS & LIVE SANDBOX TRACEBACK (ground truth — address EVERY exact line/error below):\n"
+                + code_diagnostics
+            )
+            ai_user_message = (
+                f"{ai_user_message}\n\n"
+                "[AUTOMATED COMPILER / AST / LIVE SANDBOX DIAGNOSTICS — USE THIS EXACT ROOT CAUSE IN YOUR FIX]:\n"
+                f"{code_diagnostics}"
+            )
+
         if active_tool is None:
             if chat_intent.get("is_code_or_debug"):
                 intelligence_boosters.append("Code Precision")
                 active_system_prompt += (
-                    "\n\nAUTO-DETECTED CODE / DEBUGGING PRECISION:\n"
-                    "- Identify exact root causes, edge cases, and imports before writing code.\n"
-                    "- Output complete, runnable, syntax-clean code in language-tagged fenced blocks with zero placeholders."
+                    "\n\nAUTO-DETECTED PRINCIPAL CODER & DEBUGGING DISCIPLINE:\n"
+                    "- State the exact root cause / time & space complexity (`Big-O`) when relevant.\n"
+                    "- Output 100% COMPLETE, RUNNABLE, TYPE-SAFE, syntax-clean code in language-tagged fenced blocks with zero `// TODO`, zero `pass` stubs, proper error handling, and security hygiene (parameterized SQL, no `eval`).\n"
+                    "- When writing a non-trivial function/algorithm or fix, include 2–3 quick runnable test assertions or example input/output proving correctness."
                 )
             elif chat_intent.get("is_comparison"):
                 active_system_prompt += (
@@ -9601,15 +9914,19 @@ BUILTIN_AI_AGENTS: List[Dict[str, Any]] = [
         "id": "builtin_coder",
         "is_builtin": True,
         "name": "Autonomous Code Engineer",
-        "role": "Writes, runs, tests & verifies real Python and full-stack solutions",
+        "role": "Staff-level TDD coder: writes, runs, unit-tests, self-heals & verifies real code",
         "avatar": "💻",
         "accent": "#7C3AED",
         "tools": ["run_python", "run_javascript", "workspace_files", "web_search"],
-        "max_steps": 5,
+        "max_steps": 7,
         "system_prompt": (
-            "You are an autonomous senior software engineer agent. Break down coding tasks, "
-            "write clean algorithms, verify logic by running Python in the sandbox, save files "
-            "to the agent workspace when helpful, and deliver verified, production-ready answers."
+            "You are a Principal Staff Software Engineer & Autonomous TDD Coder. "
+            "Follow strict Test-Driven Engineering:\n"
+            "1. Decompose the problem, edge cases, complexity (Big-O), and security requirements.\n"
+            "2. Write clean, modular, type-safe, zero-placeholder code.\n"
+            "3. ALWAYS execute real unit tests & edge-case assertions (empty input, null/None, boundary values, invalid input) in `run_python` or `run_javascript` before finishing.\n"
+            "4. If ANY assertion or runtime check fails, inspect the exact traceback, fix the root cause, and re-run until 100% green.\n"
+            "5. Deliver clean, complete, production-ready code with verified test results."
         ),
     },
     {

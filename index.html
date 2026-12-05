@@ -12969,11 +12969,12 @@
           const actionsGroup = document.createElement('div');
           actionsGroup.className = 'code-header-actions';
 
-          // One-click Multi-Language Sandbox Runner + Autonomous 2-Pass Auto-Fix & Verify (Python, JS, JSON, CSS, HTML, SQL)
+          // One-click Multi-Language Sandbox Runner + 3-Pass Auto-Fix & Apply (Python, JS, TS, SQL, JSON, CSS, HTML, XML)
+          let currentCode = rawCode;
           const normRunLang = (langName || '').trim().toLowerCase();
-          const isExecLang = /^(python|py|python3|javascript|js|node|nodejs|mjs)$/.test(normRunLang);
-          const isCheckLang = /^(json|css|html|sql)$/.test(normRunLang);
-          if (!isStreaming && (isExecLang || isCheckLang) && rawCode.trim().length > 0) {
+          const isExecLang = /^(python|py|python3|javascript|js|node|nodejs|mjs|typescript|ts|tsx|sql|sqlite|postgres|postgresql|mysql)$/.test(normRunLang);
+          const isCheckLang = /^(json|css|html|xml)$/.test(normRunLang);
+          if (!isStreaming && (isExecLang || isCheckLang) && currentCode.trim().length > 0) {
             const runBtn = document.createElement('button');
             runBtn.type = 'button';
             runBtn.className = 'code-copy-btn code-run-btn';
@@ -13001,13 +13002,13 @@
               try {
                 const res = await apiFetch('/api/code/run', {
                   method: 'POST',
-                  body: JSON.stringify({ code: rawCode, language: normRunLang }),
+                  body: JSON.stringify({ code: currentCode, language: normRunLang }),
                 });
                 outBox.classList.toggle('err', !res.ok);
                 outBox.innerHTML = `
                   <div class="code-run-head">
                     <span>${res.ok ? '&#9989; Verified Output' : '&#9888;&#65039; Sandbox Error'} &bull; ${escapeHtml(res.language || normRunLang)} &bull; ${Number(res.duration_ms || 0)}ms</span>
-                    <div style="display:flex;gap:6px;align-items:center;">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                       ${!res.ok ? '<button type="button" class="code-fix-btn code-autofix-btn">&#10024; Auto-Fix &amp; Verify</button>' : ''}
                       ${!res.ok ? '<button type="button" class="code-fix-btn code-chatfix-btn">&#128295; Ask in Chat</button>' : ''}
                     </div>
@@ -13019,12 +13020,12 @@
                 if (autoFixBtn) {
                   autoFixBtn.addEventListener('click', async () => {
                     autoFixBtn.disabled = true;
-                    autoFixBtn.textContent = 'Repairing & verifying...';
+                    autoFixBtn.textContent = 'Repairing & verifying (3-pass)...';
                     try {
                       const fx = await apiFetch('/api/code/autofix', {
                         method: 'POST',
                         body: JSON.stringify({
-                          code: rawCode,
+                          code: currentCode,
                           language: res.language || normRunLang,
                           error_output: (res.output || '').slice(0, 2000),
                           model_profile: state.modelProfile || 'auto',
@@ -13035,13 +13036,36 @@
                       outBox.innerHTML = `
                         <div class="code-run-head">
                           <span>${fx.verified ? '&#9989; Auto-Fixed &amp; Verified' : '&#9888;&#65039; Best-Effort Patch'} (${Number(fx.attempts || 1)} pass &bull; ${Number(fx.duration_ms || 0)}ms)</span>
-                          <button type="button" class="code-fix-btn code-copy-fixed-btn">&#128203; Copy Fixed Code</button>
+                          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                            ${fx.fixed_code ? '<button type="button" class="code-fix-btn code-apply-fixed-btn">&#10003; Apply Fix</button>' : ''}
+                            <button type="button" class="code-fix-btn code-copy-fixed-btn">&#128203; Copy</button>
+                          </div>
                         </div>
                         <div style="font-size:12px;color:var(--text-secondary);padding:6px 12px 2px;">${escapeHtml(fx.explanation || '')}</div>
                         <pre class="code-run-pre"></pre>
                       `;
                       const preEl = outBox.querySelector('.code-run-pre');
-                      preEl.textContent = `${fx.output || ''}\n\n--- FIXED CODE ---\n${fx.fixed_code || ''}`;
+                      const diffBlock = fx.diff ? `\n\n--- UNIFIED DIFF ---\n${fx.diff}` : '';
+                      preEl.textContent = `${fx.output || ''}${diffBlock}\n\n--- FIXED CODE ---\n${fx.fixed_code || ''}`;
+                      const applyFixedBtn = outBox.querySelector('.code-apply-fixed-btn');
+                      if (applyFixedBtn && fx.fixed_code) {
+                        applyFixedBtn.addEventListener('click', () => {
+                          currentCode = fx.fixed_code;
+                          codeEl.textContent = currentCode;
+                          if (window.hljs) {
+                            try {
+                              if (langName && hljs.getLanguage(langName)) {
+                                codeEl.innerHTML = hljs.highlight(currentCode, { language: langName }).value;
+                              } else {
+                                codeEl.innerHTML = hljs.highlightAuto(currentCode).value;
+                              }
+                            } catch { /* fallback to textContent */ }
+                          }
+                          applyFixedBtn.disabled = true;
+                          applyFixedBtn.textContent = '✓ Applied';
+                          showToast('Applied verified fix directly to code block!', 'success');
+                        });
+                      }
                       const copyFixedBtn = outBox.querySelector('.code-copy-fixed-btn');
                       if (copyFixedBtn) {
                         copyFixedBtn.addEventListener('click', async () => {
@@ -13077,6 +13101,18 @@
               }
             });
             actionsGroup.appendChild(runBtn);
+
+            if (isExecLang) {
+              const testGenBtn = document.createElement('button');
+              testGenBtn.type = 'button';
+              testGenBtn.className = 'code-copy-btn';
+              testGenBtn.title = 'Generate edge-case unit tests for this code block';
+              testGenBtn.innerHTML = '<span>&#129514; Tests</span>';
+              testGenBtn.addEventListener('click', () => {
+                sendMessage(`Write comprehensive runnable unit tests (happy path + edge cases + invalid input) for this ${normRunLang} code:\n\n\`\`\`${normRunLang}\n${currentCode.slice(0, 4000)}\n\`\`\``);
+              });
+              actionsGroup.appendChild(testGenBtn);
+            }
           }
 
           // One-click Download individual file button
