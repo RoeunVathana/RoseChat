@@ -11413,4 +11413,1594 @@ def _parse_bool_flag(raw: Any, default: bool = False) -> bool:
 
 
 def _mask_token_preview(tok: str) -> str:
-... [truncated for diff preview]
+    t = (tok or "").strip()
+    if not t:
+        return ""
+    if len(t) <= 10:
+        return "••••••"
+    return f"{t[:6]}••••••{t[-6:]}"
+
+
+def get_payment_gateway_config(include_secrets: bool = False) -> Dict[str, Any]:
+    env_city = (
+        os.getenv("BAKONG_MERCHANT_CITY")
+        or os.getenv("BAKONG_CITY")
+        or os.getenv("MERCHANT_CITY")
+        or "Phnom Penh"
+    ).strip() or "Phnom Penh"
+    env_token = os.getenv("BAKONG_API_TOKEN", "").strip()
+    try:
+        env_fee = float(os.getenv("REGISTRATION_FEE", "1.00") or "1.00")
+    except ValueError:
+        env_fee = 1.00
+    try:
+        env_qr_exp = int(os.getenv("PAYMENT_QR_EXPIRES_MINUTES", "10") or "10")
+    except ValueError:
+        env_qr_exp = 10
+    try:
+        env_otp_exp = int(os.getenv("PASSWORD_RESET_OTP_EXPIRES_MINUTES", "10") or "10")
+    except ValueError:
+        env_otp_exp = 10
+    try:
+        env_rate = int(os.getenv("USD_TO_KHR", "4100") or "4100")
+    except ValueError:
+        env_rate = 4100
+
+    stripe_secret = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    stripe_webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+
+    cfg: Dict[str, Any] = {
+        "bakong_account_id": os.getenv("BAKONG_ACCOUNT_ID", "rosechatai@aba").strip() or "rosechatai@aba",
+        "bakong_merchant_name": os.getenv("BAKONG_MERCHANT_NAME", "RoseChatAI").strip() or "RoseChatAI",
+        "bakong_merchant_name_km": os.getenv("BAKONG_MERCHANT_NAME_KM", "RoseChatAI").strip() or "RoseChatAI",
+        "bakong_merchant_city": env_city,
+        "bakong_city": env_city,
+        "merchant_name": os.getenv("MERCHANT_NAME", "RoseChatAI").strip() or "RoseChatAI",
+        "merchant_city": os.getenv("MERCHANT_CITY", env_city).strip() or env_city,
+        "merchant_phone": os.getenv("MERCHANT_PHONE", "").strip(),
+        "store_label": os.getenv("STORE_LABEL", "POS Store").strip() or "POS Store",
+        "usd_to_khr": env_rate,
+        "payment_qr_expires_minutes": env_qr_exp,
+        "bakong_api_enabled": _parse_bool_flag(os.getenv("BAKONG_API_ENABLED", "true"), True),
+        "bakong_api_url": (os.getenv("BAKONG_API_URL", "https://api-bakong.nbc.gov.kh").strip() or "https://api-bakong.nbc.gov.kh").rstrip("/"),
+        "bakong_api_token": env_token,
+        "registration_payment_required": _parse_bool_flag(os.getenv("REGISTRATION_PAYMENT_REQUIRED", "false"), False),
+        "registration_fee": env_fee,
+        "registration_currency": (os.getenv("REGISTRATION_CURRENCY", "USD").strip().upper() or "USD"),
+        "password_reset_otp_expires_minutes": env_otp_exp,
+        "stripe_configured": bool(stripe_secret),
+        "stripe_webhook_configured": bool(stripe_webhook_secret),
+        "stripe_mode": "test" if stripe_secret.startswith("sk_test_") else ("live" if stripe_secret else "unconfigured"),
+    }
+
+    setting_keys = (
+        "bakong_account_id",
+        "bakong_merchant_name",
+        "bakong_merchant_name_km",
+        "bakong_merchant_city",
+        "bakong_city",
+        "merchant_name",
+        "merchant_city",
+        "merchant_phone",
+        "store_label",
+        "usd_to_khr",
+        "payment_qr_expires_minutes",
+        "bakong_api_enabled",
+        "bakong_api_url",
+        "bakong_api_token",
+        "registration_payment_required",
+        "registration_fee",
+        "registration_currency",
+        "password_reset_otp_expires_minutes",
+    )
+    try:
+        with get_db_cursor() as cur:
+            ensure_admin_schema(cur)
+            cur.execute(
+                "SELECT key, value FROM admin_settings WHERE key = ANY(%s)",
+                (list(setting_keys),),
+            )
+            for row in cur.fetchall():
+                k = str(row["key"])
+                v = (row["value"] or "").strip()
+                if not v and k not in {"merchant_phone"}:
+                    continue
+                if k in {"usd_to_khr", "payment_qr_expires_minutes", "password_reset_otp_expires_minutes"}:
+                    try:
+                        cfg[k] = int(v)
+                    except ValueError:
+                        pass
+                elif k == "registration_fee":
+                    try:
+                        cfg[k] = float(v)
+                    except ValueError:
+                        pass
+                elif k in {"bakong_api_enabled", "registration_payment_required"}:
+                    cfg[k] = _parse_bool_flag(v, bool(cfg[k]))
+                elif k == "bakong_api_url":
+                    cfg[k] = v.rstrip("/")
+                elif k == "registration_currency":
+                    cfg[k] = v.upper()
+                else:
+                    cfg[k] = v
+    except Exception:
+        pass
+
+    # Keep legacy bakong_city and bakong_merchant_city synchronized
+    city_final = str(cfg.get("bakong_merchant_city") or cfg.get("bakong_city") or "Phnom Penh").strip()
+    cfg["bakong_merchant_city"] = city_final
+    cfg["bakong_city"] = city_final
+
+    raw_token = str(cfg.get("bakong_api_token") or "").strip()
+    cfg["has_bakong_api_token"] = bool(raw_token)
+    cfg["bakong_api_token_preview"] = _mask_token_preview(raw_token)
+    cfg["bakong_api_configured"] = bool(raw_token) and bool(cfg.get("bakong_api_enabled", True))
+    if not include_secrets:
+        cfg.pop("bakong_api_token", None)
+    return cfg
+
+
+def _public_app_url(request: Optional[Request] = None) -> str:
+    """Return the HTTPS origin used by Stripe for success and cancel redirects."""
+    configured = (os.getenv("APP_BASE_URL", "").strip() or os.getenv("PUBLIC_APP_URL", "").strip()).rstrip("/")
+    if configured:
+        return configured
+    if request is not None:
+        forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
+        forwarded_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+        scheme = forwarded_proto or request.url.scheme
+        host = forwarded_host or request.url.netloc
+        if host:
+            return f"{scheme}://{host}".rstrip("/")
+    return ""
+
+
+def _stripe_api_request(
+    method: str,
+    path: str,
+    params: Optional[Mapping[str, Any] | Sequence[tuple[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Call Stripe's API without accepting or handling raw card data in RoseChat."""
+    secret = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    if not secret:
+        raise RuntimeError("Stripe Checkout is not configured. Set STRIPE_SECRET_KEY in Railway Variables.")
+
+    url = f"https://api.stripe.com{path}"
+    data = None
+    if params is not None:
+        items = list(params.items()) if isinstance(params, Mapping) else list(params)
+        data = urllib.parse.urlencode(items, doseq=True).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "Authorization": f"Bearer {secret}",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+            "User-Agent": "RoseChatAI/1.3.0",
+        },
+        method=method.upper(),
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return json.loads(raw or "{}")
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")[:500]
+        try:
+            detail = json.loads(raw).get("error", {}).get("message") or raw
+        except Exception:
+            detail = raw or str(exc.reason)
+        raise RuntimeError(f"Stripe API returned HTTP {exc.code}: {detail}") from exc
+
+
+def _verify_stripe_signature(payload: bytes, signature_header: str, secret: str) -> bool:
+    """Verify Stripe-Signature using the raw webhook body and a constant-time compare."""
+    timestamp = ""
+    signatures: List[str] = []
+    for item in (signature_header or "").split(","):
+        key, _, value = item.strip().partition("=")
+        if key == "t":
+            timestamp = value
+        elif key == "v1" and value:
+            signatures.append(value)
+    if not timestamp or not signatures:
+        return False
+    try:
+        signed_at = int(timestamp)
+    except ValueError:
+        return False
+    if abs(datetime.now(timezone.utc).timestamp() - signed_at) > 300:
+        return False
+    signed_payload = f"{timestamp}.".encode("utf-8") + payload
+    expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expected, candidate) for candidate in signatures)
+
+
+def build_bakong_khqr_payload(
+    bakong_account_id: str,
+    merchant_name: str,
+    merchant_city: str,
+    amount_usd: float,
+    order_ref: str,
+    *,
+    merchant_phone: str = "",
+    store_label: str = "POS Store",
+    expires_minutes: int = 10,
+) -> tuple[str, str]:
+    """Build a valid EMVCo / National Bank of Cambodia Bakong KHQR payload string + MD5 hash."""
+    import hashlib as _hl
+
+    acct = (bakong_account_id or "rosechatai@aba").strip()[:32]
+    mname = re.sub(r"[^A-Za-z0-9 ._-]", "", (merchant_name or "RoseChatAI").strip())[:25] or "RoseChatAI"
+    mcity = re.sub(r"[^A-Za-z0-9 ._-]", "", (merchant_city or "Phnom Penh").strip())[:15] or "Phnom Penh"
+    amt_str = f"{amount_usd:.2f}"
+    bill_ref = re.sub(r"[^A-Za-z0-9-]", "", order_ref)[:25]
+    phone_clean = re.sub(r"[^0-9+]", "", (merchant_phone or "").strip())[:20]
+    store_clean = re.sub(r"[^A-Za-z0-9 ._-]", "", (store_label or "POS Store").strip())[:25] or "POS Store"
+    exp_mins = max(1, min(120, int(expires_minutes or 10)))
+
+    # Tag 29: Bakong Individual / Merchant Account Information
+    tag29 = _emv_tlv("29", _emv_tlv("00", acct))
+    # Tag 62: Additional Data Field Template (01=Bill Number, 02=Mobile, 03=Store Label, 07=Terminal)
+    sub62 = _emv_tlv("01", bill_ref)
+    if phone_clean:
+        sub62 += _emv_tlv("02", phone_clean)
+    sub62 += _emv_tlv("03", store_clean) + _emv_tlv("07", "RoseChatAI")
+    tag62 = _emv_tlv("62", sub62)
+    # Tag 99: Timestamp (dynamic KHQR creation + expiration)
+    ts_ms = str(int(datetime.now(timezone.utc).timestamp() * 1000))
+    exp_ms = str(int((datetime.now(timezone.utc) + timedelta(minutes=exp_mins)).timestamp() * 1000))
+    tag99 = _emv_tlv("99", _emv_tlv("00", ts_ms) + _emv_tlv("01", exp_ms))
+
+    body = (
+        _emv_tlv("00", "01")         # Payload Format Indicator
+        + _emv_tlv("01", "12")       # Dynamic QR
+        + tag29                      # Bakong Account ID
+        + _emv_tlv("52", "5999")     # Merchant Category Code
+        + _emv_tlv("53", "840")      # Currency: USD (840)
+        + _emv_tlv("54", amt_str)    # Transaction Amount
+        + _emv_tlv("58", "KH")       # Country Code: Cambodia
+        + _emv_tlv("59", mname)      # Merchant Name
+        + _emv_tlv("60", mcity)      # Merchant City
+        + tag62
+        + tag99
+        + "6304"                     # CRC Tag + Length
+    )
+    full_qr = body + _crc16_ccitt_false(body)
+    md5_hex = _hl.md5(full_qr.encode("utf-8")).hexdigest()
+    return full_qr, md5_hex
+
+
+def _query_bakong_md5_live(khqr_md5: str, gw: Mapping[str, Any]) -> Dict[str, Any]:
+    """Call National Bank of Cambodia Bakong Open API check_transaction_by_md5 live."""
+    base_url = str(gw.get("bakong_api_url") or "https://api-bakong.nbc.gov.kh").rstrip("/")
+    token = str(gw.get("bakong_api_token") or "").strip()
+    if not token:
+        raise RuntimeError("BAKONG_API_TOKEN is not configured.")
+    endpoint = f"{base_url}/v1/check_transaction_by_md5"
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps({"md5": khqr_md5}).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "RoseChatAI/1.2.2",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw)
+
+
+def _luhn_check(digits: str) -> bool:
+    if not digits.isdigit() or not (13 <= len(digits) <= 19):
+        return False
+    total = 0
+    rev = digits[::-1]
+    for idx, ch in enumerate(rev):
+        n = int(ch)
+        if idx % 2 == 1:
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
+
+
+def _detect_card_brand(digits: str) -> str:
+    if digits.startswith("4"):
+        return "Visa"
+    if re.match(r"^(?:5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)", digits):
+        return "Mastercard"
+    if re.match(r"^3[47]", digits):
+        return "Amex"
+    return "Card"
+
+
+def _apply_paid_order_benefits(cur: Any, order_row: Mapping[str, Any]) -> Dict[str, Any]:
+    """Unlock or upgrade the purchased plan (+30 days deadline) or credits inside PostgreSQL."""
+    ensure_admin_schema(cur)
+    uid = str(order_row["user_id"])
+    ttype = str(order_row["target_type"])
+    tkey = str(order_row["target_key"])
+    if ttype == "credits":
+        pack = CREDIT_PACKS.get(tkey)
+        amt = int(pack["credits"]) if pack else 0
+        if amt > 0:
+            cur.execute(
+                "UPDATE users SET credits = GREATEST(0, COALESCE(credits, 0) + %s) WHERE id = %s",
+                (amt, uid),
+            )
+    else:
+        plan = PLANS.get(tkey)
+        if plan:
+            cur.execute("SELECT plan_id, plan_expires_at FROM users WHERE id = %s", (uid,))
+            u_row = cur.fetchone()
+            cur_pid = str(u_row["plan_id"]) if u_row and u_row.get("plan_id") in PLANS else "gold"
+            cur_exp = u_row.get("plan_expires_at") if u_row else None
+            cur_price = float(PLANS[cur_pid].get("price", 0))
+            new_price = float(plan.get("price", 0))
+            now_utc = datetime.now(timezone.utc)
+            # Never downgrade an active unexpired paid plan; always upgrade & extend +30 days
+            if cur_exp is not None and cur_exp > now_utc and cur_price > new_price:
+                cur.execute(
+                    f"""
+                    UPDATE users
+                       SET plan_updated_at = NOW(),
+                           plan_expires_at = GREATEST(COALESCE(plan_expires_at, NOW()), NOW()) + INTERVAL '{SUBSCRIPTION_PERIOD_DAYS} days'
+                     WHERE id = %s
+                    """,
+                    (uid,),
+                )
+            else:
+                cur.execute(
+                    f"""
+                    UPDATE users
+                       SET plan_id = %s,
+                           plan_scope = %s,
+                           plan_updated_at = NOW(),
+                           plan_expires_at = GREATEST(COALESCE(plan_expires_at, NOW()), NOW()) + INTERVAL '{SUBSCRIPTION_PERIOD_DAYS} days'
+                     WHERE id = %s
+                    """,
+                    (plan["id"], plan["scope"], uid),
+                )
+    return compute_user_usage(cur, uid)
+
+
+def _serialize_payment_order(row: Mapping[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "order_ref": row["order_ref"],
+        "user_id": str(row["user_id"]),
+        "username": row.get("username"),
+        "email": row.get("email"),
+        "target_type": row["target_type"],
+        "target_key": row["target_key"],
+        "target_label": row["target_label"],
+        "amount_usd": float(row["amount_usd"] or 0),
+        "amount_khr": int(row["amount_khr"] or 0),
+        "payment_method": row["payment_method"],
+        "khqr_payload": row["khqr_payload"],
+        "khqr_md5": row["khqr_md5"],
+        "card_brand": row["card_brand"],
+        "card_last4": row["card_last4"],
+        "stripe_session_id": row.get("stripe_session_id", ""),
+        "payer_reference": row["payer_reference"],
+        "status": row["status"],
+        "admin_note": row["admin_note"],
+        "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
+        "verified_at": row["verified_at"].isoformat() if row.get("verified_at") else None,
+    }
+
+
+def _mark_stripe_order_paid(order_uuid: str, session: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    """Fulfill a Stripe Checkout order exactly once after Stripe confirms payment."""
+    session_id = str(session.get("id") or "").strip()
+    if not session_id:
+        return None
+    normalized_order_id = str(uuid.UUID(str(order_uuid)))
+    payment_intent = session.get("payment_intent")
+    if isinstance(payment_intent, Mapping):
+        payment_intent = payment_intent.get("id")
+    payment_intent_id = str(payment_intent or "").strip()
+
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND stripe_session_id = %s FOR UPDATE",
+            (normalized_order_id, session_id),
+        )
+        order = cur.fetchone()
+        if not order:
+            return None
+        if order["status"] == "paid":
+            return {"order": _serialize_payment_order(order), "usage": compute_user_usage(cur, str(order["user_id"]))}
+
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET payment_method = 'visa_card',
+                   status = 'paid',
+                   stripe_payment_intent_id = %s,
+                   payer_reference = %s,
+                   verified_at = NOW(),
+                   admin_note = 'Verified by Stripe Checkout webhook'
+             WHERE id = %s
+            RETURNING *
+            """,
+            (payment_intent_id, f"Stripe Checkout {order['order_ref']}", normalized_order_id),
+        )
+        paid_order = cur.fetchone()
+        usage = _apply_paid_order_benefits(cur, paid_order) if paid_order else compute_user_usage(cur, str(order["user_id"]))
+        return {
+            "order": _serialize_payment_order(paid_order) if paid_order else _serialize_payment_order(order),
+            "usage": usage,
+        }
+
+
+@app.get("/api/payments/orders")
+async def list_my_payment_orders(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            """
+            SELECT *
+              FROM payment_orders
+             WHERE user_id = %s
+             ORDER BY created_at DESC
+             LIMIT 20
+            """,
+            (current_user["id"],),
+        )
+        rows = cur.fetchall()
+    return {
+        "orders": [_serialize_payment_order(r) for r in rows],
+        "gateway": get_payment_gateway_config(),
+    }
+
+
+@app.post("/api/payments/create-order", status_code=status.HTTP_201_CREATED)
+async def create_payment_order(
+    payload: CreatePaymentOrderRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    method = payload.payment_method.strip().lower()
+    if method not in {"khqr_bakong", "visa_card"}:
+        raise HTTPException(status_code=400, detail="Payment method must be 'khqr_bakong' or 'visa_card'.")
+
+    target_type = payload.target_type.strip().lower()
+    if target_type == "credits":
+        pack = CREDIT_PACKS.get(payload.target_key)
+        if not pack:
+            raise HTTPException(status_code=400, detail="Invalid credits pack.")
+        amount_usd = float(pack["price"])
+        target_label = str(pack["label"])
+    else:
+        target_type = "plan"
+        plan = PLANS.get(payload.target_key)
+        if not plan:
+            raise HTTPException(status_code=400, detail="Invalid subscription plan.")
+        if plan.get("is_free", False) or float(plan["price"]) <= 0:
+            raise HTTPException(status_code=400, detail="Gold plan is free — cannot create a payment order for Gold.")
+        amount_usd = float(plan["price"])
+        with get_db_cursor() as cur:
+            cur_usage = compute_user_usage(cur, current_user["id"])
+        cur_price = float(cur_usage.get("plan_price") or 0)
+        if cur_usage.get("plan_is_locked") and amount_usd < cur_price:
+            deadline = cur_usage.get("plan_deadline_label") or "the end of your billing cycle"
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Your active {cur_usage['plan_name']} plan (${int(cur_price)}/mo) is locked until {deadline}. "
+                    "You cannot downgrade before the deadline — pick a higher plan to upgrade or renew your current plan."
+                ),
+            )
+        if cur_usage.get("plan_id") == plan["id"] and cur_usage.get("plan_is_locked"):
+            target_label = f"Renew {plan['name']} Plan (+{SUBSCRIPTION_PERIOD_DAYS} days, ${int(amount_usd)})"
+        else:
+            target_label = f"Upgrade to {plan['name']} Plan (${int(amount_usd)}/month)"
+
+    gw = get_payment_gateway_config()
+    amount_khr = int(round(amount_usd * int(gw["usd_to_khr"])))
+    order_ref = f"RC-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
+    khqr_payload, khqr_md5 = build_bakong_khqr_payload(
+        str(gw["bakong_account_id"]),
+        str(gw["bakong_merchant_name"]),
+        str(gw["bakong_merchant_city"]),
+        amount_usd,
+        order_ref,
+        merchant_phone=str(gw.get("merchant_phone") or ""),
+        store_label=str(gw.get("store_label") or "POS Store"),
+        expires_minutes=int(gw.get("payment_qr_expires_minutes") or 10),
+    )
+
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            """
+            INSERT INTO payment_orders (
+                order_ref, user_id, target_type, target_key, target_label,
+                amount_usd, amount_khr, payment_method, khqr_payload, khqr_md5, status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
+            RETURNING *
+            """,
+            (
+                order_ref,
+                current_user["id"],
+                target_type,
+                payload.target_key,
+                target_label,
+                amount_usd,
+                amount_khr,
+                method,
+                khqr_payload,
+                khqr_md5,
+            ),
+        )
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=500, detail="Failed to create protected payment order.")
+
+    return {
+        "order": _serialize_payment_order(row),
+        "merchant": {
+            "account_id": gw["bakong_account_id"],
+            "merchant_name": gw["bakong_merchant_name"],
+            "merchant_name_km": gw["bakong_merchant_name_km"],
+            "city": gw["bakong_merchant_city"],
+            "display_merchant_name": gw["merchant_name"],
+            "merchant_phone": gw["merchant_phone"],
+            "store_label": gw["store_label"],
+            "usd_to_khr": gw["usd_to_khr"],
+            "qr_expires_minutes": gw["payment_qr_expires_minutes"],
+            "bakong_api_enabled": gw["bakong_api_enabled"],
+            "bakong_api_configured": gw["bakong_api_configured"],
+            "stripe_configured": gw["stripe_configured"],
+        },
+    }
+
+
+@app.post("/api/payments/stripe-checkout", status_code=status.HTTP_201_CREATED)
+async def create_stripe_checkout(
+    payload: CreateStripeCheckoutRequest,
+    request: Request,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Create a Stripe-hosted card checkout; raw PAN/CVC never enters this application."""
+    if not os.getenv("STRIPE_SECRET_KEY", "").strip():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Visa card checkout is not configured yet. Set STRIPE_SECRET_KEY in Railway Variables.",
+        )
+
+    order_uuid = parse_uuid(payload.order_id)
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
+            (order_uuid, current_user["id"]),
+        )
+        order = cur.fetchone()
+    if not order:
+        raise HTTPException(status_code=404, detail="Payment order not found.")
+    if order["status"] == "paid":
+        return {"status": "paid", "message": "Order already paid and activated.", "order": _serialize_payment_order(order)}
+
+    base_url = _public_app_url(request)
+    if not base_url:
+        raise HTTPException(status_code=503, detail="APP_BASE_URL is required for secure Stripe redirects.")
+
+    # Reuse an active session when possible so repeated clicks cannot create duplicate charges.
+    existing_session_id = str(order.get("stripe_session_id") or "").strip()
+    if existing_session_id:
+        try:
+            existing = await asyncio.to_thread(
+                _stripe_api_request,
+                "GET",
+                f"/v1/checkout/sessions/{urllib.parse.quote(existing_session_id, safe='')}",
+            )
+            if existing.get("payment_status") == "paid":
+                paid = _mark_stripe_order_paid(order_uuid, existing)
+                if paid:
+                    return {"status": "paid", "message": "Payment confirmed and plan activated.", **paid}
+            if existing.get("status") != "expired" and existing.get("url"):
+                return {
+                    "status": "pending",
+                    "checkout_url": existing["url"],
+                    "session_id": existing_session_id,
+                    "order": _serialize_payment_order(order),
+                }
+        except Exception as exc:
+            logger.info("Existing Stripe Checkout session could not be reused: %s", exc)
+
+    amount_cents = int(round(float(order["amount_usd"] or 0) * 100))
+    if amount_cents <= 0:
+        raise HTTPException(status_code=400, detail="This payment order has an invalid amount.")
+    checkout_params: List[tuple[str, Any]] = [
+        ("mode", "payment"),
+        ("payment_method_types[0]", "card"),
+        ("line_items[0][price_data][currency]", "usd"),
+        ("line_items[0][price_data][unit_amount]", str(amount_cents)),
+        ("line_items[0][price_data][product_data][name]", str(order["target_label"])),
+        ("line_items[0][quantity]", "1"),
+        ("success_url", f"{base_url}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}"),
+        ("cancel_url", f"{base_url}/?payment=cancelled&order_id={urllib.parse.quote(str(order_uuid))}"),
+        ("client_reference_id", str(order["order_ref"])),
+        ("metadata[order_id]", str(order_uuid)),
+        ("metadata[order_ref]", str(order["order_ref"])),
+        ("metadata[user_id]", str(current_user["id"])),
+        ("metadata[target_type]", str(order["target_type"])),
+        ("metadata[target_key]", str(order["target_key"])),
+        ("locale", "auto"),
+    ]
+    email = str(current_user.get("email") or "").strip()
+    if email:
+        checkout_params.append(("customer_email", email))
+
+    try:
+        session = await asyncio.to_thread(_stripe_api_request, "POST", "/v1/checkout/sessions", checkout_params)
+    except Exception as exc:
+        logger.exception("Stripe Checkout session creation failed")
+        raise HTTPException(status_code=502, detail="Could not open secure Visa checkout. Please try again.") from exc
+
+    session_id = str(session.get("id") or "").strip()
+    checkout_url = str(session.get("url") or "").strip()
+    if not session_id or not checkout_url:
+        raise HTTPException(status_code=502, detail="Stripe returned an incomplete checkout session.")
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET payment_method = 'visa_card',
+                   stripe_session_id = %s,
+                   status = 'pending',
+                   admin_note = 'Stripe Checkout session created'
+             WHERE id = %s AND user_id = %s
+            RETURNING *
+            """,
+            (session_id, order_uuid, current_user["id"]),
+        )
+        updated = cur.fetchone()
+
+    return {
+        "status": "pending",
+        "checkout_url": checkout_url,
+        "session_id": session_id,
+        "order": _serialize_payment_order(updated or order),
+    }
+
+
+@app.get("/api/payments/stripe-session-status")
+async def stripe_session_status(
+    session_id: str = Query(..., min_length=8, max_length=255),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Confirm the return page without trusting the browser to mark an order paid."""
+    session_id = session_id.strip()
+    if not session_id.startswith("cs_"):
+        raise HTTPException(status_code=400, detail="Invalid Stripe Checkout session.")
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE stripe_session_id = %s AND user_id = %s",
+            (session_id, current_user["id"]),
+        )
+        order = cur.fetchone()
+    if not order:
+        raise HTTPException(status_code=404, detail="Payment order not found.")
+    if order["status"] == "paid":
+        return {"status": "paid", "paid": True, "message": "Payment confirmed and plan activated.", "order": _serialize_payment_order(order)}
+
+    try:
+        session = await asyncio.to_thread(
+            _stripe_api_request,
+            "GET",
+            f"/v1/checkout/sessions/{urllib.parse.quote(session_id, safe='')}",
+        )
+    except Exception as exc:
+        logger.warning("Stripe return status check failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Could not verify the Stripe payment yet.") from exc
+
+    if session.get("payment_status") == "paid":
+        fulfilled = _mark_stripe_order_paid(str(order["id"]), session)
+        if fulfilled:
+            return {
+                "status": "paid",
+                "paid": True,
+                "message": "Payment confirmed and plan activated.",
+                **fulfilled,
+            }
+
+    return {
+        "status": str(order["status"]),
+        "paid": False,
+        "message": "Payment is still processing. We will activate the plan after Stripe confirms settlement.",
+        "order": _serialize_payment_order(order),
+    }
+
+
+@app.post("/api/payments/stripe-webhook")
+async def stripe_webhook(request: Request) -> JSONResponse:
+    """Fulfill Stripe payments from signed server-to-server events."""
+    secret = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+    body = await request.body()
+    signature = request.headers.get("stripe-signature", "")
+    if not secret:
+        return JSONResponse({"received": False, "error": "Stripe webhook is not configured."}, status_code=503)
+    if not _verify_stripe_signature(body, signature, secret):
+        return JSONResponse({"received": False, "error": "Invalid Stripe webhook signature."}, status_code=400)
+    try:
+        event = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JSONResponse({"received": False, "error": "Invalid webhook payload."}, status_code=400)
+
+    event_type = str(event.get("type") or "")
+    if event_type in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
+        session = ((event.get("data") or {}).get("object") or {})
+        if session.get("payment_status") == "paid" or event_type.endswith("async_payment_succeeded"):
+            metadata = session.get("metadata") or {}
+            order_id = str(metadata.get("order_id") or "").strip()
+            if order_id:
+                try:
+                    fulfilled = _mark_stripe_order_paid(str(uuid.UUID(order_id)), session)
+                    if not fulfilled:
+                        logger.warning("Stripe webhook did not match an order: %s", order_id)
+                except (ValueError, TypeError):
+                    logger.warning("Stripe webhook contained an invalid order id")
+    return JSONResponse({"received": True})
+
+
+@app.post("/api/payments/submit-card")
+async def submit_visa_card_payment(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Reject the legacy raw-card route so old clients cannot send PAN/CVC to RoseChat."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Direct card entry is disabled. Use the secure Stripe Checkout button.",
+    )
+
+
+@app.post("/api/payments/poll-bakong")
+async def poll_bakong_payment_status(
+    payload: PollBakongPaymentRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Silently poll NBC Bakong Open API by KHQR MD5 and auto-unlock the plan the moment payment lands."""
+    order_uuid = parse_uuid(payload.order_id)
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
+            (order_uuid, current_user["id"]),
+        )
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            usage = compute_user_usage(cur, current_user["id"])
+            return {
+                "status": "paid",
+                "paid": True,
+                "message": f"KHQR Bakong payment confirmed! Activated {order['target_label']}.",
+                "order": _serialize_payment_order(order),
+                "usage": usage,
+            }
+
+    gw = get_payment_gateway_config(include_secrets=True)
+    if gw.get("bakong_api_enabled") and gw.get("bakong_api_token") and order.get("khqr_md5"):
+        try:
+            bk = await asyncio.to_thread(_query_bakong_md5_live, str(order["khqr_md5"]), gw)
+            if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
+                tx_data = bk["data"] if isinstance(bk["data"], dict) else {}
+                tx_hash = str(tx_data.get("hash") or tx_data.get("externalRef") or "BAKONG-VERIFIED")[:120]
+                with get_db_cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE payment_orders
+                           SET status = 'paid',
+                               payer_reference = %s,
+                               verified_at = NOW(),
+                               admin_note = 'Auto-verified via NBC Bakong Open API'
+                         WHERE id = %s AND status != 'paid'
+                        RETURNING *
+                        """,
+                        (tx_hash, order_uuid),
+                    )
+                    paid_row = cur.fetchone()
+                    if paid_row:
+                        usage = _apply_paid_order_benefits(cur, paid_row)
+                    else:
+                        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+                        paid_row = cur.fetchone() or order
+                        usage = compute_user_usage(cur, current_user["id"])
+                return {
+                    "status": "paid",
+                    "paid": True,
+                    "message": f"KHQR Bakong payment confirmed! Activated {order['target_label']}.",
+                    "order": _serialize_payment_order(paid_row) if paid_row else _serialize_payment_order(order),
+                    "usage": usage,
+                }
+        except Exception as bk_exc:
+            logger.debug("Bakong poll check: %s", bk_exc)
+
+    return {
+        "status": str(order["status"]),
+        "paid": False,
+        "message": "Waiting for Bakong KHQR payment...",
+        "order": _serialize_payment_order(order),
+    }
+
+
+@app.post("/api/payments/check-bakong")
+async def verify_or_submit_bakong_payment(
+    payload: SubmitBakongReceiptRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """
+    Check Bakong Open API (when BAKONG_API_ENABLED & BAKONG_API_TOKEN are configured) for instant auto-activation,
+    or record the user's Bakong KHQR transfer reference for secure Admin verification.
+    """
+    order_uuid = parse_uuid(payload.order_id)
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
+            (order_uuid, current_user["id"]),
+        )
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            usage = compute_user_usage(cur, current_user["id"])
+            return {"status": "paid", "message": "Payment verified! Plan is active.", "order": _serialize_payment_order(order), "usage": usage}
+
+    # Check live NBC Bakong Open API (using .env + Admin Dashboard live overrides!)
+    gw = get_payment_gateway_config(include_secrets=True)
+    if gw.get("bakong_api_enabled") and gw.get("bakong_api_token") and order.get("khqr_md5"):
+        try:
+            bk = await asyncio.to_thread(_query_bakong_md5_live, str(order["khqr_md5"]), gw)
+            if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
+                tx_data = bk["data"] if isinstance(bk["data"], dict) else {}
+                tx_hash = str(tx_data.get("hash") or tx_data.get("externalRef") or "BAKONG-VERIFIED")[:120]
+                with get_db_cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE payment_orders
+                           SET status = 'paid',
+                               payer_reference = %s,
+                               verified_at = NOW(),
+                               admin_note = 'Auto-verified via NBC Bakong Open API'
+                         WHERE id = %s AND status != 'paid'
+                        RETURNING *
+                        """,
+                        (tx_hash, order_uuid),
+                    )
+                    paid_row = cur.fetchone()
+                    if paid_row:
+                        usage = _apply_paid_order_benefits(cur, paid_row)
+                    else:
+                        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+                        paid_row = cur.fetchone() or order
+                        usage = compute_user_usage(cur, current_user["id"])
+                return {
+                    "status": "paid",
+                    "message": f"KHQR Bakong payment confirmed! Activated {order['target_label']}.",
+                    "order": _serialize_payment_order(paid_row) if paid_row else _serialize_payment_order(order),
+                    "usage": usage,
+                }
+        except Exception as bk_exc:
+            logger.warning("Bakong live API check note: %s", bk_exc)
+
+    # Record payer's Bakong receipt reference for secure merchant/admin verification (never overwrite already-paid!)
+    ref_text = (payload.payer_reference or "").strip() or f"KHQR Scan Ref {order['order_ref']}"
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET payment_method = 'khqr_bakong',
+                   payer_reference = %s,
+                   status = 'submitted'
+             WHERE id = %s AND status != 'paid'
+            RETURNING *
+            """,
+            (ref_text[:160], order_uuid),
+        )
+        sub_row = cur.fetchone()
+        if not sub_row:
+            cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+            already = cur.fetchone() or order
+            usage = compute_user_usage(cur, current_user["id"])
+            return {
+                "status": "paid",
+                "message": f"Payment already verified! Activated {already['target_label']}.",
+                "order": _serialize_payment_order(already),
+                "usage": usage,
+            }
+
+    return {
+        "status": "submitted",
+        "message": (
+            f"KHQR Bakong transfer submitted (Ref: {ref_text}). "
+            "If you just transferred, give Bakong a few seconds and click Verify again — or confirm in Admin -> Payments."
+        ),
+        "order": _serialize_payment_order(sub_row) if sub_row else _serialize_payment_order(order),
+    }
+
+
+@app.get("/api/admin/payments")
+async def admin_list_payments(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute(
+            """
+            SELECT p.*, u.username, u.email
+              FROM payment_orders p
+              JOIN users u ON u.id = p.user_id
+             ORDER BY
+               CASE p.status WHEN 'submitted' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+               p.created_at DESC
+             LIMIT 100
+            """
+        )
+        rows = cur.fetchall()
+    orders_list = [_serialize_payment_order(r) for r in rows]
+    paid_usd = sum(o["amount_usd"] for o in orders_list if o["status"] == "paid")
+    pending_count = sum(1 for o in orders_list if o["status"] in {"pending", "submitted"})
+    return {
+        "orders": orders_list,
+        "summary": {
+            "total_orders": len(orders_list),
+            "paid_orders": sum(1 for o in orders_list if o["status"] == "paid"),
+            "pending_orders": pending_count,
+            "total_revenue_usd": round(paid_usd, 2),
+        },
+        "gateway": get_payment_gateway_config(),
+    }
+
+
+@app.post("/api/admin/payments/test-bakong")
+async def admin_test_bakong_connection(
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Send a live connectivity & auth check to the configured NBC Bakong Open API."""
+    gw = get_payment_gateway_config(include_secrets=True)
+    if not gw.get("bakong_api_enabled"):
+        return {
+            "ok": False,
+            "message": "Bakong API is currently disabled (BAKONG_API_ENABLED=false). Enable it first.",
+        }
+    if not gw.get("bakong_api_token"):
+        return {
+            "ok": False,
+            "message": "BAKONG_API_TOKEN is empty. Paste your Bakong Open API Bearer JWT token and save.",
+        }
+    test_md5 = "0" * 32
+    try:
+        res = await asyncio.to_thread(_query_bakong_md5_live, test_md5, gw)
+        rc = res.get("responseCode") if isinstance(res, dict) else None
+        msg = res.get("responseMessage") if isinstance(res, dict) else str(res)
+        return {
+            "ok": True,
+            "responseCode": rc,
+            "responseMessage": msg,
+            "api_url": gw["bakong_api_url"],
+            "account_id": gw["bakong_account_id"],
+            "message": f"Connected to Bakong Open API ({gw['bakong_api_url']})! Response: {msg or 'OK'} (code {rc}).",
+        }
+    except urllib.error.HTTPError as he:
+        err_body = ""
+        try:
+            err_body = he.read().decode("utf-8", errors="replace")[:200]
+        except Exception:
+            pass
+        return {
+            "ok": False,
+            "status_code": he.code,
+            "message": f"Bakong API returned HTTP {he.code}: {err_body or he.reason}",
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "message": f"Could not reach Bakong API ({gw['bakong_api_url']}): {exc}",
+        }
+
+
+@app.post("/api/admin/payments/{order_id}/verify-bakong")
+async def admin_verify_order_via_bakong(
+    order_id: str,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    """Allow Admin to trigger a live NBC Bakong Open API MD5 verification on any order."""
+    order_uuid = parse_uuid(order_id)
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            return {"paid": True, "message": "Order is already paid & active.", "order": _serialize_payment_order(order)}
+        if not order.get("khqr_md5"):
+            raise HTTPException(status_code=400, detail="This order does not have a KHQR MD5 hash.")
+
+    gw = get_payment_gateway_config(include_secrets=True)
+    if not gw.get("bakong_api_enabled") or not gw.get("bakong_api_token"):
+        raise HTTPException(status_code=400, detail="Bakong Open API is disabled or missing BAKONG_API_TOKEN.")
+
+    try:
+        bk = await asyncio.to_thread(_query_bakong_md5_live, str(order["khqr_md5"]), gw)
+    except Exception as exc:
+        logger.warning("Admin Bakong live MD5 verification failed for order %s: %s", order_id, exc)
+        raise HTTPException(status_code=502, detail="Bakong Open API request failed. Verify network connectivity and Bakong API credentials.") from exc
+
+    if isinstance(bk, dict) and bk.get("responseCode") == 0 and bk.get("data"):
+        tx_data = bk["data"] if isinstance(bk["data"], dict) else {}
+        tx_hash = str(tx_data.get("hash") or tx_data.get("externalRef") or "BAKONG-VERIFIED")[:120]
+        with get_db_cursor() as cur:
+            cur.execute(
+                """
+                UPDATE payment_orders
+                   SET status = 'paid',
+                       payer_reference = %s,
+                       verified_at = NOW(),
+                       admin_note = 'Verified live via NBC Bakong Open API (Admin)'
+                 WHERE id = %s AND status != 'paid'
+                RETURNING *
+                """,
+                (tx_hash, order_uuid),
+            )
+            updated = cur.fetchone()
+            if updated:
+                _apply_paid_order_benefits(cur, updated)
+            else:
+                cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_uuid,))
+                updated = cur.fetchone()
+        return {
+            "paid": True,
+            "message": f"Bakong confirmed payment for {order['order_ref']} (Hash: {tx_hash})! Unlocked {order['target_label']}.",
+            "order": _serialize_payment_order(updated) if updated else _serialize_payment_order(order),
+        }
+
+    resp_msg = bk.get("responseMessage") if isinstance(bk, dict) else "Transaction not found yet"
+    return {
+        "paid": False,
+        "message": f"Bakong API: {resp_msg} (Order {order['order_ref']} not settled yet).",
+        "order": _serialize_payment_order(order),
+    }
+
+
+@app.post("/api/admin/payments/{order_id}/decision")
+async def admin_decide_payment(
+    order_id: str,
+    payload: AdminPaymentDecisionRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    action = payload.action.strip().lower()
+    if action not in {"approve", "reject"}:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'.")
+    order_uuid = parse_uuid(order_id)
+
+    with get_db_cursor() as cur:
+        ensure_payments_schema(cur)
+        cur.execute("SELECT * FROM payment_orders WHERE id = %s FOR UPDATE", (order_uuid,))
+        order = cur.fetchone()
+        if not order:
+            raise HTTPException(status_code=404, detail="Payment order not found.")
+        if order["status"] == "paid":
+            return {"message": "Order was already approved.", "order": _serialize_payment_order(order)}
+
+        if action == "approve":
+            cur.execute(
+                """
+                UPDATE payment_orders
+                   SET status = 'paid',
+                       admin_note = %s,
+                       verified_at = NOW()
+                 WHERE id = %s AND status != 'paid'
+                RETURNING *
+                """,
+                (payload.admin_note.strip() or "Approved by Admin", order_uuid),
+            )
+            updated = cur.fetchone()
+            if updated:
+                _apply_paid_order_benefits(cur, updated)
+            return {
+                "message": f"Approved order {order['order_ref']} and unlocked {order['target_label']}!",
+                "order": _serialize_payment_order(updated) if updated else _serialize_payment_order(order),
+            }
+
+        cur.execute(
+            """
+            UPDATE payment_orders
+               SET status = 'rejected',
+                   admin_note = %s,
+                   verified_at = NOW()
+             WHERE id = %s AND status != 'paid'
+            RETURNING *
+            """,
+            (payload.admin_note.strip() or "Rejected by Admin", order_uuid),
+        )
+        updated = cur.fetchone()
+        return {
+            "message": f"Rejected order {order['order_ref']}.",
+            "order": _serialize_payment_order(updated) if updated else _serialize_payment_order(order),
+        }
+
+
+@app.post("/api/admin/payments/config")
+async def admin_save_payment_config(
+    payload: AdminPaymentConfigRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    city_val = (payload.bakong_merchant_city or payload.bakong_city or "Phnom Penh").strip()
+    pairs: List[tuple[str, str]] = [
+        ("bakong_account_id", payload.bakong_account_id.strip()),
+        ("bakong_merchant_name", payload.bakong_merchant_name.strip()),
+        ("bakong_merchant_name_km", (payload.bakong_merchant_name_km or payload.bakong_merchant_name).strip()),
+        ("bakong_merchant_city", city_val),
+        ("bakong_city", city_val),
+        ("merchant_name", (payload.merchant_name or payload.bakong_merchant_name).strip()),
+        ("merchant_city", (payload.merchant_city or city_val).strip()),
+        ("merchant_phone", payload.merchant_phone.strip()),
+        ("store_label", (payload.store_label or "POS Store").strip()),
+        ("usd_to_khr", str(payload.usd_to_khr)),
+        ("payment_qr_expires_minutes", str(payload.payment_qr_expires_minutes)),
+        ("bakong_api_enabled", "true" if payload.bakong_api_enabled else "false"),
+        ("bakong_api_url", (payload.bakong_api_url or "https://api-bakong.nbc.gov.kh").strip().rstrip("/")),
+        ("registration_payment_required", "true" if payload.registration_payment_required else "false"),
+        ("registration_fee", f"{payload.registration_fee:.2f}"),
+        ("registration_currency", (payload.registration_currency or "USD").strip().upper()),
+        ("password_reset_otp_expires_minutes", str(payload.password_reset_otp_expires_minutes)),
+    ]
+    if payload.bakong_api_token.strip():
+        pairs.append(("bakong_api_token", payload.bakong_api_token.strip()))
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        for k, v in pairs:
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k, v),
+            )
+    return {
+        "message": "Saved all Bakong KHQR, Merchant & Payment settings live!",
+        "gateway": get_payment_gateway_config(),
+    }
+
+
+# ============================================================================
+# Real Remote Google OAuth 2.0 Sign-In (Authorization Code + GIS ID-Token)
+# ============================================================================
+
+class GoogleIdTokenRequest(BaseModel):
+    credential: str = Field(..., min_length=20, max_length=4096)
+
+
+class AdminGoogleOAuthConfigRequest(BaseModel):
+    client_id: str = Field(..., min_length=8, max_length=255)
+    client_secret: str = Field(default="", max_length=255)
+    redirect_uri: Optional[str] = Field(default="", max_length=320)
+
+
+def _safe_google_redirect_uri(value: str) -> str:
+    """Accept only the fixed callback path on a trusted application origin."""
+    candidate = (value or "").strip()
+    try:
+        parsed = urllib.parse.urlparse(candidate)
+    except ValueError:
+        return ""
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.fragment
+        or parsed.query
+        or parsed.path.rstrip("/") != "/api/auth/google/callback"
+    ):
+        return ""
+    host = parsed.hostname.lower().rstrip(".")
+    if APP_ENV == "production":
+        if parsed.scheme != "https" or host not in set(_configured_allowed_hosts()):
+            return ""
+    elif host not in {"localhost", "127.0.0.1", "::1"}:
+        return ""
+    return candidate.rstrip("/")
+
+
+def get_google_oauth_config(request: Optional[Request] = None) -> Dict[str, Any]:
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "").strip()
+    try:
+        with get_db_cursor() as cur:
+            ensure_admin_schema(cur)
+            cur.execute(
+                "SELECT key, value FROM admin_settings WHERE key IN ('google_client_id','google_client_secret','google_redirect_uri')"
+            )
+            for row in cur.fetchall():
+                k = row["key"]
+                v = (row["value"] or "").strip()
+                if not v:
+                    continue
+                if k == "google_client_id":
+                    client_id = v
+                elif k == "google_client_secret":
+                    client_secret = v
+                elif k == "google_redirect_uri":
+                    redirect_uri = v
+    except Exception:
+        pass
+
+    redirect_uri = _safe_google_redirect_uri(redirect_uri)
+    if not redirect_uri:
+        if APP_ENV == "production":
+            public_base = (
+                os.getenv("PUBLIC_APP_URL", "").strip()
+                or os.getenv("APP_BASE_URL", "").strip()
+            ).rstrip("/")
+            if public_base:
+                redirect_uri = _safe_google_redirect_uri(f"{public_base}/api/auth/google/callback")
+        elif request is not None:
+            # Development fallback uses the direct ASGI URL; forwarded headers are
+            # intentionally ignored so an untrusted client cannot choose the OAuth origin.
+            redirect_uri = _safe_google_redirect_uri(
+                f"{request.url.scheme}://{request.url.netloc}/api/auth/google/callback"
+            )
+        else:
+            redirect_uri = "http://localhost:8000/api/auth/google/callback"
+
+    return {
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": redirect_uri,
+        "configured": bool(client_id and client_secret and redirect_uri),
+    }
+
+
+def _upsert_google_oauth_user(
+    email: str,
+    display_name: str,
+    avatar_url: str,
+) -> tuple[str, Dict[str, Any]]:
+    clean_email = email.strip().lower()
+    clean_name = (display_name or "").strip() or clean_email.split("@")[0].replace(".", " ").title()
+    clean_avatar = (avatar_url or "").strip()[:500]
+
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        cur.execute(
+            """
+            SELECT id, username, email, display_name, builder_profile, age_group,
+                   custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
+              FROM users
+             WHERE LOWER(email) = LOWER(%s)
+             LIMIT 1
+            """,
+            (clean_email,),
+        )
+        user = cur.fetchone()
+        if user:
+            if not user.get("is_active", True):
+                raise HTTPException(status_code=403, detail="This account has been suspended.")
+            if clean_avatar and clean_avatar != (user.get("avatar_url") or ""):
+                cur.execute(
+                    """
+                    UPDATE users
+                       SET avatar_url = %s,
+                           auth_provider = 'google'
+                     WHERE id = %s
+                    RETURNING id, username, email, display_name, builder_profile, age_group,
+                              custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
+                    """,
+                    (clean_avatar, user["id"]),
+                )
+                updated_u = cur.fetchone()
+                if updated_u:
+                    user = updated_u
+        else:
+            uname = ensure_unique_username(cur, clean_name)
+            random_hash = hash_password(secrets.token_urlsafe(24))
+            cur.execute(
+                """
+                INSERT INTO users (username, email, auth_provider, password_hash, display_name, builder_profile, avatar_url, plan_id, plan_scope)
+                VALUES (%s, %s, 'google', %s, %s, %s, %s, 'gold', 'personal')
+                RETURNING id, username, email, display_name, builder_profile, age_group,
+                          custom_instructions, voice_rate, theme_accent, avatar_url, is_admin, is_active, created_at
+                """,
+                (uname, clean_email, random_hash, clean_name, clean_name, clean_avatar),
+            )
+            user = cur.fetchone()
+
+    if not user:
+        raise HTTPException(status_code=500, detail="Could not create Google account record.")
+    token = create_access_token(str(user["id"]), user["username"])
+    return token, serialize_user(user)
+
+
+@app.get("/api/auth/google/status")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def google_oauth_status(request: Request) -> Dict[str, Any]:
+    cfg = get_google_oauth_config(request)
+    return {
+        "configured": cfg["configured"],
+        "client_id": cfg["client_id"] if cfg["configured"] else "",
+        "redirect_uri": cfg["redirect_uri"],
+    }
+
+
+@app.get("/api/auth/google/start", include_in_schema=False)
+@limiter.limit(AUTH_RATE_LIMIT)
+async def google_oauth_start(request: Request) -> RedirectResponse:
+    """Redirect browser directly to Google's official remote OAuth 2.0 Account Picker."""
+    cfg = get_google_oauth_config(request)
+    if not cfg["configured"]:
+        err_msg = urllib.parse.quote("Google OAuth Client ID & Secret are not configured yet. Set them in Admin -> Process Controls or .env.")
+        return RedirectResponse(url=f"/auth/login?google_error={err_msg}", status_code=302)
+
+    # Cryptographically signed short-lived CSRF state JWT (10 minutes)
+    now = datetime.now(timezone.utc)
+    state_jwt = jwt.encode(
+        {
+            "purpose": "google_oauth_state",
+            "nonce": secrets.token_urlsafe(12),
+            "iss": JWT_ISSUER,
+            "aud": OAUTH_STATE_AUDIENCE,
+            "iat": now,
+            "exp": now + timedelta(minutes=10),
+        },
+        JWT_SECRET_KEY,
+        algorithm=JWT_ALGORITHM,
+    )
+    params = urllib.parse.urlencode(
+        {
+            "client_id": cfg["client_id"],
+            "redirect_uri": cfg["redirect_uri"],
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state_jwt,
+            "access_type": "online",
+            "prompt": "select_account",
+        }
+    )
+    response = RedirectResponse(url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+    response.set_cookie(
+        key="google_oauth_state",
+        value=state_jwt,
+        max_age=600,
+        httponly=True,
+        secure=APP_ENV == "production",
+        samesite="lax",
+        path="/api/auth",
+    )
+    return response
+
+
+@app.get("/api/auth/google/callback", include_in_schema=False)
+@limiter.limit(AUTH_RATE_LIMIT)
+async def google_oauth_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+) -> RedirectResponse:
+    """Receive remote Google OAuth 2.0 callback, verify account with Google APIs, and log user in."""
+    if error:
+        return RedirectResponse(url=f"/auth/login?google_error={urllib.parse.quote(error)}", status_code=302)
+    if not code or not state:
+        return RedirectResponse(url="/auth/login?google_error=Missing+Google+OAuth+authorization+code", status_code=302)
+
+    state_cookie = request.cookies.get("google_oauth_state", "")
+    if not state_cookie or not hmac.compare_digest(state_cookie, state):
+        return RedirectResponse(url="/auth/login?google_error=Invalid+Google+sign-in+session.+Please+try+again.", status_code=302)
+
+    # 1. Verify signed CSRF state JWT
+    try:
+        st_payload = jwt.decode(
+            state,
+            JWT_SECRET_KEY,
+            algorithms=[JWT_ALGORITHM],
+            issuer=JWT_ISSUER,
+            audience=OAUTH_STATE_AUDIENCE,
+            options={"require": ["exp", "iat", "iss", "aud"]},
+        )
+        if st_payload.get("purpose") != "google_oauth_state":
+            raise ValueError("Invalid OAuth state")
+    except Exception:
+        return RedirectResponse(url="/auth/login?google_error=Expired+or+invalid+Google+sign-in+session.+Please+try+again.", status_code=302)
+
+    cfg = get_google_oauth_config(request)
+    if not cfg["configured"]:
+        return RedirectResponse(url="/auth/login?google_error=Google+OAuth+not+configured", status_code=302)
+
+    # 2. Exchange authorization code for Google access_token & fetch verified profile
+    def _exchange_code_with_google() -> Dict[str, Any]:
+        token_body = urllib.parse.urlencode(
+            {
+                "code": code,
+                "client_id": cfg["client_id"],
+                "client_secret": cfg["client_secret"],
+                "redirect_uri": cfg["redirect_uri"],
+                "grant_type": "authorization_code",
+            }
+        ).encode("utf-8")
+        tok_req = urllib.request.Request(
+            "https://oauth2.googleapis.com/token",
+            data=token_body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        with urllib.request.urlopen(tok_req, timeout=15) as tresp:
+            tok_data = json.loads(tresp.read().decode("utf-8"))
+        access_tok = tok_data.get("access_token")
+        if not access_tok:
+            raise RuntimeError("Google did not return an access token.")
+
+        u_req = urllib.request.Request(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_tok}"},
+        )
+        with urllib.request.urlopen(u_req, timeout=12) as uresp:
+            return json.loads(uresp.read().decode("utf-8"))
+
+    try:
+        profile = await asyncio.to_thread(_exchange_code_with_google)
+        if str(profile.get("email_verified", "")).lower() != "true":
+            raise RuntimeError("Google account email is not verified.")
+        g_email = str(profile.get("email") or "").strip().lower()
+        if not g_email:
+            raise RuntimeError("Google account did not share an email address.")
+        g_name = str(profile.get("name") or "").strip()
+        g_pic = str(profile.get("picture") or "").strip()
+        jwt_token, _user_data = _upsert_google_oauth_user(g_email, g_name, g_pic)
+        response = RedirectResponse(url="/", status_code=302)
+        response.set_cookie(
+            key="google_auth_session",
+            value=jwt_token,
+            max_age=60,
+            httponly=True,
+            secure=APP_ENV == "production",
+            samesite="lax",
+            path="/",
+        )
+        response.delete_cookie("google_oauth_state", path="/api/auth")
+        return response
+    except Exception as exc:
+        logger.warning("Remote Google OAuth callback failed: %s", exc)
+        return RedirectResponse(
+            url="/auth/login?google_error=Google+sign-in+could+not+be+completed.+Please+try+again.",
+            status_code=302,
+        )
+
+
+@app.get("/api/auth/google/session", include_in_schema=False)
+@limiter.limit(AUTH_RATE_LIMIT)
+async def google_oauth_session(request: Request) -> JSONResponse:
+    """Exchange the short-lived HttpOnly OAuth callback cookie for a browser token."""
+    token = request.cookies.get("google_auth_session")
+    response = JSONResponse({"access_token": None})
+    response.delete_cookie("google_auth_session", path="/")
+    if not token:
+        return response
+    try:
+        payload = jwt.decode(
+            token,
+            JWT_SECRET_KEY,
+            algorithms=[JWT_ALGORITHM],
+            issuer=JWT_ISSUER,
+            audience=JWT_AUDIENCE,
+            options={"require": ["exp", "iat", "sub", "jti", "iss", "aud"]},
+        )
+        if payload.get("typ") != "access" or not payload.get("sub"):
+            raise ValueError("OAuth session is missing a subject")
+    except Exception:
+        return response
+    response = JSONResponse({"access_token": token, "token_type": "bearer"})
+    response.delete_cookie("google_auth_session", path="/")
+    return response
+
+
+@app.post("/api/auth/google/id-token")
+@limiter.limit(AUTH_RATE_LIMIT)
+async def google_id_token_sign_in(
+    request: Request,
+    payload: GoogleIdTokenRequest,
+) -> Dict[str, Any]:
+    """Verify a Google Identity Services (GIS) ID token directly against Google's tokeninfo endpoint."""
+    cfg = get_google_oauth_config(request)
+    if not cfg["client_id"]:
+        raise HTTPException(status_code=503, detail="Google Client ID is not configured.")
+
+    def _verify_id_token() -> Dict[str, Any]:
+        url = f"https://oauth2.googleapis.com/tokeninfo?id_token={urllib.parse.quote(payload.credential)}"
+        with urllib.request.urlopen(url, timeout=12) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    try:
+        info = await asyncio.to_thread(_verify_id_token)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid or expired Google ID token.") from exc
+
+    if info.get("aud") != cfg["client_id"]:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    if str(info.get("email_verified", "")).lower() != "true":
+        raise HTTPException(status_code=401, detail="Google account email is not verified.")
+    email = str(info.get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=400, detail="Google token missing email.")
+
+    token, user_obj = _upsert_google_oauth_user(
+        email,
+        str(info.get("name") or ""),
+        str(info.get("picture") or ""),
+    )
+    return {"access_token": token, "token_type": "bearer", "user": user_obj}
+
+
+@app.get("/api/admin/oauth/google")
+async def admin_get_google_oauth_config(
+    request: Request,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    cfg = get_google_oauth_config(request)
+    return {
+        "configured": cfg["configured"],
+        "client_id": cfg["client_id"],
+        "has_client_secret": bool(cfg["client_secret"]),
+        "redirect_uri": cfg["redirect_uri"],
+    }
+
+
+@app.post("/api/admin/oauth/google")
+async def admin_save_google_oauth_config(
+    request: Request,
+    payload: AdminGoogleOAuthConfigRequest,
+    _admin: Dict[str, Any] = Depends(get_admin_user),
+) -> Dict[str, Any]:
+    with get_db_cursor() as cur:
+        ensure_admin_schema(cur)
+        pairs = [("google_client_id", payload.client_id.strip())]
+        if payload.client_secret.strip():
+            pairs.append(("google_client_secret", payload.client_secret.strip()))
+        if payload.redirect_uri is not None:
+            pairs.append(("google_redirect_uri", payload.redirect_uri.strip()))
+        for k, v in pairs:
+            cur.execute(
+                """
+                INSERT INTO admin_settings (key, value, updated_at)
+                VALUES (%s, %s, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+                """,
+                (k, v),
+            )
+    cfg = get_google_oauth_config(request)
+    return {
+        "message": "Saved Google OAuth 2.0 configuration! Remote 'Continue with Google' is now live.",
+        "configured": cfg["configured"],
+        "redirect_uri": cfg["redirect_uri"],
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "main:app",
+        host=os.getenv("APP_HOST", "0.0.0.0"),
+        port=int(os.getenv("APP_PORT", "8000")),
+        reload=True,
+    )

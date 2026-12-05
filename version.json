@@ -29,7 +29,7 @@
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.2_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "068815ecacc1716a03ed60e4d4bff259af40c189eba9636b4d29a642d2d0ee0b",
+    "main.py": "3ed4a8b625b9c4a59cb413a4216045df3365f51bf87077addd8bd507d725fb73",
     "index.html": "5b7a66ec5766bcd249e3c552e81709bb7667b1113337bd8ee94c0c9360d31a46",
     "landing.html": "0801bc2f3d8a11e602576b706142032632a1c903fd296ea48a996a4d7c93ec36",
     "auth.html": "8dcddb27fb149988c16936a41b3677d6c96fcd5f1459bf9d611251924335ecb6",
