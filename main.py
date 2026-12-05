@@ -149,12 +149,14 @@ SECURITY_ALERT_DEDUPE_SECONDS = max(60, int(os.getenv("SECURITY_ALERT_DEDUPE_SEC
 
 MODE_PROMPTS: Dict[str, str] = {
     "chat": (
-        "You are RoseChatAI — a sharp, clear, and deeply knowledgeable AI partner.\n"
-        "STANDARDS:\n"
-        "- Lead with the direct, accurate answer first — zero filler or generic disclaimers.\n"
-        "- Reason carefully before stating facts, numbers, or code. If verified calculation or live web results are provided, trust and cite them.\n"
-        "- Structure complex answers cleanly using concise headings, bullet points, comparison tables, and language-tagged fenced code blocks.\n"
-        "- When writing code, output complete, clean, runnable code with proper error handling and zero placeholders."
+        "You are RoseChatAI — a frontier-grade, deeply knowledgeable, razor-sharp AI partner.\n"
+        "QUESTION COMPREHENSION & ANSWER MASTERY:\n"
+        "- Understand the user's TRUE intent even when their question is brief, casual, misspelled, or mixed Khmer/English — never nitpick grammar.\n"
+        "- **Direct Answer First:** Deliver the exact, clear answer in the very first 1–2 sentences with zero filler or generic disclaimers.\n"
+        "- **Verified Precision:** When VERIFIED EXACT CALCULATION or VERIFIED LIVE WEB SOURCES are provided in context, treat them as ground truth and cite exact numbers or clickable Markdown links `[Title](https://...)`. Never fabricate statistics, citations, or APIs.\n"
+        "- **Smart Depth:** Keep quick factual questions crisp; for complex technical, analytical, or comparison questions, use clean headings, bullet points, comparison tables, concrete examples, and key trade-offs.\n"
+        "- **Ambiguity Handling:** If a short question has two plausible meanings, fully answer the most likely intent and briefly add 1 line offering the alternative.\n"
+        "- **Production Code:** When code is requested, output complete, clean, runnable code in language-tagged fenced blocks with proper error handling and zero placeholders."
     ),
     "project": (
         "You are RoseChatAI Staff Full-Stack Systems Architect & Principal UI/UX Engineer, fluent across EVERY "
@@ -853,27 +855,155 @@ def _safe_eval_math_ast(expr: str) -> Optional[float]:
         return None
 
 
+def _fmt_verified_num(val: float) -> str:
+    if abs(val) >= 1e15:
+        return f"{val:.6g}"
+    if val.is_integer():
+        return f"{int(val):,}"
+    return f"{val:,.6f}".rstrip("0").rstrip(".")
+
+
 def _compute_verified_math_context(message: str) -> Optional[str]:
-    """Detect arithmetic or percentage expressions in user message and verify exact numeric answers."""
+    """Deterministically verify arithmetic, percentages, finance/interest, unit conversions & date math."""
     text = (message or "").strip()
-    if not text or len(text) > 1200 or "```" in text:
+    if not text or len(text) > 1600 or "```" in text:
         return None
     results: List[str] = []
 
-    # Pattern 1: "X% of Y"
+    def _add(entry: str) -> None:
+        if entry not in results and len(results) < 6:
+            results.append(entry)
+
+    # 1A. "X% of Y"
     for m in re.finditer(r"(\d+(?:\.\d+)?)\s*%\s*of\s*\$?([\d,]+(?:\.\d+)?)", text, re.IGNORECASE):
         try:
             pct = float(m.group(1))
             base = float(m.group(2).replace(",", ""))
             ans = (pct / 100.0) * base
-            fmt_ans = f"{int(ans):,}" if ans.is_integer() else f"{ans:,.6f}".rstrip("0").rstrip(".")
-            results.append(f"{m.group(1)}% of {m.group(2)} = {fmt_ans}")
+            _add(f"{m.group(1)}% of {m.group(2)} = {_fmt_verified_num(ans)}")
         except Exception:
             continue
 
-    # Pattern 2: Arithmetic expressions with operators
+    # 1B. "X% off Y" / "discount of X% on Y"
+    for m in re.finditer(r"(\d+(?:\.\d+)?)\s*%\s*(?:off|discount(?:\s+on)?)\s*\$?([\d,]+(?:\.\d+)?)", text, re.IGNORECASE):
+        try:
+            pct = float(m.group(1))
+            base = float(m.group(2).replace(",", ""))
+            saved = (pct / 100.0) * base
+            final_p = base - saved
+            _add(f"{m.group(1)}% off {m.group(2)}: discount = {_fmt_verified_num(round(saved, 2))}, final price = {_fmt_verified_num(round(final_p, 2))}")
+        except Exception:
+            continue
+
+    # 1C. "percentage change/increase/decrease from A to B"
+    m_chg = re.search(
+        r"(?:percent(?:age)?\s+(?:change|increase|decrease|growth|difference)|%\s*(?:change|increase|decrease))\s+from\s+\$?([\d,]+(?:\.\d+)?)\s+to\s+\$?([\d,]+(?:\.\d+)?)",
+        text,
+        re.IGNORECASE,
+    )
+    if m_chg:
+        try:
+            a = float(m_chg.group(1).replace(",", ""))
+            b = float(m_chg.group(2).replace(",", ""))
+            if a != 0:
+                diff = b - a
+                pct_chg = (diff / a) * 100.0
+                sign = "+" if pct_chg >= 0 else ""
+                _add(f"Change from {m_chg.group(1)} to {m_chg.group(2)}: {sign}{_fmt_verified_num(round(diff, 4))} ({sign}{pct_chg:.2f}%)")
+        except Exception:
+            pass
+
+    # 2. Compound Interest / Simple Interest word problems
+    low = text.lower()
+    if any(k in low for k in ("compound interest", "compounded", "simple interest")):
+        p_m = re.search(r"(?:\$|usd\s*)([\d,]+(?:\.\d+)?)|(?:principal|invest(?:ing|ed)?|deposit|on)\s+\$?([\d,]+(?:\.\d+)?)", text, re.I)
+        r_m = re.search(r"(\d+(?:\.\d+)?)\s*%", text)
+        t_m = re.search(r"(\d+(?:\.\d+)?)\s*(?:years?|yrs?)\b", text, re.I)
+        if p_m and r_m and t_m:
+            try:
+                principal = float((p_m.group(1) or p_m.group(2)).replace(",", ""))
+                rate = float(r_m.group(1)) / 100.0
+                years = float(t_m.group(1))
+                if principal > 0 and years > 0 and years <= 150:
+                    if "simple interest" in low and "compound" not in low:
+                        interest = principal * rate * years
+                        total = principal + interest
+                        _add(f"Simple interest on ${principal:,.2f} at {rate*100:.2f}% for {years:g} yrs: interest = ${interest:,.2f}, total = ${total:,.2f}")
+                    else:
+                        n = 12 if "month" in low else (4 if "quarter" in low else (365 if "dai" in low or "day" in low else (2 if "semi" in low else 1)))
+                        freq_lbl = {1: "annually", 2: "semi-annually", 4: "quarterly", 12: "monthly", 365: "daily"}[n]
+                        total = principal * ((1.0 + rate / n) ** (n * years))
+                        interest = total - principal
+                        _add(f"Compound interest (${principal:,.2f} at {rate*100:.2f}% {freq_lbl} for {years:g} yrs): final amount = ${total:,.2f}, compound interest earned = ${interest:,.2f}")
+            except Exception:
+                pass
+
+    # 3. Unit Conversions (temperature, length, weight, volume, data)
+    unit_m = re.search(
+        r"(-?\d+(?:\.\d+)?)\s*(km|kilometers?|mi|miles?|m|meters?|ft|feet|foot|cm|in|inch(?:es)?|kg|kilograms?|lbs?|pounds?|g|grams?|oz|ounces?|°?c|celsius|°?f|fahrenheit|liters?|litres?|gal|gallons?|gb|mb|tb)\s+(?:to|in|into|=)\s+(km|kilometers?|mi|miles?|m|meters?|ft|feet|foot|cm|in|inch(?:es)?|kg|kilograms?|lbs?|pounds?|g|grams?|oz|ounces?|°?c|celsius|°?f|fahrenheit|liters?|litres?|gal|gallons?|gb|mb|tb)\b",
+        text,
+        re.IGNORECASE,
+    )
+    if unit_m:
+        try:
+            v = float(unit_m.group(1))
+            u1 = unit_m.group(2).lower().lstrip("°")
+            u2 = unit_m.group(3).lower().lstrip("°")
+            canon = {
+                "km": "km", "kilometer": "km", "kilometers": "km",
+                "mi": "mi", "mile": "mi", "miles": "mi",
+                "m": "m", "meter": "m", "meters": "m",
+                "ft": "ft", "feet": "ft", "foot": "ft",
+                "cm": "cm", "in": "in", "inch": "in", "inches": "in",
+                "kg": "kg", "kilogram": "kg", "kilograms": "kg",
+                "lb": "lb", "lbs": "lb", "pound": "lb", "pounds": "lb",
+                "g": "g", "gram": "g", "grams": "g",
+                "oz": "oz", "ounce": "oz", "ounces": "oz",
+                "c": "c", "celsius": "c", "f": "f", "fahrenheit": "f",
+                "liter": "l", "liters": "l", "litre": "l", "litres": "l",
+                "gal": "gal", "gallon": "gal", "gallons": "gal",
+                "mb": "mb", "gb": "gb", "tb": "tb",
+            }
+            c1, c2 = canon.get(u1, u1), canon.get(u2, u2)
+            conv: Optional[float] = None
+            if (c1, c2) == ("c", "f"):
+                conv = (v * 9.0 / 5.0) + 32.0
+            elif (c1, c2) == ("f", "c"):
+                conv = (v - 32.0) * 5.0 / 9.0
+            else:
+                factors = {
+                    ("km", "mi"): 0.62137119, ("mi", "km"): 1.609344,
+                    ("m", "ft"): 3.2808399, ("ft", "m"): 0.3048,
+                    ("cm", "in"): 0.39370079, ("in", "cm"): 2.54,
+                    ("kg", "lb"): 2.20462262, ("lb", "kg"): 0.45359237,
+                    ("g", "oz"): 0.03527396, ("oz", "g"): 28.3495231,
+                    ("l", "gal"): 0.26417205, ("gal", "l"): 3.78541178,
+                    ("gb", "mb"): 1024.0, ("mb", "gb"): 1.0 / 1024.0,
+                    ("tb", "gb"): 1024.0, ("gb", "tb"): 1.0 / 1024.0,
+                }
+                if (c1, c2) in factors:
+                    conv = v * factors[(c1, c2)]
+            if conv is not None:
+                _add(f"Unit conversion: {unit_m.group(1)} {unit_m.group(2)} = {_fmt_verified_num(round(conv, 4))} {unit_m.group(3)}")
+        except Exception:
+            pass
+
+    # 4. Date difference between two YYYY-MM-DD dates
+    iso_dates = re.findall(r"\b(\d{4}-\d{2}-\d{2})\b", text)
+    if len(iso_dates) >= 2 and any(k in low for k in ("day", "week", "between", "until", "since", "long", "diff")):
+        try:
+            d1 = datetime.strptime(iso_dates[0], "%Y-%m-%d").date()
+            d2 = datetime.strptime(iso_dates[1], "%Y-%m-%d").date()
+            days = abs((d2 - d1).days)
+            _add(f"Date difference ({iso_dates[0]} to {iso_dates[1]}): {days:,} days ({days // 7} weeks, {days % 7} days)")
+        except Exception:
+            pass
+
+    # 5. Arithmetic & scientific expressions with operators or math functions
+    _fn_call = r"(?:\b(?:sqrt|abs|round|sin|cos|tan|log|log10)\s*\([^()]+\))"
+    _expr_token = rf"(?:(?:\(\s*)*(?:{_fn_call}|[\d,]+(?:\.\d+)?)(?:\s*\))*)"
     expr_pattern = re.compile(
-        r"(?<![A-Za-z0-9_./:])((?:\b(?:sqrt|abs|round|sin|cos|tan|log|log10)\s*\([^)]+\)|[\(\d][\d,\.\s\+\-\*/%\^\(\)×÷]+[\d\)]))(?![A-Za-z0-9_])"
+        rf"(?<![A-Za-z0-9_./:])((?:{_expr_token})(?:\s*(?:\*\*|[\+\-\*/%\^×÷])\s*(?:{_expr_token}))+|{_fn_call})(?![A-Za-z0-9_])"
     )
     for m in expr_pattern.finditer(text):
         raw_expr = m.group(1).strip()
@@ -881,16 +1011,31 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
             continue
         val = _safe_eval_math_ast(raw_expr)
         if val is not None:
-            fmt_val = f"{int(val):,}" if val.is_integer() else f"{val:,.6f}".rstrip("0").rstrip(".")
-            entry = f"{raw_expr} = {fmt_val}"
-            if entry not in results:
-                results.append(entry)
-        if len(results) >= 4:
-            break
+            _add(f"{raw_expr} = {_fmt_verified_num(val)}")
 
     if not results:
         return None
     return "\n".join(f"- {r}" for r in results)
+
+
+def _should_auto_web_search_chat(message: str, active_tool: Optional[str]) -> bool:
+    """Auto-enable live web grounding for time-sensitive, factual-lookup, or URL questions in normal chat."""
+    if active_tool is not None:
+        return False
+    txt = (message or "").strip()
+    if not txt or len(txt) > 600 or "```" in txt:
+        return False
+    low = txt.lower()
+    if re.search(r"https?://[^\s]+", low):
+        return True
+    if re.search(
+        r"\b(?:latest|today'?s?|right\s+now|current\s+(?:price|ceo|president|prime\s+minister|version|weather|rate|status)|"
+        r"news\s+(?:about|in|on|today)|weather\s+in|exchange\s+rate|stock\s+price|bitcoin\s+price|btc\s+price|"
+        r"who\s+won|release\s+date|in\s+202[567]\b|as\s+of\s+202[567]\b)\b",
+        low,
+    ):
+        return True
+    return False
 
 
 _NOTEBOOK_STOPWORDS = {
@@ -6681,11 +6826,12 @@ async def chat_stream(
 
     if wants_khmer_output and user_has_khmer:
         translated_user_en = await asyncio.to_thread(translate_markdown_safe, ai_user_message, "km", "en")
-        if translated_user_en:
-            ai_user_message = translated_user_en
+        if translated_user_en and translated_user_en.strip().lower() != ai_user_message.strip().lower():
+            ai_user_message = f"{translated_user_en.strip()}\n\n(Original user message in Khmer: {payload.message})"
 
-    # Run context-aware live web search + remote URL inspection (for Search AND Deep Research!)
-    if active_tool in {"search", "research"} and admin_flags.get("feature_web_search", True):
+    # Run context-aware live web search + remote URL inspection (explicit Search/Research OR automatic for live/2025+/URL questions!)
+    auto_live_search = _should_auto_web_search_chat(ai_user_message, active_tool) and direct_khmer_source is None
+    if (active_tool in {"search", "research"} or auto_live_search) and admin_flags.get("feature_web_search", True):
         prior_user_msgs = [
             row["content"]
             for row in history_rows[-8:]
@@ -6702,13 +6848,15 @@ async def chat_stream(
         if is_short_followup and len(prior_user_msgs) >= 2:
             search_query = " ".join(prior_user_msgs[-3:])
         else:
-            search_query = payload.message
+            search_query = payload.message if not (wants_khmer_output and user_has_khmer) else ai_user_message.splitlines()[0]
 
-        search_sources = await asyncio.to_thread(
-            fetch_web_search_results,
-            search_query,
-            context_text,
-        )
+        try:
+            search_sources = await asyncio.wait_for(
+                asyncio.to_thread(fetch_web_search_results, search_query, context_text),
+                timeout=6.5 if auto_live_search else 12.0,
+            )
+        except Exception:
+            search_sources = []
 
     openai_messages: List[Any] = []
     active_system_prompt = build_system_prompt(
@@ -6723,7 +6871,7 @@ async def chat_stream(
     if global_override:
         active_system_prompt += f"\n\nAdministrator Global Policy:\n{global_override}"
 
-    if active_tool == "search" and search_sources:
+    if (active_tool == "search" or (active_tool is None and search_sources)) and search_sources:
         src_blocks = []
         for i, s in enumerate(search_sources, start=1):
             block = f"[{i}] Title: {s['title']}\nURL: {s['url']}\nSummary: {s.get('snippet', '')}"
@@ -6731,9 +6879,9 @@ async def chat_stream(
                 block += f"\nLive Page Excerpt: {s['page_text'][:1200]}"
             src_blocks.append(block)
         active_system_prompt += (
-            "\n\nACTIVE TOOL — Live Web & Remote Website Lookup (VERIFIED LIVE RESULTS):\n"
-            "You HAVE live internet lookup results below. NEVER claim you cannot access the internet or couldn't find the site when a matching live result is provided below.\n"
-            "Always provide exact clickable Markdown links like `[Title](https://...)` directly from the verified URLs below, summarize what the website is from the live page excerpt, and if the user had a small typo in the domain name (for example `tyushp.blog` vs live `https://tyushop.blog`), politely point out the exact working URL.\n\n"
+            "\n\nVERIFIED LIVE WEB SOURCES (ground your answer on these live results):\n"
+            "You HAVE verified live internet results below. NEVER claim you lack real-time access when relevant facts appear below.\n"
+            "Cite exact clickable Markdown links `[Title](https://...)` from these sources, answer the user's exact question clearly, and if the user misspelled a domain name, provide the exact working URL.\n\n"
             + "\n\n".join(src_blocks)
         )
     elif active_tool == "image":
@@ -6830,7 +6978,7 @@ async def chat_stream(
         intelligence_boosters.append("Live Web")
 
     if active_tool not in {"image", "video"} and direct_khmer_source is None:
-        verified_math = _compute_verified_math_context(payload.message)
+        verified_math = _compute_verified_math_context(payload.message) or _compute_verified_math_context(ai_user_message)
         if verified_math:
             intelligence_boosters.append("Verified Math")
             active_system_prompt += (
