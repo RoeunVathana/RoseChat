@@ -9320,186 +9320,285 @@
     }
 
     /* ======================================================================
-       ROSECHATAI EDITORIAL STUDIO THEME (LINEAR x CLAUDE CLEAN REDESIGN)
+       ROSECHATAI "ROSE-SILK AURORA GLASS" PRETTY LUXURY STUDIO THEME
        ====================================================================== */
-    /* Calm ambient sheen — zero heavy neon purple blobs */
+    /* Dreamy luminous rose-quartz, peach & velvet aurora + subtle studio dot grid */
+    body {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px) !important;
+      background-size: 26px 26px !important;
+    }
+
     body::before {
-      background: radial-gradient(circle, rgba(244, 63, 94, 0.065) 0%, transparent 68%) !important;
+      top: -190px !important;
+      right: 4% !important;
+      width: 680px !important;
+      height: 680px !important;
+      background: radial-gradient(circle, rgba(244, 63, 94, 0.19) 0%, rgba(236, 72, 153, 0.11) 42%, transparent 72%) !important;
     }
 
     body::after {
-      background: radial-gradient(circle, rgba(148, 163, 184, 0.045) 0%, transparent 68%) !important;
+      bottom: -220px !important;
+      left: 14% !important;
+      width: 640px !important;
+      height: 640px !important;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, rgba(251, 146, 60, 0.08) 46%, transparent 72%) !important;
     }
 
-    /* Calm matte sidebar rail with razor-thin hairline */
+    @keyframes roseHaloPulse {
+      0%, 100% { box-shadow: 0 10px 30px rgba(244, 63, 94, 0.30), 0 0 0 0 rgba(244, 63, 94, 0.24); }
+      50% { box-shadow: 0 14px 38px rgba(236, 72, 153, 0.44), 0 0 0 6px rgba(244, 63, 94, 0.04); }
+    }
+
+    @keyframes dotBreath {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.28); opacity: 0.78; }
+    }
+
+    .model-dot {
+      animation: dotBreath 2.6s ease-in-out infinite;
+    }
+
+    /* Frosted Velvet Glass Sidebar */
     .sidebar {
-      background: var(--bg-sidebar) !important;
-      border-right: 1px solid var(--border-subtle) !important;
-      box-shadow: none !important;
+      background: linear-gradient(180deg, rgba(19, 17, 28, 0.92) 0%, rgba(13, 12, 20, 0.96) 100%) !important;
+      backdrop-filter: blur(22px) saturate(150%) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.085) !important;
+      box-shadow: 8px 0 36px rgba(0, 0, 0, 0.28) !important;
     }
 
     .sidebar-mode-tabs {
-      background: rgba(255, 255, 255, 0.035) !important;
-      border: 1px solid var(--border-subtle) !important;
+      background: rgba(255, 255, 255, 0.04) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
       padding: 3px !important;
+      border-radius: 12px !important;
     }
 
     .sidebar-mode-tab.active {
-      background: #1F222D !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(168, 85, 247, 0.24) 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.32) !important;
       color: #FFFFFF !important;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35) !important;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.22) !important;
     }
 
     .sidebar-new-chat-cta {
-      background: rgba(244, 63, 94, 0.11) !important;
-      border: 1px solid rgba(244, 63, 94, 0.28) !important;
-      color: #FFE4E6 !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.22) 0%, rgba(236, 72, 153, 0.16) 55%, rgba(168, 85, 247, 0.16) 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.38) !important;
+      color: #FFF1F2 !important;
       font-weight: 600 !important;
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
     }
 
     .sidebar-new-chat-cta:hover {
-      background: rgba(244, 63, 94, 0.19) !important;
-      border-color: rgba(244, 63, 94, 0.48) !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.34) 0%, rgba(236, 72, 153, 0.26) 55%, rgba(168, 85, 247, 0.24) 100%) !important;
+      border-color: rgba(253, 164, 175, 0.65) !important;
       color: #FFFFFF !important;
+      transform: translate3d(0, -1px, 0);
+      box-shadow: 0 10px 26px rgba(244, 63, 94, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
     }
 
     .sidebar-nav-item {
-      border-radius: 10px !important;
-      color: var(--text-secondary) !important;
+      border-radius: 11px !important;
+      color: #B4B7C9 !important;
       font-weight: 500 !important;
     }
 
     .sidebar-nav-item:hover {
-      background: rgba(255, 255, 255, 0.05) !important;
-      color: var(--text-primary) !important;
+      background: rgba(255, 255, 255, 0.06) !important;
+      color: #FFFFFF !important;
     }
 
     .sidebar-nav-item.active {
-      background: rgba(255, 255, 255, 0.08) !important;
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.18) 0%, rgba(168, 85, 247, 0.10) 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.26) !important;
       color: #FFFFFF !important;
       font-weight: 600 !important;
-      box-shadow: inset 2.5px 0 0 #F43F5E !important;
+      box-shadow: inset 3px 0 0 #F43F5E, 0 4px 16px rgba(244, 63, 94, 0.12) !important;
     }
 
-    /* Ultra-clean monochrome hairline Topbar (zero rainbow pill clash) */
+    /* Luminous Frosted Glass Topbar */
     .topbar {
-      height: 56px !important;
-      background: rgba(11, 12, 16, 0.84) !important;
-      border-bottom: 1px solid var(--border-subtle) !important;
-      backdrop-filter: blur(18px) !important;
+      height: 58px !important;
+      background: rgba(15, 14, 22, 0.72) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+      backdrop-filter: blur(22px) saturate(160%) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
     }
 
     .topbar-right .mode-badge,
     .topbar-right .model-pill,
+    .topbar-right .btn-upgrade-pill,
+    .topbar-right .btn-desktop-pill,
     .topbar-right .btn-add-credits,
     .topbar-right #openQuickGuideBtn,
     .topbar-right #openDesktopInstallTopBtn,
     .topbar-right #planBadgeBtn {
-      height: 32px !important;
-      padding: 0 11px !important;
+      height: 33px !important;
+      padding: 0 12px !important;
       border-radius: 999px !important;
-      background: rgba(255, 255, 255, 0.04) !important;
-      border: 1px solid rgba(255, 255, 255, 0.09) !important;
-      color: #C4C8D4 !important;
-      font-size: 12px !important;
-      font-weight: 500 !important;
-      box-shadow: none !important;
+      background: rgba(255, 255, 255, 0.055) !important;
+      border: 1px solid rgba(255, 255, 255, 0.11) !important;
+      color: #E2E4F0 !important;
+      font-size: 12.2px !important;
+      font-weight: 550 !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .topbar-right .btn-upgrade-pill {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.20) 0%, rgba(251, 146, 60, 0.16) 100%) !important;
+      border-color: rgba(251, 113, 133, 0.36) !important;
+      color: #FFE4E6 !important;
+    }
+
+    .topbar-right .btn-desktop-pill {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.18) 0%, rgba(244, 63, 94, 0.16) 100%) !important;
+      border-color: rgba(216, 180, 254, 0.30) !important;
+      color: #F3E8FF !important;
     }
 
     .topbar-right .mode-badge:hover,
     .topbar-right .model-pill:hover,
-    .topbar-right .btn-add-credits:hover,
-    .topbar-right #openQuickGuideBtn:hover,
-    .topbar-right #openDesktopInstallTopBtn:hover,
-    .topbar-right #planBadgeBtn:hover {
-      background: rgba(255, 255, 255, 0.09) !important;
-      border-color: rgba(255, 255, 255, 0.18) !important;
+    .topbar-right .btn-upgrade-pill:hover,
+    .topbar-right .btn-desktop-pill:hover,
+    .topbar-right #openQuickGuideBtn:hover {
+      background: rgba(255, 255, 255, 0.12) !important;
+      border-color: rgba(253, 164, 175, 0.48) !important;
       color: #FFFFFF !important;
+      transform: translateY(-1px);
     }
 
-    /* Clean Welcome Screen & Minimal Mode Bar */
+    /* Pretty Luminous Welcome Hero & Jewel Starter Cards */
+    .welcome-badge,
+    .welcome-logo {
+      animation: roseHaloPulse 3.6s ease-in-out infinite;
+    }
+
     .welcome-title {
-      background: none !important;
-      -webkit-text-fill-color: var(--text-primary) !important;
-      color: var(--text-primary) !important;
-      font-weight: 700 !important;
+      background: linear-gradient(135deg, #FFFFFF 0%, #FFE4E6 48%, #FDA4AF 82%, #FDBA74 100%) !important;
+      -webkit-background-clip: text !important;
+      background-clip: text !important;
+      -webkit-text-fill-color: transparent !important;
+      font-weight: 750 !important;
       letter-spacing: -0.035em !important;
     }
 
     .mode-switcher {
-      background: rgba(255, 255, 255, 0.035) !important;
-      border: 1px solid var(--border-subtle) !important;
-      border-radius: 13px !important;
-      padding: 4px !important;
+      background: rgba(25, 22, 36, 0.72) !important;
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      border-radius: 16px !important;
+      padding: 5px !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
     }
 
     .mode-pill-btn {
-      border-radius: 9px !important;
-      font-weight: 500 !important;
+      border-radius: 11px !important;
+      font-weight: 600 !important;
       font-size: 13px !important;
     }
 
     .mode-pill-btn.active {
-      background: linear-gradient(135deg, #E11D48 0%, #F43F5E 100%) !important;
+      background: linear-gradient(135deg, #F43F5E 0%, #EC4899 58%, #FB923C 100%) !important;
       color: #FFFFFF !important;
-      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.34) !important;
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
     }
 
     .language-picker {
-      background: rgba(22, 24, 32, 0.62) !important;
-      border: 1px solid var(--border-subtle) !important;
-      border-radius: 16px !important;
+      background: linear-gradient(180deg, rgba(28, 25, 40, 0.76) 0%, rgba(20, 18, 30, 0.84) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 18px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
     }
 
     .lang-chip.active {
-      background: rgba(244, 63, 94, 0.16) !important;
-      border-color: rgba(244, 63, 94, 0.55) !important;
-      color: #FFE4E6 !important;
-      box-shadow: none !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.26) 0%, rgba(236, 72, 153, 0.20) 100%) !important;
+      border-color: rgba(251, 113, 133, 0.58) !important;
+      color: #FFF1F2 !important;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.22) !important;
     }
 
     .starter-card {
-      background: rgba(22, 24, 32, 0.72) !important;
-      border: 1px solid var(--border-subtle) !important;
-      border-radius: 15px !important;
-      box-shadow: none !important;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(30, 27, 44, 0.82) 0%, rgba(20, 19, 31, 0.88) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.095) !important;
+      border-radius: 18px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
     }
 
     .starter-card:hover {
-      background: rgba(31, 34, 46, 0.92) !important;
-      border-color: rgba(255, 255, 255, 0.16) !important;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28) !important;
+      background: linear-gradient(180deg, rgba(40, 34, 56, 0.92) 0%, rgba(26, 23, 39, 0.94) 100%) !important;
+      border-color: rgba(251, 113, 133, 0.48) !important;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36), 0 0 24px rgba(244, 63, 94, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
     }
 
-    /* Claude/ChatGPT Editorial Chat Bubbles */
+    .starter-card:nth-child(2):hover {
+      border-color: rgba(192, 132, 252, 0.52) !important;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36), 0 0 24px rgba(168, 85, 247, 0.20) !important;
+    }
+
+    .starter-card:nth-child(3):hover {
+      border-color: rgba(56, 189, 248, 0.50) !important;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36), 0 0 24px rgba(56, 189, 248, 0.18) !important;
+    }
+
+    .starter-card:nth-child(4):hover {
+      border-color: rgba(251, 191, 36, 0.48) !important;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36), 0 0 24px rgba(251, 191, 36, 0.16) !important;
+    }
+
+    /* Pretty Rose-Velvet Chat Bubbles & Luminous Assistant Cards */
     .message-row.user .message-bubble {
-      background: #1C1F2A !important;
-      border: 1px solid rgba(255, 255, 255, 0.09) !important;
-      color: #F4F5F7 !important;
-      border-radius: 20px 20px 6px 20px !important;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.20) !important;
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.30) 0%, rgba(236, 72, 153, 0.22) 55%, rgba(168, 85, 247, 0.20) 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.38) !important;
+      color: #FFF5F7 !important;
+      border-radius: 22px 22px 6px 22px !important;
+      box-shadow: 0 10px 28px rgba(225, 29, 72, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
     }
 
     .message-row.assistant .message-bubble {
-      background: rgba(19, 21, 28, 0.72) !important;
-      border: 1px solid rgba(255, 255, 255, 0.065) !important;
+      background: linear-gradient(180deg, rgba(28, 25, 40, 0.84) 0%, rgba(19, 18, 29, 0.90) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.095) !important;
+      border-radius: 8px 22px 22px 22px !important;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+    }
+
+    /* Mac-Style Refined Code Block Header Dots */
+    .code-block-wrapper {
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
       border-radius: 16px !important;
-      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18) !important;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34) !important;
+    }
+
+    .code-block-header {
+      background: linear-gradient(90deg, rgba(32, 29, 46, 0.96) 0%, rgba(22, 20, 34, 0.96) 100%) !important;
+    }
+
+    .code-header-left::before {
+      content: '';
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #FF5F56;
+      box-shadow: 15px 0 0 #FFBD2E, 30px 0 0 #27C93F;
+      margin-right: 36px;
+      flex-shrink: 0;
+      opacity: 0.88;
     }
 
     .markdown-body a {
-      color: #FB7185 !important;
-      border-bottom-color: rgba(251, 113, 133, 0.35) !important;
+      color: #FDA4AF !important;
+      border-bottom-color: rgba(253, 164, 175, 0.40) !important;
     }
 
     .markdown-body a:hover {
-      color: #FDA4AF !important;
-      border-bottom-color: #FDA4AF !important;
+      color: #FFE4E6 !important;
+      border-bottom-color: #FFE4E6 !important;
     }
 
     .markdown-body blockquote {
-      border-left-color: #F43F5E !important;
-      background: rgba(244, 63, 94, 0.07) !important;
+      border-left: 3.5px solid #F43F5E !important;
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.12) 0%, rgba(236, 72, 153, 0.04) 100%) !important;
     }
 
     .markdown-body li::marker {
@@ -9507,183 +9606,243 @@
     }
 
     .markdown-body th {
-      background: rgba(255, 255, 255, 0.045) !important;
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.14) 0%, rgba(168, 85, 247, 0.10) 100%) !important;
     }
 
-    /* Crisp Floating Capsule Composer */
+    /* Jewel-Like Frosted Floating Capsule Composer */
     .composer-pill {
-      background: #15171F !important;
-      border: 1px solid rgba(255, 255, 255, 0.11) !important;
-      border-radius: 22px !important;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38) !important;
+      background: linear-gradient(180deg, rgba(30, 27, 44, 0.92) 0%, rgba(20, 18, 31, 0.96) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.13) !important;
+      border-radius: 24px !important;
+      backdrop-filter: blur(24px) saturate(160%) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
     }
 
     .composer-pill:focus-within {
-      border-color: rgba(244, 63, 94, 0.52) !important;
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.44), 0 0 0 3px rgba(244, 63, 94, 0.14) !important;
+      border-color: rgba(251, 113, 133, 0.58) !important;
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.48), 0 0 0 3px rgba(244, 63, 94, 0.18), 0 0 32px rgba(236, 72, 153, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
     }
 
     .send-btn {
-      background: linear-gradient(135deg, #E11D48 0%, #F43F5E 100%) !important;
-      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35) !important;
+      background: linear-gradient(135deg, #F43F5E 0%, #EC4899 55%, #FB923C 100%) !important;
+      box-shadow: 0 6px 18px rgba(244, 63, 94, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
     }
 
     .send-btn:hover {
-      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.48) !important;
+      transform: translateY(-1px) scale(1.04) !important;
+      box-shadow: 0 10px 24px rgba(244, 63, 94, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.36) !important;
     }
 
     .mini-mode-btn.active {
-      background: rgba(244, 63, 94, 0.18) !important;
-      border-color: rgba(244, 63, 94, 0.45) !important;
-      color: #FFE4E6 !important;
-      box-shadow: none !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.24) 0%, rgba(236, 72, 153, 0.18) 100%) !important;
+      border-color: rgba(251, 113, 133, 0.50) !important;
+      color: #FFF1F2 !important;
+      box-shadow: 0 4px 12px rgba(244, 63, 94, 0.18) !important;
     }
 
-    /* Harmonize Media Studios (Images & Videos) with Clean Obsidian + Rose */
+    /* Pretty Rose-Aurora Floating ? Support Button */
+    .support-toggle {
+      background: linear-gradient(135deg, #F43F5E 0%, #EC4899 52%, #8B5CF6 100%) !important;
+      border: 1.5px solid rgba(255, 228, 230, 0.55) !important;
+      box-shadow: 0 14px 36px rgba(244, 63, 94, 0.44), 0 0 0 5px rgba(244, 63, 94, 0.16) !important;
+    }
+
+    .support-toggle:hover {
+      box-shadow: 0 18px 44px rgba(236, 72, 153, 0.56), 0 0 0 7px rgba(244, 63, 94, 0.22) !important;
+    }
+
+    /* Harmonize Media Studios (Images & Videos) with Luminous Rose-Silk Glass */
     .media-hero-glow::before {
-      background: radial-gradient(ellipse at 50% 15%, rgba(244, 63, 94, 0.11) 0%, transparent 65%) !important;
+      background:
+        radial-gradient(ellipse at 32% 16%, rgba(244, 63, 94, 0.22) 0%, transparent 55%),
+        radial-gradient(ellipse at 68% 20%, rgba(236, 72, 153, 0.16) 0%, rgba(168, 85, 247, 0.12) 48%, transparent 74%) !important;
     }
 
     .hub-studio-badge {
-      background: rgba(244, 63, 94, 0.13) !important;
-      border: 1px solid rgba(244, 63, 94, 0.32) !important;
-      color: #FDA4AF !important;
-      box-shadow: 0 8px 24px rgba(225, 29, 72, 0.18) !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.26) 0%, rgba(236, 72, 153, 0.24) 55%, rgba(251, 146, 60, 0.22) 100%) !important;
+      border: 1px solid rgba(253, 164, 175, 0.42) !important;
+      color: #FFF1F2 !important;
+      box-shadow: 0 12px 30px rgba(244, 63, 94, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
     }
 
     .hub-center-title.studio-gradient-title {
-      background: none !important;
-      -webkit-text-fill-color: var(--text-primary) !important;
-      color: var(--text-primary) !important;
+      background: linear-gradient(135deg, #FFFFFF 0%, #FFE4E6 52%, #FDA4AF 84%, #FDBA74 100%) !important;
+      -webkit-background-clip: text !important;
+      background-clip: text !important;
+      -webkit-text-fill-color: transparent !important;
     }
 
     .studio-composer-box {
-      background: #15171F !important;
-      border: 1px solid rgba(255, 255, 255, 0.10) !important;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42) !important;
+      background: linear-gradient(180deg, rgba(30, 27, 44, 0.90) 0%, rgba(20, 18, 31, 0.95) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      box-shadow: 0 22px 58px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
     }
 
     .studio-composer-box:focus-within {
-      border-color: rgba(244, 63, 94, 0.50) !important;
-      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.48), 0 0 0 3px rgba(244, 63, 94, 0.14) !important;
+      border-color: rgba(251, 113, 133, 0.56) !important;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52), 0 0 0 3px rgba(244, 63, 94, 0.16), 0 0 32px rgba(236, 72, 153, 0.14) !important;
     }
 
     .studio-tool-tag {
-      background: rgba(244, 63, 94, 0.13) !important;
-      border: 1px solid rgba(244, 63, 94, 0.28) !important;
-      color: #FFE4E6 !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.22) 0%, rgba(236, 72, 153, 0.18) 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.36) !important;
+      color: #FFF1F2 !important;
     }
 
     .video-filter-pill.active {
-      background: linear-gradient(135deg, #E11D48 0%, #F43F5E 100%) !important;
-      border-color: transparent !important;
-      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.34) !important;
+      background: linear-gradient(135deg, #F43F5E 0%, #EC4899 58%, #FB923C 100%) !important;
+      border-color: rgba(255, 228, 230, 0.40) !important;
+      box-shadow: 0 8px 22px rgba(244, 63, 94, 0.38) !important;
     }
 
     .img-tpl-card.selected,
     .vid-tpl-card.selected {
-      border-color: #F43F5E !important;
-      box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.55), 0 14px 32px rgba(0, 0, 0, 0.45) !important;
+      border-color: #FB7185 !important;
+      box-shadow: 0 0 0 2.5px rgba(244, 63, 94, 0.58), 0 16px 36px rgba(244, 63, 94, 0.24) !important;
     }
 
-    /* Warm Porcelain Light Theme Parity */
+    /* ======================================================================
+       "ROSE BLOSSOM PORCELAIN" PRETTY LIGHT MODE
+       ====================================================================== */
     html[data-theme="light"] {
-      --bg-main: #FAFAFB;
-      --bg-sidebar: #F4F5F8;
+      --bg-main: #FDF9FB;
+      --bg-sidebar: #F9F2F6;
       --bg-card: #FFFFFF;
-      --border-subtle: rgba(15, 23, 42, 0.08);
-      --border-strong: rgba(15, 23, 42, 0.15);
+      --border-subtle: rgba(190, 24, 93, 0.09);
+      --border-strong: rgba(190, 24, 93, 0.18);
       --accent: #E11D48;
-      --accent-hover: #BE123C;
-      --text-primary: #0F172A;
-      --text-secondary: #475569;
-      --text-muted: #64748B;
+      --accent-hover: #F43F5E;
+      --text-primary: #1F1726;
+      --text-secondary: #5B4E66;
+      --text-muted: #887A94;
+    }
+
+    html[data-theme="light"] body {
+      background-image: radial-gradient(rgba(225, 29, 72, 0.055) 1px, transparent 1px) !important;
+      background-size: 26px 26px !important;
+    }
+
+    html[data-theme="light"] body::before {
+      background: radial-gradient(circle, rgba(251, 113, 133, 0.20) 0%, rgba(244, 114, 182, 0.10) 45%, transparent 72%) !important;
+    }
+
+    html[data-theme="light"] body::after {
+      background: radial-gradient(circle, rgba(192, 132, 252, 0.14) 0%, rgba(253, 186, 116, 0.10) 48%, transparent 72%) !important;
+    }
+
+    html[data-theme="light"] .sidebar {
+      background: linear-gradient(180deg, rgba(253, 244, 248, 0.94) 0%, rgba(249, 241, 247, 0.96) 100%) !important;
+      border-right-color: rgba(225, 29, 72, 0.10) !important;
+      box-shadow: 6px 0 28px rgba(190, 24, 93, 0.05) !important;
     }
 
     html[data-theme="light"] .topbar {
-      background: rgba(250, 250, 251, 0.88) !important;
+      background: rgba(253, 249, 251, 0.84) !important;
+      border-bottom-color: rgba(225, 29, 72, 0.09) !important;
     }
 
     html[data-theme="light"] .topbar-right .mode-badge,
     html[data-theme="light"] .topbar-right .model-pill,
+    html[data-theme="light"] .topbar-right .btn-upgrade-pill,
+    html[data-theme="light"] .topbar-right .btn-desktop-pill,
     html[data-theme="light"] .topbar-right .btn-add-credits,
     html[data-theme="light"] .topbar-right #openQuickGuideBtn,
     html[data-theme="light"] .topbar-right #openDesktopInstallTopBtn,
     html[data-theme="light"] .topbar-right #planBadgeBtn {
-      background: #FFFFFF !important;
-      border-color: rgba(15, 23, 42, 0.10) !important;
-      color: #334155 !important;
+      background: rgba(255, 255, 255, 0.92) !important;
+      border-color: rgba(225, 29, 72, 0.14) !important;
+      color: #4A3856 !important;
+      box-shadow: 0 2px 10px rgba(190, 24, 93, 0.05) !important;
     }
 
-    html[data-theme="light"] .topbar-right .mode-badge:hover,
-    html[data-theme="light"] .topbar-right .model-pill:hover,
-    html[data-theme="light"] .topbar-right .btn-add-credits:hover,
-    html[data-theme="light"] .topbar-right #openQuickGuideBtn:hover,
-    html[data-theme="light"] .topbar-right #openDesktopInstallTopBtn:hover,
-    html[data-theme="light"] .topbar-right #planBadgeBtn:hover {
-      background: #F1F5F9 !important;
-      color: #0F172A !important;
+    html[data-theme="light"] .topbar-right .btn-upgrade-pill {
+      background: linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%) !important;
+      border-color: rgba(244, 63, 94, 0.30) !important;
+      color: #BE123C !important;
+    }
+
+    html[data-theme="light"] .welcome-title,
+    html[data-theme="light"] .hub-center-title.studio-gradient-title {
+      background: linear-gradient(135deg, #1F1726 0%, #BE123C 56%, #EA580C 100%) !important;
+      -webkit-background-clip: text !important;
+      background-clip: text !important;
+      -webkit-text-fill-color: transparent !important;
     }
 
     html[data-theme="light"] .sidebar-mode-tab.active {
       background: #FFFFFF !important;
-      color: #0F172A !important;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10) !important;
+      border-color: rgba(225, 29, 72, 0.16) !important;
+      color: #BE123C !important;
+      box-shadow: 0 2px 10px rgba(225, 29, 72, 0.10) !important;
     }
 
     html[data-theme="light"] .sidebar-new-chat-cta {
-      background: rgba(225, 29, 72, 0.08) !important;
-      border-color: rgba(225, 29, 72, 0.24) !important;
+      background: linear-gradient(135deg, #FFF1F2 0%, #FCE7F3 100%) !important;
+      border-color: rgba(244, 63, 94, 0.30) !important;
       color: #BE123C !important;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.10) !important;
+    }
+
+    html[data-theme="light"] .sidebar-nav-item {
+      color: #5B4E66 !important;
+    }
+
+    html[data-theme="light"] .sidebar-nav-item:hover {
+      background: rgba(225, 29, 72, 0.06) !important;
+      color: #1F1726 !important;
     }
 
     html[data-theme="light"] .sidebar-nav-item.active {
-      background: rgba(15, 23, 42, 0.06) !important;
-      color: #0F172A !important;
-      box-shadow: inset 2.5px 0 0 #E11D48 !important;
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.13) 0%, rgba(244, 114, 182, 0.06) 100%) !important;
+      border-color: rgba(244, 63, 94, 0.22) !important;
+      color: #BE123C !important;
+      box-shadow: inset 3px 0 0 #E11D48 !important;
     }
 
     html[data-theme="light"] .message-row.user .message-bubble {
-      background: #F1F3F7 !important;
-      border-color: rgba(15, 23, 42, 0.08) !important;
-      color: #0F172A !important;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+      background: linear-gradient(135deg, #E11D48 0%, #EC4899 65%, #F97316 100%) !important;
+      border-color: transparent !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 10px 26px rgba(225, 29, 72, 0.24) !important;
     }
 
     html[data-theme="light"] .message-row.assistant .message-bubble {
-      background: #FFFFFF !important;
-      border-color: rgba(15, 23, 42, 0.075) !important;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04) !important;
+      background: rgba(255, 255, 255, 0.94) !important;
+      border-color: rgba(225, 29, 72, 0.10) !important;
+      box-shadow: 0 8px 26px rgba(190, 24, 93, 0.06) !important;
     }
 
     html[data-theme="light"] .composer-pill,
     html[data-theme="light"] .studio-composer-box,
     html[data-theme="light"] .starter-card,
-    html[data-theme="light"] .language-picker {
-      background: #FFFFFF !important;
-      border-color: rgba(15, 23, 42, 0.10) !important;
-      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06) !important;
+    html[data-theme="light"] .language-picker,
+    html[data-theme="light"] .mode-switcher {
+      background: rgba(255, 255, 255, 0.94) !important;
+      border-color: rgba(225, 29, 72, 0.12) !important;
+      box-shadow: 0 12px 32px rgba(190, 24, 93, 0.07) !important;
     }
 
     html[data-theme="light"] .composer-pill:focus-within,
     html[data-theme="light"] .studio-composer-box:focus-within {
       border-color: rgba(225, 29, 72, 0.50) !important;
-      box-shadow: 0 10px 30px rgba(225, 29, 72, 0.09), 0 0 0 3px rgba(225, 29, 72, 0.10) !important;
+      box-shadow: 0 14px 36px rgba(225, 29, 72, 0.12), 0 0 0 3px rgba(244, 63, 94, 0.12) !important;
     }
 
     html[data-theme="light"] .studio-tool-tag,
     html[data-theme="light"] .hub-studio-badge,
     html[data-theme="light"] .lang-chip.active,
     html[data-theme="light"] .mini-mode-btn.active {
-      background: rgba(225, 29, 72, 0.09) !important;
-      border-color: rgba(225, 29, 72, 0.28) !important;
+      background: linear-gradient(135deg, #FFF1F2 0%, #FCE7F3 100%) !important;
+      border-color: rgba(244, 63, 94, 0.30) !important;
       color: #BE123C !important;
     }
 
-    html[data-theme="light"] .markdown-body a {
-      color: #E11D48 !important;
+    html[data-theme="light"] .code-block-header {
+      background: linear-gradient(90deg, #1E1B2B 0%, #151320 100%) !important;
     }
 
+    html[data-theme="light"] .markdown-body a,
     html[data-theme="light"] .markdown-body li::marker {
       color: #E11D48 !important;
     }
@@ -9942,7 +10101,7 @@
           </button>
           <button id="topbarAuthBtn" class="btn-primary-sm">Sign In</button>
           <button id="topbarProfileBtn" type="button" title="Account & Profile Settings" aria-label="Account profile"
-            style="display: none; width: 34px; height: 34px; padding: 0; overflow: hidden; border-radius: 50%; border: 1.5px solid rgba(167, 139, 250, 0.55); background: linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);">U</button>
+            style="display: none; width: 34px; height: 34px; padding: 0; overflow: hidden; border-radius: 50%; border: 1.5px solid rgba(251, 113, 133, 0.65); background: linear-gradient(135deg, #F43F5E 0%, #EC4899 55%, #FB923C 100%); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 14px rgba(244, 63, 94, 0.36);">U</button>
         </div>
       </header>
 
