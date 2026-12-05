@@ -1689,8 +1689,25 @@ def get_db_cursor() -> Generator[RealDictCursor, None, None]:
         )
 
     conn = None
+    discard_conn = False
     try:
-        conn = active_pool.getconn()
+        try:
+            conn = active_pool.getconn()
+        except pool.PoolError as exc:
+            # ThreadedConnectionPool raises immediately when every connection
+            # is busy.  Letting that exception escape produces an opaque 500
+            # and makes the frontend report a generic failure.  Return a
+            # retryable service-unavailable response instead.
+            logger.warning(
+                "PostgreSQL connection pool is exhausted (max=%s): %s",
+                DB_POOL_MAX_CONN,
+                exc,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database is busy. Please try again shortly.",
+                headers={"Retry-After": "2"},
+            ) from exc
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             yield cur
         conn.commit()
@@ -1699,6 +1716,7 @@ def get_db_cursor() -> Generator[RealDictCursor, None, None]:
             conn.rollback()
         raise
     except psycopg2.OperationalError as exc:
+        discard_conn = True
         if conn is not None and not conn.closed:
             conn.rollback()
         logger.error("PostgreSQL operational error: %s", exc)
@@ -1707,12 +1725,16 @@ def get_db_cursor() -> Generator[RealDictCursor, None, None]:
             detail="Database connection error. Please try again shortly.",
         ) from exc
     except Exception:
+        # A failed transaction or cursor operation may leave the connection in
+        # an unusable state even when psycopg2 has not marked it closed yet.
+        # Never put such a connection back into the shared pool.
+        discard_conn = True
         if conn is not None and not conn.closed:
             conn.rollback()
         raise
     finally:
         if conn is not None and active_pool is not None:
-            active_pool.putconn(conn, close=bool(conn.closed))
+            active_pool.putconn(conn, close=discard_conn or bool(conn.closed))
 
 
 def ensure_database_schema() -> bool:
