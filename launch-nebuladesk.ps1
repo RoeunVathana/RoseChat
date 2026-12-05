@@ -8,7 +8,7 @@ $installMode = if (Test-Path $modeFile) { (Get-Content $modeFile -Raw).Trim().To
 $uvicornExe = Join-Path $AppDir ".venv\Scripts\uvicorn.exe"
 $hasLocalRuntime = Test-Path $uvicornExe
 
-# 1. Express Cloud Mode: open immediately in <0.3s with ZERO 8-second wait!
+# 1. Express Cloud Mode: open immediately in <0.3s with ZERO server startup delay!
 $appUrl = $cloudAppUrl
 if ($installMode -ne "cloud" -and ($hasLocalRuntime -or $env:NEBULA_DESK_USE_CLOUD -eq "0")) {
     # Start Ollama AI runtime silently if installed and not already running
@@ -41,7 +41,7 @@ if ($installMode -ne "cloud" -and ($hasLocalRuntime -or $env:NEBULA_DESK_USE_CLO
             -WorkingDirectory $AppDir `
             -WindowStyle Hidden
 
-        # Wait up to 8 seconds ONLY because we actually started a local server
+        # Wait up to 8 seconds ONLY when we started a local server
         for ($i = 0; $i -lt 32; $i++) {
             Start-Sleep -Milliseconds 250
             try {
@@ -61,7 +61,14 @@ if ($installMode -ne "cloud" -and ($hasLocalRuntime -or $env:NEBULA_DESK_USE_CLO
     }
 }
 
-# 2. Launch native Chrome / Edge / Brave desktop app window with dedicated profile
+# 2. Dedicated RoseChatAI desktop browser profile for true standalone window & taskbar identity
+$profileRoot = Join-Path $env:LOCALAPPDATA "RoseChatAI"
+$profileDir = Join-Path $profileRoot "app-profile"
+if (-not (Test-Path $profileDir)) {
+    New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
+}
+
+# 3. Launch native Chrome / Edge / Brave desktop app window
 $browserCandidates = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
@@ -74,7 +81,14 @@ $browserCandidates = @(
 
 $browser = $browserCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($browser) {
-    Start-Process -FilePath $browser -ArgumentList "--app=$appUrl", "--window-size=1340,860", "--class=RoseChatAI"
+    Start-Process -FilePath $browser -ArgumentList @(
+        "--app=$appUrl",
+        "--user-data-dir=$profileDir",
+        "--window-size=1360,860",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--class=RoseChatAI"
+    )
 } else {
     Start-Process $appUrl
 }
