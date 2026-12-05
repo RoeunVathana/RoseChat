@@ -8947,6 +8947,155 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* ======================================================================
+       ULTRA-SMOOTH 120FPS STUDIO MOTION, SCROLL & GPU COMPOSITING POLISH
+       ====================================================================== */
+    body::before,
+    body::after {
+      transform: translateZ(0);
+      will-change: transform;
+    }
+
+    body,
+    .sidebar,
+    .topbar,
+    .composer-box,
+    .message-bubble {
+      transition: background-color 220ms ease, border-color 220ms ease, color 180ms ease;
+    }
+
+    .chat-scroll,
+    .sidebar-scroll-body,
+    .support-messages {
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Smooth message slide-in + content-visibility for 120fps long chats */
+    @keyframes silkyMsgIn {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    .message-row {
+      animation: silkyMsgIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 130px;
+    }
+
+    /* Silky Hub / View transition when switching sidebar workspaces */
+    @keyframes silkyHubIn {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .hub-view-enter {
+      animation: silkyHubIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Silky GPU spring entrance for all Modals & Support Panel */
+    @keyframes silkyModalCardIn {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 16px, 0) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    .modal-overlay.open > * {
+      animation: silkyModalCardIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      will-change: transform, opacity;
+    }
+
+    .support-panel:not([hidden]) {
+      animation: silkyModalCardIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      transform-origin: bottom right;
+      will-change: transform, opacity;
+    }
+
+    /* Smooth Sidebar collapse/expand & mobile drawer */
+    .sidebar {
+      transition:
+        width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 220ms ease,
+        border-color 220ms ease;
+      will-change: transform, width;
+    }
+
+    /* Smooth composer textarea height & focus ring */
+    #messageInput {
+      transition: height 110ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .composer-box {
+      transition:
+        border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Tactile spring hover & press across cards, nav items, and action buttons */
+    .sidebar-nav-item,
+    .session-item,
+    .starter-card,
+    .hub-card,
+    .agent-card,
+    .send-btn,
+    .icon-btn,
+    .code-copy-btn,
+    .followup-chip,
+    .scroll-bottom-btn,
+    .support-toggle {
+      transition:
+        transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 160ms ease,
+        opacity 180ms ease;
+    }
+
+    .starter-card:hover,
+    .hub-card:hover,
+    .agent-card:hover {
+      transform: translate3d(0, -3px, 0);
+    }
+
+    .sidebar-nav-item:active,
+    .send-btn:active,
+    .icon-btn:active,
+    .code-copy-btn:active,
+    .followup-chip:active,
+    .support-toggle:active {
+      transform: scale(0.95);
+    }
+
+    /* Respect OS Reduced Motion cleanly */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 
@@ -14355,9 +14504,13 @@ ${S_CLOSE}`;
         });
       }
 
-      function scrollToBottom(force = false) {
+      function scrollToBottom(force = false, smooth = false) {
         if (force || !state.userScrolledUp) {
-          els.chatScroll.scrollTop = els.chatScroll.scrollHeight;
+          if (smooth && typeof els.chatScroll.scrollTo === 'function') {
+            els.chatScroll.scrollTo({ top: els.chatScroll.scrollHeight, behavior: 'smooth' });
+          } else {
+            els.chatScroll.scrollTop = els.chatScroll.scrollHeight;
+          }
         }
       }
 
@@ -14495,7 +14648,7 @@ ${S_CLOSE}`;
         let streamRenderFrame = null;
         let lastStreamRenderAt = 0;
         let streamCompleted = false;
-        const STREAM_RENDER_INTERVAL_MS = 80;
+        const STREAM_RENDER_INTERVAL_MS = 42;
 
         const cancelScheduledStreamRender = () => {
           if (streamRenderTimer !== null) {
@@ -14759,13 +14912,18 @@ ${S_CLOSE}`;
         }
       }
 
+      let resizeInputRaf = 0;
       function autoResizeTextarea() {
-        if (!els.messageInput.value) {
-          els.messageInput.style.height = '40px';
-          return;
-        }
-        els.messageInput.style.height = 'auto';
-        els.messageInput.style.height = `${Math.min(Math.max(els.messageInput.scrollHeight, 40), 180)}px`;
+        if (resizeInputRaf) cancelAnimationFrame(resizeInputRaf);
+        resizeInputRaf = requestAnimationFrame(() => {
+          resizeInputRaf = 0;
+          if (!els.messageInput.value) {
+            els.messageInput.style.height = '40px';
+            return;
+          }
+          els.messageInput.style.height = 'auto';
+          els.messageInput.style.height = `${Math.min(Math.max(els.messageInput.scrollHeight, 40), 180)}px`;
+        });
       }
 
       els.collapseSidebarBtn.addEventListener('click', () => toggleSidebar(false));
@@ -14860,7 +15018,7 @@ ${S_CLOSE}`;
       els.effortPopover.addEventListener('click', (e) => e.stopPropagation());
       els.scrollBottomBtn.addEventListener('click', () => {
         state.userScrolledUp = false;
-        scrollToBottom(true);
+        scrollToBottom(true, true);
         els.scrollBottomBtn.classList.remove('visible');
       });
       els.micBtn.addEventListener('click', toggleVoiceDictation);
@@ -15201,12 +15359,17 @@ ${S_CLOSE}`;
       }
     });
 
+    let chatScrollRaf = 0;
     els.chatScroll.addEventListener('scroll', () => {
-      const distanceFromBottom =
-        els.chatScroll.scrollHeight - els.chatScroll.scrollTop - els.chatScroll.clientHeight;
-      state.userScrolledUp = distanceFromBottom > 90;
-      els.scrollBottomBtn.classList.toggle('visible', state.userScrolledUp && state.messages.length > 0);
-    });
+      if (chatScrollRaf) return;
+      chatScrollRaf = requestAnimationFrame(() => {
+        chatScrollRaf = 0;
+        const distanceFromBottom =
+          els.chatScroll.scrollHeight - els.chatScroll.scrollTop - els.chatScroll.clientHeight;
+        state.userScrolledUp = distanceFromBottom > 90;
+        els.scrollBottomBtn.classList.toggle('visible', state.userScrolledUp && state.messages.length > 0);
+      });
+    }, { passive: true });
 
     // ======================================================================
     // Gemini Sidebar Processes: Chat/Spark, Students, Images, Videos, Library, Customise & Notebooks
@@ -15586,6 +15749,7 @@ ${S_CLOSE}`;
     function exitHubView() {
       currentHubView = null;
       studioHubView.hidden = true;
+      studioHubView.classList.remove('hub-view-enter');
       studioHubView.innerHTML = '';
       if (composerDockEl) composerDockEl.style.display = '';
       renderChatView();
@@ -15605,6 +15769,9 @@ ${S_CLOSE}`;
       els.welcomeScreen.style.display = 'none';
       els.messagesList.hidden = true;
       studioHubView.hidden = false;
+      studioHubView.classList.remove('hub-view-enter');
+      void studioHubView.offsetWidth;
+      studioHubView.classList.add('hub-view-enter');
       if (composerDockEl) composerDockEl.style.display = keepBottomComposer ? '' : 'none';
       els.chatScroll.scrollTop = 0;
       closeMobileSidebar();

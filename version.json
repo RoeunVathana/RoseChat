@@ -30,7 +30,7 @@
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
     "main.py": "ae9ad7aa8ae8d17120cdf81bd1df2df4687d3315504cc3f5689b98051d650c81",
-    "index.html": "8a39278671899be06e4dd80c522a5c40e1186ef56d81d6b4a25dec851e74b3bf",
+    "index.html": "c42c2a0c7b1362cf6e796963ef6bbf14fe4fd27df109963f7187d95aa94d51b9",
     "landing.html": "07fa0f3d971e71c90df2b7ed87fa6e7e01d3cdf138c37f082347c9bc7c79ad68",
     "auth.html": "8dcddb27fb149988c16936a41b3677d6c96fcd5f1459bf9d611251924335ecb6",
     "admin.html": "ad66d9d541c0343ad9cad91f8286cea034b3855fa484dda266fa021d83f85922",
