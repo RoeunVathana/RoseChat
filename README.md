@@ -10,7 +10,7 @@ A full-stack, local-first AI chat, multi-language project builder, live web look
 - **Accounts, Quotas & Settings**: Unified `/auth/login` page with email/password and verified Google OAuth, rolling 5-hour & weekly usage quotas in PostgreSQL, custom instructions, voice dictation, and read-aloud. Phone/Apple sign-in remain disabled until their real providers are configured.
 - **AI Support & Telegram Admin Help**: Every visitor gets a support button, signed-in users can ask the dynamic support AI, and administrators can CRUD the published support knowledge base plus manage the Telegram contact from `/admin`.
 - **Serverless-ready runtime**: PostgreSQL and Redis connection pools are capped through environment variables, Redis-backed rate limiting is shared across replicas, and `/api/health` reports database, Redis, AI, and serverless status.
-- **3D Interactive Landing Page (`/`) & Native Windows `.exe` Installer**: Three.js interactive 3D voxel developer desk, EN/Khmer toggle, and a native C# Windows setup executable (`dist/RoseChatAI_1.2.2_x64-setup.exe`).
+- **3D Interactive Landing Page (`/`) & Native Windows `.exe` Installer**: Three.js interactive 3D voxel developer desk, EN/Khmer toggle, and a native C# Windows setup executable (`dist/RoseChatAI_1.2.3_x64-setup.exe`).
 - **Hosted first-run fallback**: The Windows launcher opens the hosted Railway app when local PostgreSQL or AI configuration is unavailable; private provider keys remain server-side and developers can force local mode with `NEBULA_DESK_USE_CLOUD=0`.
 - **Hosted-first installation**: The Windows wizard can finish without Python, PostgreSQL, or Ollama; those tools are optional for local mode, while the hosted Railway app remains available immediately.
 

@@ -64,7 +64,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 # ============================================================================
 
 BASE_DIR = Path(__file__).resolve().parent
-INSTALLER_FILENAME = "RoseChatAI_1.2.2_x64-setup.exe"
+INSTALLER_FILENAME = "RoseChatAI_1.2.3_x64-setup.exe"
+PREV_INSTALLER_FILENAME = "RoseChatAI_1.2.2_x64-setup.exe"
 LEGACY_INSTALLER_FILENAME = "NebulaDesk_1.2.2_x64-setup.exe"
 LEGACY_V1_INSTALLER_FILENAME = "NebulaDesk_1.0.0_x64-setup.exe"
 load_dotenv(BASE_DIR / ".env")
@@ -3772,6 +3773,7 @@ async def download_windows_exe() -> FileResponse:
     )
 
 
+@app.api_route(f"/download/{PREV_INSTALLER_FILENAME}", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route(f"/download/{LEGACY_INSTALLER_FILENAME}", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route(f"/download/{LEGACY_V1_INSTALLER_FILENAME}", methods=["GET", "HEAD"], include_in_schema=False)
 async def download_legacy_windows_exe() -> FileResponse:
@@ -4522,7 +4524,7 @@ async def ask_public_install_support_ai(
     )[:20000]
     system_message = (
         "You are the RoseChatAI Install & Support Assistant on the public /install download page. "
-        "Help visitors install RoseChatAI v1.2.2 on Windows (RoseChatAI_1.2.2_x64-setup.exe — 1-Click Express Cloud Install in ~3 seconds with zero Python required, or Full Local Mode with Ollama GPU + PostgreSQL), macOS, or Linux, "
+        "Help visitors install RoseChatAI v1.2.3 on Windows (RoseChatAI_1.2.3_x64-setup.exe — 1-Click Express Cloud Install in ~3 seconds with zero Python required, or Full Local Mode with Ollama GPU + PostgreSQL), macOS, or Linux, "
         "explain Windows SmartScreen safely ('More info' -> 'Run anyway' after verifying SHA-256), explain free Gold plan vs Plus/Pro plans, AI Agents, and troubleshooting. "
         "Keep answers friendly, clear, concise (under 180 words), and practical. "
         f"If human admin help is needed, share Telegram {settings['support_telegram_username']} ({settings['support_telegram_url']}). "
@@ -9678,9 +9680,9 @@ def parse_semver_tuple(ver: str) -> tuple[int, ...]:
 def get_local_version_info() -> Dict[str, Any]:
     vpath = BASE_DIR / "version.json"
     default_info = {
-        "version": "1.2.2",
-        "released_at": "2026-12-02",
-        "title": "NebulaDesk AI Studio",
+        "version": "1.2.3",
+        "released_at": "2026-12-06",
+        "title": "RoseChatAI Studio",
         "notes": [],
         "download_url": f"{DEFAULT_UPDATE_REPO_RAW}/dist/{INSTALLER_FILENAME}",
         "repo_raw_base": DEFAULT_UPDATE_REPO_RAW,
@@ -9741,7 +9743,7 @@ def get_admin_published_release(cur: Any) -> Optional[Dict[str, Any]]:
 async def get_system_version_status() -> Dict[str, Any]:
     """Compare local installed version against Admin-published release & GitHub manifest."""
     local = get_local_version_info()
-    cur_ver = str(local.get("version") or "1.2.2")
+    cur_ver = str(local.get("version") or "1.2.3")
     raw_base = str(local.get("repo_raw_base") or DEFAULT_UPDATE_REPO_RAW)
 
     remote_manifest = await asyncio.to_thread(fetch_github_version_manifest, raw_base)
@@ -12122,7 +12124,7 @@ def _query_bakong_md5_live(khqr_md5: str, gw: Mapping[str, Any]) -> Dict[str, An
             "Content-Type": "application/json",
             "Accept": "application/json",
             "Authorization": f"Bearer {token}",
-            "User-Agent": "RoseChatAI/1.2.2",
+            "User-Agent": "RoseChatAI/1.2.3",
         },
         method="POST",
     )

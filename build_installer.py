@@ -26,12 +26,12 @@ VERSION_FILE = BASE_DIR / "version.json"
 def get_app_version() -> str:
     try:
         data = json.loads(VERSION_FILE.read_text(encoding="utf-8"))
-        version = str(data.get("version", "1.2.2")).strip()
+        version = str(data.get("version", "1.2.3")).strip()
         if version:
             return version
     except Exception:
         pass
-    return "1.2.2"
+    return "1.2.3"
 
 
 APP_VERSION = get_app_version()

@@ -37,7 +37,7 @@ namespace NebulaDeskSetup
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
 
-        private const string APP_VERSION = "1.2.2";
+        private const string APP_VERSION = "1.2.3";
         private const string APP_NAME = "RoseChatAI";
         private const string CLOUD_URL = "https://rosechat-production.up.railway.app";
 
@@ -1410,7 +1410,7 @@ namespace NebulaDeskSetup
         {
             try { SetProcessDPIAware(); } catch { }
 
-            // Optional silent/unattended CLI mode: RoseChatAI_1.2.2_x64-setup.exe /S [--local] [--dir=D:\RoseChatAI] [--launch]
+            // Optional silent/unattended CLI mode: RoseChatAI_1.2.3_x64-setup.exe /S [--local] [--dir=D:\RoseChatAI] [--launch]
             bool silent = false;
             bool forceLocal = false;
             bool launchAfter = false;
