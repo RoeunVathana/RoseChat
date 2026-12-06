@@ -3811,7 +3811,9 @@ async def download_legacy_windows_exe() -> FileResponse:
 async def download_installer(os_name: str = "windows", os: Optional[str] = None) -> Response:
     """Serve native Windows .exe installer, or macOS/Linux ZIP installer bundle."""
     target_os = (os or os_name or "windows").strip().lower()
-    if target_os not in {"windows", "mac", "linux"}:
+    if target_os in {"mac", "macos", "osx", "darwin"}:
+        target_os = "mac"
+    elif target_os not in {"windows", "linux"}:
         target_os = "windows"
 
     if target_os == "windows":
@@ -3919,13 +3921,140 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "exec ./.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000\n"
     )
 
+    mac_install_command = (
+        "#!/usr/bin/env bash\n"
+        "# ======================================================================\n"
+        "# RoseChatAI Universal macOS Installer (Intel x64 & Apple Silicon M1-M4)\n"
+        "# Compatible with all macOS versions (10.15 Catalina -> macOS 15+ Sequoia)\n"
+        "# ======================================================================\n"
+        "set -e\n"
+        "SCRIPT_DIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n"
+        "APP_NAME=\"RoseChatAI\"\n"
+        "CLOUD_URL=\"https://rosechat-production.up.railway.app/app\"\n"
+        "SUPPORT_DIR=\"$HOME/Library/Application Support/RoseChatAI\"\n"
+        "APP_DIR=\"/Applications/RoseChatAI.app\"\n"
+        "if [ ! -w \"/Applications\" ]; then\n"
+        "  mkdir -p \"$HOME/Applications\"\n"
+        "  APP_DIR=\"$HOME/Applications/RoseChatAI.app\"\n"
+        "fi\n"
+        "echo '======================================================'\n"
+        "echo '  Installing RoseChatAI v" + APP_VERSION + " for macOS (Universal)'\n"
+        "echo '======================================================'\n"
+        "INSTALL_MODE=\"cloud\"\n"
+        "if [ \"${1:-}\" = \"--local\" ]; then\n"
+        "  INSTALL_MODE=\"local\"\n"
+        "elif [ \"${1:-}\" != \"--express\" ] && command -v osascript >/dev/null 2>&1; then\n"
+        "  CHOICE=$(osascript -e 'button returned of (display dialog \"Choose how to install RoseChatAI on your Mac:\\n\\n• Express Cloud (Recommended): Installs in 3 seconds, zero Python required.\\n• Full Local + Cloud: Sets up local Python venv + Ollama GPU support.\" with title \"RoseChatAI v" + APP_VERSION + " macOS Installer\" buttons {\"Cancel\", \"Full Local + Cloud\", \"Express Cloud (3 sec)\"} default button \"Express Cloud (3 sec)\")' 2>/dev/null || echo \"Express Cloud (3 sec)\")\n"
+        "  if [ \"$CHOICE\" = \"Cancel\" ]; then exit 0; fi\n"
+        "  if [ \"$CHOICE\" = \"Full Local + Cloud\" ]; then INSTALL_MODE=\"local\"; fi\n"
+        "fi\n"
+        "mkdir -p \"$SUPPORT_DIR\"\n"
+        "echo \"$INSTALL_MODE\" > \"$SUPPORT_DIR/install_mode.txt\"\n"
+        "for f in main.py index.html landing.html auth.html admin.html version.json schema.sql requirements.txt .env.example; do\n"
+        "  [ -f \"$SCRIPT_DIR/$f\" ] && cp -f \"$SCRIPT_DIR/$f\" \"$SUPPORT_DIR/$f\"\n"
+        "done\n"
+        "if [ -d \"$SCRIPT_DIR/assets\" ]; then\n"
+        "  rm -rf \"$SUPPORT_DIR/assets\" && cp -R \"$SCRIPT_DIR/assets\" \"$SUPPORT_DIR/assets\"\n"
+        "fi\n"
+        "if [ \"$INSTALL_MODE\" = \"local\" ]; then\n"
+        "  echo '[1/3] Setting up local Python environment...'\n"
+        "  cd \"$SUPPORT_DIR\"\n"
+        "  if [ ! -d \".venv\" ]; then python3 -m venv .venv; fi\n"
+        "  ./.venv/bin/pip install --upgrade pip -q\n"
+        "  ./.venv/bin/pip install -r requirements.txt -q\n"
+        "  if [ ! -f \".env\" ] && [ -f \".env.example\" ]; then\n"
+        "    SECRET=$(./.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))')\n"
+        "    sed \"s|replace-with-a-long-random-secret-key-at-least-32-chars|${SECRET}|\" .env.example > .env\n"
+        "  fi\n"
+        "fi\n"
+        "echo '[2/3] Creating native macOS app bundle: '\"$APP_DIR\"\n"
+        "rm -rf \"$APP_DIR\"\n"
+        "mkdir -p \"$APP_DIR/Contents/MacOS\" \"$APP_DIR/Contents/Resources\"\n"
+        "ICON_PNG=\"$SUPPORT_DIR/assets/nebuladesk-icon.png\"\n"
+        "if [ -f \"$ICON_PNG\" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then\n"
+        "  ICONSET=\"$SUPPORT_DIR/AppIcon.iconset\"\n"
+        "  rm -rf \"$ICONSET\" && mkdir -p \"$ICONSET\"\n"
+        "  for sz in 16 32 64 128 256 512; do\n"
+        "    sips -z $sz $sz \"$ICON_PNG\" --out \"$ICONSET/icon_${sz}x${sz}.png\" >/dev/null 2>&1 || true\n"
+        "    sz2=$((sz * 2))\n"
+        "    sips -z $sz2 $sz2 \"$ICON_PNG\" --out \"$ICONSET/icon_${sz}x${sz}@2x.png\" >/dev/null 2>&1 || true\n"
+        "  done\n"
+        "  iconutil -c icns \"$ICONSET\" -o \"$APP_DIR/Contents/Resources/AppIcon.icns\" 2>/dev/null || cp \"$ICON_PNG\" \"$APP_DIR/Contents/Resources/AppIcon.png\"\n"
+        "  rm -rf \"$ICONSET\"\n"
+        "fi\n"
+        "cat > \"$APP_DIR/Contents/Info.plist\" << 'PLIST'\n"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+        "<plist version=\"1.0\">\n"
+        "<dict>\n"
+        "  <key>CFBundleName</key><string>RoseChatAI</string>\n"
+        "  <key>CFBundleDisplayName</key><string>RoseChatAI</string>\n"
+        "  <key>CFBundleIdentifier</key><string>com.rosechatai.studio</string>\n"
+        "  <key>CFBundleVersion</key><string>" + APP_VERSION + "</string>\n"
+        "  <key>CFBundleShortVersionString</key><string>" + APP_VERSION + "</string>\n"
+        "  <key>CFBundleExecutable</key><string>RoseChatAI</string>\n"
+        "  <key>CFBundlePackageType</key><string>APPL</string>\n"
+        "  <key>CFBundleIconFile</key><string>AppIcon</string>\n"
+        "  <key>LSMinimumSystemVersion</key><string>10.15</string>\n"
+        "  <key>NSHighResolutionCapable</key><true/>\n"
+        "</dict>\n"
+        "</plist>\n"
+        "PLIST\n"
+        "cat > \"$APP_DIR/Contents/MacOS/RoseChatAI\" << 'LAUNCHER'\n"
+        "#!/usr/bin/env bash\n"
+        "SUPPORT_DIR=\"$HOME/Library/Application Support/RoseChatAI\"\n"
+        "PROFILE_DIR=\"$SUPPORT_DIR/app-profile\"\n"
+        "mkdir -p \"$PROFILE_DIR\"\n"
+        "APP_URL=\"https://rosechat-production.up.railway.app/app\"\n"
+        "MODE=$(cat \"$SUPPORT_DIR/install_mode.txt\" 2>/dev/null || echo \"cloud\")\n"
+        "if [ \"$MODE\" = \"local\" ] && [ -x \"$SUPPORT_DIR/.venv/bin/uvicorn\" ]; then\n"
+        "  if ! curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then\n"
+        "    (cd \"$SUPPORT_DIR\" && nohup ./.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 >/dev/null 2>&1 &)\n"
+        "    for _ in 1 2 3 4 5 6 7 8 9 10; do\n"
+        "      sleep 0.3\n"
+        "      curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1 && break\n"
+        "    done\n"
+        "  fi\n"
+        "  curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1 && APP_URL=\"http://localhost:8000/app\"\n"
+        "fi\n"
+        "for BROWSER in \\\n"
+        "  \"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" \\\n"
+        "  \"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge\" \\\n"
+        "  \"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser\" \\\n"
+        "  \"/Applications/Chromium.app/Contents/MacOS/Chromium\"; do\n"
+        "  if [ -x \"$BROWSER\" ]; then\n"
+        "    exec \"$BROWSER\" --app=\"$APP_URL\" --user-data-dir=\"$PROFILE_DIR\" --window-size=1360,860 --no-first-run\n"
+        "  fi\n"
+        "done\n"
+        "open \"$APP_URL\"\n"
+        "LAUNCHER\n"
+        "chmod +x \"$APP_DIR/Contents/MacOS/RoseChatAI\"\n"
+        "xattr -dr com.apple.quarantine \"$APP_DIR\" 2>/dev/null || true\n"
+        "echo '[3/3] RoseChatAI installed successfully to '\"$APP_DIR\"\n"
+        "open -a \"$APP_DIR\" || open \"$CLOUD_URL\"\n"
+    )
+
+    mac_uninstall_command = (
+        "#!/usr/bin/env bash\n"
+        "set -e\n"
+        "rm -rf \"/Applications/RoseChatAI.app\" \"$HOME/Applications/RoseChatAI.app\" \"$HOME/Library/Application Support/RoseChatAI\"\n"
+        "echo '[OK] RoseChatAI has been completely uninstalled from macOS.'\n"
+    )
+
     readme_txt = (
-        "RoseChatAI Studio — Local Installer Package\n"
-        "===========================================\n\n"
-        "1. Create a PostgreSQL database named `nebulachat` and run `schema.sql`.\n"
-        "2. Windows: run `.\\install-nebulachat.ps1`, edit `.env`, then double-click `start-nebulachat.bat`.\n"
-        "   macOS/Linux: run `chmod +x install-nebulachat.sh start-nebulachat.sh && ./install-nebulachat.sh`.\n"
-        "3. Open http://localhost:8000 (Landing) or http://localhost:8000/app (AI Workspace).\n"
+        f"RoseChatAI Studio v{APP_VERSION} — Universal Desktop Installer\n"
+        "==============================================================\n\n"
+        "macOS (ALL versions — Intel x64 & Apple Silicon M1/M2/M3/M4):\n"
+        "  1. Unzip this folder and double-click `Install RoseChatAI.command`.\n"
+        "     (If macOS Gatekeeper asks, right-click -> Open -> Open.)\n"
+        "  2. Choose Express Cloud (3 seconds, zero Python) or Full Local + Cloud.\n"
+        "  3. RoseChatAI.app is created in /Applications with your official icon!\n"
+        "  * Or install in 1 line via Terminal:\n"
+        "    curl -fsSL https://rosechat-production.up.railway.app/install.sh | bash\n\n"
+        "Windows:\n"
+        "  Run `RoseChatAI_1.2.3_x64-setup.exe` or `Install-RoseChatAI.bat`.\n\n"
+        "Linux:\n"
+        "  Run `chmod +x install-nebulachat.sh start-nebulachat.sh && ./install-nebulachat.sh`.\n"
     )
 
     buf = io.BytesIO()
@@ -3963,6 +4092,16 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
             zf.writestr(f"{package_root}/Install-RoseChatAI.bat", win_install_bat)
             zf.writestr(f"{package_root}/install-nebulachat.ps1", win_install_ps1)
             zf.writestr(f"{package_root}/start-nebulachat.bat", win_start_bat)
+        elif target_os == "mac":
+            for sh_name, sh_body in [
+                ("Install RoseChatAI.command", mac_install_command),
+                ("Uninstall RoseChatAI.command", mac_uninstall_command),
+                ("install-nebulachat.sh", unix_install_sh),
+                ("start-nebulachat.sh", unix_start_sh),
+            ]:
+                zinfo = zipfile.ZipInfo(f"{package_root}/{sh_name}")
+                zinfo.external_attr = 0o100755 << 16
+                zf.writestr(zinfo, sh_body)
         else:
             for sh_name, sh_body in [("install-nebulachat.sh", unix_install_sh), ("start-nebulachat.sh", unix_start_sh)]:
                 zinfo = zipfile.ZipInfo(f"{package_root}/{sh_name}")
@@ -3983,6 +4122,31 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
 async def head_download_installer(os_name: str = "windows", os: Optional[str] = None) -> Response:
     """Keep HEAD checks working without creating a duplicate OpenAPI operation."""
     return await download_installer(os_name=os_name, os=os)
+
+
+@app.get("/install.sh", include_in_schema=False)
+async def serve_unix_one_line_installer() -> Response:
+    """1-line curl|bash universal installer for all macOS (Intel & Apple Silicon) and Linux versions."""
+    script = (
+        "#!/usr/bin/env bash\n"
+        "set -e\n"
+        "TMP_DIR=\"$(mktemp -d)\"\n"
+        "trap 'rm -rf \"$TMP_DIR\"' EXIT\n"
+        "OS_NAME=\"$(uname -s)\"\n"
+        "if [ \"$OS_NAME\" = \"Darwin\" ]; then\n"
+        "  echo 'Downloading RoseChatAI for macOS (Universal)...'\n"
+        "  curl -fsSL \"https://rosechat-production.up.railway.app/api/download-installer?os=mac\" -o \"$TMP_DIR/RoseChatAI-mac.zip\"\n"
+        "  unzip -q \"$TMP_DIR/RoseChatAI-mac.zip\" -d \"$TMP_DIR\"\n"
+        "  chmod +x \"$TMP_DIR/RoseChatAI-mac/Install RoseChatAI.command\"\n"
+        "  \"$TMP_DIR/RoseChatAI-mac/Install RoseChatAI.command\" --express\n"
+        "else\n"
+        "  echo 'Downloading RoseChatAI for Linux...'\n"
+        "  curl -fsSL \"https://rosechat-production.up.railway.app/api/download-installer?os=linux\" -o \"$TMP_DIR/RoseChatAI-linux.zip\"\n"
+        "  unzip -q \"$TMP_DIR/RoseChatAI-linux.zip\" -d \"$HOME/RoseChatAI\"\n"
+        "  echo '[OK] Extracted to ~/RoseChatAI. Run ~/RoseChatAI/RoseChatAI-linux/install-nebulachat.sh'\n"
+        "fi\n"
+    )
+    return Response(content=script, media_type="text/x-shellscript; charset=utf-8")
 
 
 # ============================================================================
