@@ -3921,6 +3921,14 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "exec ./.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000\n"
     )
 
+    app_ver = "1.2.3"
+    try:
+        ver_path = BASE_DIR / "version.json"
+        if ver_path.exists():
+            app_ver = str(json.loads(ver_path.read_text(encoding="utf-8")).get("version") or "1.2.3")
+    except Exception:
+        app_ver = "1.2.3"
+
     mac_install_command = (
         "#!/usr/bin/env bash\n"
         "# ======================================================================\n"
@@ -3938,13 +3946,13 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "  APP_DIR=\"$HOME/Applications/RoseChatAI.app\"\n"
         "fi\n"
         "echo '======================================================'\n"
-        "echo '  Installing RoseChatAI v" + APP_VERSION + " for macOS (Universal)'\n"
+        "echo '  Installing RoseChatAI v" + app_ver + " for macOS (Universal)'\n"
         "echo '======================================================'\n"
         "INSTALL_MODE=\"cloud\"\n"
         "if [ \"${1:-}\" = \"--local\" ]; then\n"
         "  INSTALL_MODE=\"local\"\n"
         "elif [ \"${1:-}\" != \"--express\" ] && command -v osascript >/dev/null 2>&1; then\n"
-        "  CHOICE=$(osascript -e 'button returned of (display dialog \"Choose how to install RoseChatAI on your Mac:\\n\\n• Express Cloud (Recommended): Installs in 3 seconds, zero Python required.\\n• Full Local + Cloud: Sets up local Python venv + Ollama GPU support.\" with title \"RoseChatAI v" + APP_VERSION + " macOS Installer\" buttons {\"Cancel\", \"Full Local + Cloud\", \"Express Cloud (3 sec)\"} default button \"Express Cloud (3 sec)\")' 2>/dev/null || echo \"Express Cloud (3 sec)\")\n"
+        "  CHOICE=$(osascript -e 'button returned of (display dialog \"Choose how to install RoseChatAI on your Mac:\\n\\n• Express Cloud (Recommended): Installs in 3 seconds, zero Python required.\\n• Full Local + Cloud: Sets up local Python venv + Ollama GPU support.\" with title \"RoseChatAI v" + app_ver + " macOS Installer\" buttons {\"Cancel\", \"Full Local + Cloud\", \"Express Cloud (3 sec)\"} default button \"Express Cloud (3 sec)\")' 2>/dev/null || echo \"Express Cloud (3 sec)\")\n"
         "  if [ \"$CHOICE\" = \"Cancel\" ]; then exit 0; fi\n"
         "  if [ \"$CHOICE\" = \"Full Local + Cloud\" ]; then INSTALL_MODE=\"local\"; fi\n"
         "fi\n"
@@ -3990,8 +3998,8 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "  <key>CFBundleName</key><string>RoseChatAI</string>\n"
         "  <key>CFBundleDisplayName</key><string>RoseChatAI</string>\n"
         "  <key>CFBundleIdentifier</key><string>com.rosechatai.studio</string>\n"
-        "  <key>CFBundleVersion</key><string>" + APP_VERSION + "</string>\n"
-        "  <key>CFBundleShortVersionString</key><string>" + APP_VERSION + "</string>\n"
+        "  <key>CFBundleVersion</key><string>" + app_ver + "</string>\n"
+        "  <key>CFBundleShortVersionString</key><string>" + app_ver + "</string>\n"
         "  <key>CFBundleExecutable</key><string>RoseChatAI</string>\n"
         "  <key>CFBundlePackageType</key><string>APPL</string>\n"
         "  <key>CFBundleIconFile</key><string>AppIcon</string>\n"
@@ -4042,7 +4050,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
     )
 
     readme_txt = (
-        f"RoseChatAI Studio v{APP_VERSION} — Universal Desktop Installer\n"
+        f"RoseChatAI Studio v{app_ver} — Universal Desktop Installer\n"
         "==============================================================\n\n"
         "macOS (ALL versions — Intel x64 & Apple Silicon M1/M2/M3/M4):\n"
         "  1. Unzip this folder and double-click `Install RoseChatAI.command`.\n"
