@@ -4021,6 +4021,8 @@ def is_safe_public_url(url: str) -> bool:
             if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
                 ip_obj = ip_obj.ipv4_mapped
             if (
+                not ip_obj.is_global
+                or
                 ip_obj.is_private
                 or ip_obj.is_loopback
                 or ip_obj.is_link_local
@@ -12462,8 +12464,29 @@ def _public_app_url(request: Optional[Request] = None) -> str:
     """Return the HTTPS origin used by Stripe for success and cancel redirects."""
     configured = (os.getenv("APP_BASE_URL", "").strip() or os.getenv("PUBLIC_APP_URL", "").strip()).rstrip("/")
     if configured:
-        return configured
-    if request is not None:
+        try:
+            parsed = urllib.parse.urlparse(configured)
+            allowed_schemes = {"https"} if APP_ENV == "production" else {"http", "https"}
+            if (
+                parsed.scheme not in allowed_schemes
+                or not parsed.hostname
+                or parsed.username
+                or parsed.password
+                or parsed.query
+                or parsed.fragment
+            ):
+                return ""
+            if APP_ENV == "production":
+                allowed = _configured_allowed_hosts()
+                if allowed and parsed.hostname.lower().rstrip(".") not in allowed:
+                    return ""
+            return configured
+        except ValueError:
+            return ""
+    # Never derive a production payment origin from forwarded headers. Those
+    # headers are only trustworthy when set by a controlled reverse proxy, and
+    # accepting an attacker-supplied host here could redirect Stripe users off-site.
+    if request is not None and APP_ENV != "production":
         forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
         forwarded_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip()
         scheme = forwarded_proto or request.url.scheme
