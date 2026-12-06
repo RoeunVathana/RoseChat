@@ -7969,9 +7969,9 @@
         const badgeVec = new THREE.Vector3();
         const camStartPos = new THREE.Vector3(4.8, 3.8, 7.6);
         const camMidPos = new THREE.Vector3(-2.35, 2.75, 2.55);
-        const camEndPos = new THREE.Vector3(-0.74, 2.01, 0.08);
+        const camEndPos = new THREE.Vector3(-0.62, 2.30, 0.72);
         const lookStart = new THREE.Vector3(-2.05, 1.25, 0.05);
-        const lookEnd = new THREE.Vector3(-0.84, 2.00, -1.06);
+        const lookEnd = new THREE.Vector3(-0.84, 2.30, -1.06);
         const tmpCamPos = new THREE.Vector3();
         const tmpLook = new THREE.Vector3();
         let waveBlend = 0;
@@ -8124,8 +8124,8 @@
 
           // Sleek Pearl-Glass AI Assistant Orbs orbit smoothly — left bot hovers right beside left monitor during zoom!
           botA.position.set(
-            -1.48 + Math.cos(t * 1.0) * 0.14 * (1 - camPhase * 0.5),
-            2.65 + (1 - camPhase) * 0.40 + Math.sin(t * 1.9) * 0.14,
+            -1.48 - camPhase * 0.72 + Math.cos(t * 1.0) * 0.14 * (1 - camPhase * 0.5),
+            2.65 + (1 - camPhase) * 0.40 + camPhase * 0.55 + Math.sin(t * 1.9) * 0.14,
             -0.55 + Math.sin(t * 1.0) * 0.14
           );
           botA.rotation.y = 0.45 + camPhase * 0.45 + Math.sin(t * 1.1) * 0.20;
