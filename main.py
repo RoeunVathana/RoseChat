@@ -6600,6 +6600,88 @@ def _save_generated_media_file(prefix: str, raw_bytes: bytes, ext: str) -> str:
     return f"/media/generated/{fname}"
 
 
+def _build_local_cinema_svg_frame(
+    shot: Dict[str, str],
+    vw: int,
+    vh: int,
+    shot_index: int,
+    total_shots: int,
+    fx: str,
+) -> bytes:
+    """Build a deterministic local scene when every remote media provider fails."""
+    palettes = {
+        "neon_rain": ("#07152B", "#7C3AED", "#22D3EE"),
+        "golden_dust": ("#2B1608", "#F59E0B", "#FDE68A"),
+        "fire_embers": ("#2B0B0B", "#EF4444", "#FB923C"),
+        "starfield_warp": ("#070B2B", "#2563EB", "#A78BFA"),
+        "sakura_petals": ("#2A1025", "#EC4899", "#FBCFE8"),
+        "snow": ("#0B1D2A", "#38BDF8", "#E0F2FE"),
+        "confetti": ("#17112D", "#A855F7", "#F472B6"),
+    }
+    bg, accent, highlight = palettes.get(fx, ("#0B1024", "#8B5CF6", "#C4B5FD"))
+    title = html_lib.escape(str(shot.get("caption") or f"Cinema Shot {shot_index + 1}")[:72], quote=True)
+    prompt = re.sub(r"\s+", " ", str(shot.get("prompt") or "Cinematic scene")).strip()[:180]
+    prompt = html_lib.escape(prompt, quote=True)
+    motion = html_lib.escape(str(shot.get("motion") or "cinematic movement")[:32], quote=True)
+    gradient_id = f"rosechatFallback{shot_index + 1}"
+    cx = 22 + ((shot_index * 17) % 56)
+    cy = 30 + ((shot_index * 23) % 42)
+    ring_r = 120 + ((shot_index * 19) % 110)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{vw}" height="{vh}" viewBox="0 0 {vw} {vh}" role="img" aria-label="{title}">
+  <defs>
+    <linearGradient id="{gradient_id}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="{bg}"/>
+      <stop offset="0.58" stop-color="{accent}" stop-opacity="0.58"/>
+      <stop offset="1" stop-color="#05050B"/>
+    </linearGradient>
+    <radialGradient id="{gradient_id}Glow" cx="{cx}%" cy="{cy}%" r="62%">
+      <stop offset="0" stop-color="{highlight}" stop-opacity="0.78"/>
+      <stop offset="0.42" stop-color="{accent}" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#05050B" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="{gradient_id}Blur"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="{vw}" height="{vh}" fill="url(#{gradient_id})"/>
+  <rect width="{vw}" height="{vh}" fill="url(#{gradient_id}Glow)"/>
+  <circle cx="{int(vw * cx / 100)}" cy="{int(vh * cy / 100)}" r="{ring_r}" fill="none" stroke="{highlight}" stroke-opacity="0.34" stroke-width="3"/>
+  <circle cx="{int(vw * cx / 100)}" cy="{int(vh * cy / 100)}" r="{max(24, ring_r // 3)}" fill="{highlight}" fill-opacity="0.18" filter="url(#{gradient_id}Blur)"/>
+  <path d="M0 {int(vh * 0.76)} Q {int(vw * 0.24)} {int(vh * 0.51)} {int(vw * 0.5)} {int(vh * 0.75)} T {vw} {int(vh * 0.64)}" fill="none" stroke="{highlight}" stroke-opacity="0.24" stroke-width="2"/>
+  <path d="M0 {int(vh * 0.86)} Q {int(vw * 0.31)} {int(vh * 0.62)} {vw} {int(vh * 0.82)}" fill="none" stroke="{accent}" stroke-opacity="0.52" stroke-width="5"/>
+  <g fill="{highlight}" fill-opacity="0.72">
+    <circle cx="{int(vw * 0.12)}" cy="{int(vh * 0.18)}" r="3"/><circle cx="{int(vw * 0.78)}" cy="{int(vh * 0.22)}" r="2"/>
+    <circle cx="{int(vw * 0.66)}" cy="{int(vh * 0.12)}" r="2.5"/><circle cx="{int(vw * 0.89)}" cy="{int(vh * 0.58)}" r="3"/>
+  </g>
+  <rect x="34" y="{vh - 158}" width="{vw - 68}" height="112" rx="18" fill="#05050B" fill-opacity="0.52" stroke="{highlight}" stroke-opacity="0.25"/>
+  <text x="58" y="{vh - 112}" fill="#FFFFFF" font-family="Inter,Arial,sans-serif" font-size="28" font-weight="700">{title}</text>
+  <text x="58" y="{vh - 78}" fill="{highlight}" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="600">Shot {shot_index + 1} of {total_shots}  •  {motion}</text>
+  <text x="58" y="{vh - 52}" fill="#CBD5E1" fill-opacity="0.84" font-family="Inter,Arial,sans-serif" font-size="12">{prompt}</text>
+</svg>'''
+    return svg.encode("utf-8")
+
+
+async def _build_local_cinema_fallback_frames_async(
+    shots_list: List[Dict[str, str]],
+    vw: int,
+    vh: int,
+    fx: str,
+) -> List[Dict[str, Any]]:
+    """Return playable local SVG scenes instead of failing when cloud media is unavailable."""
+    frames: List[Dict[str, Any]] = []
+    total_shots = max(1, len(shots_list))
+    for idx, shot in enumerate(shots_list):
+        svg_bytes = _build_local_cinema_svg_frame(shot, vw, vh, idx, total_shots, fx)
+        url = await asyncio.to_thread(_save_generated_media_file, f"vid_local_s{idx + 1}", svg_bytes, ".svg")
+        frames.append({
+            "url": url,
+            "caption": shot.get("caption") or f"Cinema Shot {idx + 1}",
+            "motion": shot.get("motion") or "zoom-in",
+            "prompt": shot.get("prompt") or "Local procedural cinema scene",
+            "engine": "RoseChatAI local procedural fallback",
+            "fallback": True,
+        })
+    return frames
+
+
 async def _render_cinema_video_frames_async(
     shots_list: List[Dict[str, str]],
     vw: int,
@@ -8582,10 +8664,32 @@ async def chat_stream(
                         "total": 5,
                         "label": f"Rendering {len(shots_list)} FLUX.1 HD Cinema Scenes ({vw}×{vh})...",
                     })
-                    ready_frames = await _render_cinema_video_frames_async(shots_list, vw, vh)
+                    render_error: Optional[Exception] = None
+                    try:
+                        ready_frames = await _render_cinema_video_frames_async(shots_list, vw, vh)
+                    except Exception as render_exc:
+                        render_error = render_exc
+                        logger.exception("Cinema scene rendering failed; switching to local fallback scenes.")
+                        ready_frames = []
 
-                    if not ready_frames:
-                        raise RuntimeError("Could not render AI video scenes right now. Please try again in a moment or add GEMINI_API_KEY / OPENAI_API_KEY / FAL_KEY / HF_TOKEN / POLLINATIONS_API_KEY in .env.")
+                    used_local_fallback = not ready_frames
+                    if used_local_fallback:
+                        logger.warning(
+                            "Cloud cinema providers returned no usable scenes%s; building local procedural fallback.",
+                            f" ({render_error})" if render_error else "",
+                        )
+                        yield sse_event({
+                            "type": "progress",
+                            "step": 4,
+                            "total": 5,
+                            "label": "Cloud media unavailable — building local fallback scenes...",
+                        })
+                        ready_frames = await _build_local_cinema_fallback_frames_async(
+                            shots_list,
+                            vw,
+                            vh,
+                            board.get("fx", "sparkles"),
+                        )
 
                     yield sse_event({"type": "progress", "step": 5, "total": 5, "label": "Mastering 60fps Cinema Engine, 10-Motion Camera Rig & Synth Audio..."})
                     video_payload = {
@@ -8598,10 +8702,17 @@ async def chat_stream(
                         "ratio": ratio_label,
                         "duration_sec": round(len(ready_frames) * 3.4, 1),
                         "frames": ready_frames,
+                        "engine": "RoseChatAI local procedural fallback" if used_local_fallback else "RoseChatAI Cinema Engine",
+                        "fallback": used_local_fallback,
                     }
+                    ready_label = (
+                        "Local procedural cinema fallback ready — cloud media provider unavailable."
+                        if used_local_fallback
+                        else f"**Ultra Cinema AI Video Ready — {board['title']}** ({len(ready_frames)} FLUX.1 HD scenes • 60fps • {vw}×{vh} • {ratio_label})"
+                    )
                     reply_md = (
                         f"```rosechatai-video\n{json.dumps(video_payload, ensure_ascii=False)}\n```\n\n"
-                        f"**Ultra Cinema AI Video Ready — {board['title']}** ({len(ready_frames)} FLUX.1 HD scenes • 60fps • {vw}×{vh} • {ratio_label})\n\n"
+                        f"{ready_label}\n\n"
                         + "\n".join(f"- **Shot {i + 1} ({f.get('motion', 'zoom-in')}):** {f['caption']}" for i, f in enumerate(ready_frames))
                     )
                 accumulated_chunks.append(reply_md)
