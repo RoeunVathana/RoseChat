@@ -3618,17 +3618,98 @@
 
     @media (min-width: 901px) {
       .hero-dive-track {
-        min-height: 235vh;
+        min-height: 290vh;
       }
 
       .hero-dive-track > .hero {
         position: sticky;
         top: 0;
+        height: 100vh;
         min-height: 100vh;
+        width: 100%;
         display: flex;
         align-items: center;
-        padding: 76px 0 42px;
+        padding: 64px 0 0;
         overflow: hidden;
+        background-color: #0B0E16;
+        background-image:
+          linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+        background-size: 46px 46px;
+      }
+
+      html[data-theme="light"] .hero-dive-track > .hero {
+        background-color: #F4F7FC;
+        background-image:
+          linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+      }
+
+      .hero-dive-track .hero-grid {
+        position: static;
+        display: block;
+        width: 100%;
+        pointer-events: none;
+      }
+
+      .hero-dive-track .hero-copy {
+        position: relative;
+        z-index: 5;
+        max-width: 500px;
+        pointer-events: auto;
+        padding: 26px 28px;
+        border-radius: 24px;
+        background: linear-gradient(135deg, rgba(11, 14, 22, 0.78) 0%, rgba(11, 14, 22, 0.42) 100%);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+      }
+
+      html[data-theme="light"] .hero-dive-track .hero-copy {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.56) 100%);
+        border: 1px solid rgba(15, 23, 42, 0.08);
+      }
+
+      /* FULL-SCREEN 100vw x 100vh Interactive 3D Stage anchored directly to sticky .hero! */
+      .hero-dive-track .hero-stage {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 100% !important;
+        z-index: 1;
+        perspective: none;
+      }
+
+      .hero-dive-track .voxel-scene-wrap,
+      html[data-theme="dark"] .hero-dive-track .voxel-scene-wrap,
+      html[data-theme="light"] .hero-dive-track .voxel-scene-wrap {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+      }
+
+      .hero-dive-track .voxel-3d-canvas {
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 0 !important;
+        display: block !important;
+      }
+
+      .hero-dive-track .voxel-drag-hint {
+        right: 68px;
+        left: auto;
+        bottom: 22px;
+        transform: none;
       }
     }
 
@@ -4295,9 +4376,9 @@
 
     <!-- Floating 3-Dot Cinema Stage Rail (Click or Scroll) -->
     <div id="diveStageDots" class="dive-stage-dots" aria-label="3D Desk to Web Studio stages">
-      <button type="button" class="dive-stage-dot active" data-dive-stage="0" title="1. 3D Developer Desk"></button>
-      <button type="button" class="dive-stage-dot" data-dive-stage="0.32" title="2. Zoom Into Computer"></button>
-      <button type="button" class="dive-stage-dot" data-dive-stage="0.82" title="3. Real Computer Screen (Live Web)"></button>
+      <button type="button" class="dive-stage-dot active" data-dive-stage="0" title="1. Full-Screen 3D Desk (Developer Faces You)"></button>
+      <button type="button" class="dive-stage-dot" data-dive-stage="0.48" title="2. Over-the-Shoulder Full-Screen Monitor Zoom"></button>
+      <button type="button" class="dive-stage-dot" data-dive-stage="0.86" title="3. Real Interactive RoseChatAI Studio"></button>
     </div>
 
     <!-- Scroll-to-Enter Computer Cue Pill -->
@@ -4922,7 +5003,7 @@
         return t * t * (3 - 2 * t);
       }
 
-      // Unified 120fps Damped Spring Visual Applier (ZERO ghost overlap — crisp clean swap into Real Monitor!)
+      // Unified 120fps Damped Spring Visual Applier (Full-Screen 3D Stage -> Clean Handoff to Real Monitor!)
       function applyDiveVisuals(blend) {
         if (!isDesktopDiveActive) {
           if (heroCopyEl) { heroCopyEl.style.opacity = ''; heroCopyEl.style.transform = ''; heroCopyEl.style.pointerEvents = ''; heroCopyEl.style.visibility = ''; }
@@ -4933,28 +5014,25 @@
           return;
         }
 
-        const pCopy = smoothstep(0.02, 0.28, blend);
-        const pStage = smoothstep(0.04, 0.48, blend);
-        // Clean non-overlapping handoff: 3D desk fades out by 0.53 BEFORE real monitor pops in at 0.53 -> 0.68!
-        const pStageFade = smoothstep(0.42, 0.53, blend);
-        const pPortal = smoothstep(0.53, 0.68, blend);
-        // Soft luminous light-bloom bridges the exact 0.42 -> 0.64 handoff cleanly
-        const bloomIn = smoothstep(0.36, 0.52, blend);
-        const bloomOut = 1 - smoothstep(0.54, 0.68, blend);
+        const pCopy = smoothstep(0.02, 0.24, blend);
+        // Full-screen 3D stage stays 100% crisp through the entire over-shoulder monitor zoom (0 -> 0.58),
+        // then cleanly hands off to the live interactive Studio Display (0.64 -> 0.78) with ZERO ghost overlap!
+        const pStageFade = smoothstep(0.56, 0.66, blend);
+        const pPortal = smoothstep(0.66, 0.78, blend);
+        const bloomIn = smoothstep(0.50, 0.64, blend);
+        const bloomOut = 1 - smoothstep(0.66, 0.78, blend);
         const pBloom = bloomIn * bloomOut;
 
         if (heroCopyEl) {
           const copyOp = 1 - pCopy;
           heroCopyEl.style.opacity = copyOp.toFixed(3);
           heroCopyEl.style.visibility = copyOp <= 0.01 ? 'hidden' : 'visible';
-          heroCopyEl.style.transform = `translate3d(${(-48 * pCopy).toFixed(1)}px, 0, 0)`;
-          heroCopyEl.style.pointerEvents = pCopy > 0.6 ? 'none' : '';
+          heroCopyEl.style.transform = `translate3d(${(-54 * pCopy).toFixed(1)}px, 0, 0)`;
+          heroCopyEl.style.pointerEvents = pCopy > 0.55 ? 'none' : '';
         }
         if (heroStageEl) {
           const stageOp = 1 - pStageFade;
-          const shiftX = -22 * pStage;
-          const scaleVal = 1 + 0.24 * pStage;
-          heroStageEl.style.transform = `translate3d(${shiftX.toFixed(2)}%, 0, 0) scale(${scaleVal.toFixed(3)})`;
+          heroStageEl.style.transform = '';
           heroStageEl.style.opacity = stageOp.toFixed(3);
           heroStageEl.style.visibility = stageOp <= 0.01 ? 'hidden' : 'visible';
         }
@@ -4962,29 +5040,29 @@
           voxelScene.classList.toggle('is-diving', blend > 0.14);
         }
         if (monitorPortalBloom) {
-          monitorPortalBloom.style.opacity = (pBloom * 0.85).toFixed(3);
-          monitorPortalBloom.style.transform = `scale(${(0.8 + pBloom * 0.35).toFixed(3)}) translateZ(0)`;
+          monitorPortalBloom.style.opacity = (pBloom * 0.80).toFixed(3);
+          monitorPortalBloom.style.transform = `scale(${(0.82 + pBloom * 0.30).toFixed(3)}) translateZ(0)`;
         }
         if (diveScrollCue) {
-          const cueAlpha = 1 - smoothstep(0.34, 0.48, blend);
+          const cueAlpha = 1 - smoothstep(0.52, 0.64, blend);
           diveScrollCue.style.opacity = cueAlpha.toFixed(3);
           diveScrollCue.style.pointerEvents = cueAlpha > 0.2 ? 'auto' : 'none';
           if (diveScrollCueText) {
-            diveScrollCueText.textContent = blend > 0.10
-              ? 'Zooming into real RoseChatAI computer screen...'
-              : 'Scroll to enter the computer & preview RoseChatAI Web ↓';
+            diveScrollCueText.textContent = blend > 0.12
+              ? 'Rotating into RoseChatAI Studio monitor...'
+              : 'Scroll to watch developer turn & enter the computer ↓';
           }
         }
         if (monitorWebPortal) {
-          const portalScale = 0.84 + 0.16 * pPortal;
-          const portalY = 18 * (1 - pPortal);
+          const portalScale = 0.88 + 0.12 * pPortal;
+          const portalY = 16 * (1 - pPortal);
           monitorWebPortal.style.visibility = pPortal <= 0.005 ? 'hidden' : 'visible';
           monitorWebPortal.style.opacity = pPortal.toFixed(3);
           monitorWebPortal.style.transform = `translate3d(0, ${portalY.toFixed(1)}px, 0) scale(${portalScale.toFixed(3)})`;
           monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.88);
         }
         if (diveStageDotBtns.length === 3) {
-          const activeIdx = blend < 0.20 ? 0 : (blend < 0.54 ? 1 : 2);
+          const activeIdx = blend < 0.22 ? 0 : (blend < 0.66 ? 1 : 2);
           diveStageDotBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIdx));
         }
       }
@@ -5286,19 +5364,21 @@
         world.add(desk);
 
         // 3. Realistic Dual Apple Studio Displays with REAL Live Syntax-Highlighted Code + RoseChatAI Preview!
+        // Left Main Monitor = Ultra-Crisp 1536x960 3-Column RoseChatAI Studio UI (like Rex Desk showcase!)
+        // Right Monitor = Real Live-Typing Python/Async Code Editor + Sandbox Terminal!
+        const studioCanvas = document.createElement('canvas');
+        studioCanvas.width = 1536;
+        studioCanvas.height = 960;
+        const sctx = studioCanvas.getContext('2d');
+        const studioTex = new THREE.CanvasTexture(studioCanvas);
+        studioTex.anisotropy = 8;
+
         const codeCanvas = document.createElement('canvas');
         codeCanvas.width = 1024;
         codeCanvas.height = 640;
         const cctx = codeCanvas.getContext('2d');
         const codeTex = new THREE.CanvasTexture(codeCanvas);
         codeTex.anisotropy = 8;
-
-        const studioCanvas = document.createElement('canvas');
-        studioCanvas.width = 1024;
-        studioCanvas.height = 640;
-        const sctx = studioCanvas.getContext('2d');
-        const studioTex = new THREE.CanvasTexture(studioCanvas);
-        studioTex.anisotropy = 8;
 
         const REAL_CODE_LINES = [
           [{ c: '#64748B', s: '# RoseChatAI Autonomous Agent Engine v2' }],
@@ -5418,80 +5498,168 @@
           }
           codeTex.needsUpdate = true;
 
-          // --- RIGHT MONITOR: Live RoseChatAI Studio Web UI Preview ---
-          sctx.fillStyle = '#060811';
-          sctx.fillRect(0, 0, 1024, 640);
-          const sGrad = sctx.createRadialGradient(600, 110, 40, 560, 260, 520);
-          sGrad.addColorStop(0, 'rgba(99, 102, 241, 0.30)');
-          sGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.10)');
-          sGrad.addColorStop(1, 'rgba(6, 8, 17, 0)');
+          // --- MAIN LEFT MONITOR (1536x960): Ultra-Crisp 3-Column Live RoseChatAI Agent Studio ---
+          sctx.fillStyle = '#090C15';
+          sctx.fillRect(0, 0, 1536, 960);
+          const sGrad = sctx.createRadialGradient(880, 150, 60, 820, 360, 760);
+          sGrad.addColorStop(0, `rgba(99, 102, 241, ${(0.22 + diveFactor * 0.14).toFixed(2)})`);
+          sGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.08)');
+          sGrad.addColorStop(1, 'rgba(9, 12, 21, 0)');
           sctx.fillStyle = sGrad;
-          sctx.fillRect(0, 0, 1024, 640);
+          sctx.fillRect(0, 0, 1536, 960);
 
-          // Studio Sidebar
-          sctx.fillStyle = 'rgba(12, 15, 25, 0.94)';
-          sctx.fillRect(0, 0, 224, 640);
+          // Left Sidebar (0..290)
+          sctx.fillStyle = '#0D101B';
+          sctx.fillRect(0, 0, 290, 960);
           sctx.fillStyle = 'rgba(255,255,255,0.08)';
-          sctx.fillRect(224, 0, 1, 640);
-          sctx.font = '700 22px "Inter", sans-serif';
+          sctx.fillRect(290, 0, 1, 960);
+          sctx.fillStyle = '#6366F1';
+          sctx.fillRect(26, 28, 30, 30);
+          sctx.font = '700 26px "Inter", sans-serif';
           sctx.fillStyle = '#F8FAFC';
-          sctx.fillText('RoseChatAI', 26, 48);
-          const navItems = ['New chat', 'AI Agents', 'Images', 'Videos', 'Notebooks'];
-          sctx.font = '500 17px "Inter", sans-serif';
-          navItems.forEach((item, idx) => {
+          sctx.fillText('RoseChatAI', 68, 52);
+
+          const sbItems = ['New chat', 'AI Agents', 'Notifications', 'Notebooks', 'Live Preview', 'Code Sandbox'];
+          sctx.font = '500 21px "Inter", sans-serif';
+          sbItems.forEach((lbl, idx) => {
             if (idx === 1) {
               sctx.fillStyle = 'rgba(99, 102, 241, 0.24)';
-              sctx.fillRect(16, 82 + idx * 46, 192, 36);
+              sctx.fillRect(16, 96 + idx * 54, 258, 44);
               sctx.fillStyle = '#FFFFFF';
             } else {
               sctx.fillStyle = '#94A3B8';
             }
-            sctx.fillText(item, 30, 106 + idx * 46);
+            sctx.fillText(lbl, 34, 125 + idx * 54);
           });
 
-          // Live AI Agent Conversation Cards
-          sctx.fillStyle = '#4F46E5';
-          sctx.fillRect(468, 66, 496, 64);
+          sctx.font = '700 15px "Inter", sans-serif';
+          sctx.fillStyle = '#64748B';
+          sctx.fillText('ACTIVE AGENTS', 28, 470);
+          const agentsList = ['Code_Agent  ● active', 'SQL_Analyst', 'Web_Researcher'];
           sctx.font = '500 19px "Inter", sans-serif';
+          agentsList.forEach((ag, idx) => {
+            if (idx === 0) {
+              sctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+              sctx.fillRect(16, 492 + idx * 54, 258, 44);
+              sctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+              sctx.lineWidth = 1.5;
+              sctx.strokeRect(16, 492 + idx * 54, 258, 44);
+              sctx.fillStyle = '#E0F2FE';
+            } else {
+              sctx.fillStyle = '#94A3B8';
+            }
+            sctx.fillText(ag, 32, 521 + idx * 54);
+          });
+
+          // Center Chat Column (291..1140)
+          sctx.fillStyle = 'rgba(13, 16, 27, 0.85)';
+          sctx.fillRect(291, 0, 849, 70);
+          sctx.fillStyle = 'rgba(255,255,255,0.08)';
+          sctx.fillRect(291, 70, 849, 1);
+          sctx.font = '700 22px "Inter", sans-serif';
+          sctx.fillStyle = '#F8FAFC';
+          sctx.fillText('Code_Agent  •  Autonomous TDD Engineer', 324, 44);
+
+          // User Bubble 1
+          sctx.fillStyle = '#2563EB';
+          sctx.fillRect(460, 108, 646, 66);
+          sctx.font = '500 21px "Inter", sans-serif';
           sctx.fillStyle = '#FFFFFF';
-          sctx.fillText('Verify parallel Python + SQL tools & stream report', 490, 106);
+          sctx.fillText('The cart ignores discount codes. Can you fix & verify it?', 486, 148);
 
-          // Verified Assistant Card
-          sctx.fillStyle = 'rgba(18, 22, 36, 0.92)';
-          sctx.fillRect(268, 162, 696, 306);
-          sctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
-          sctx.lineWidth = 2;
-          sctx.strokeRect(268, 162, 696, 306);
-          sctx.font = '700 18px "Inter", sans-serif';
-          sctx.fillStyle = '#A5B4FC';
-          sctx.fillText('✓ Autonomous Agent Report — 2/2 Tools Verified', 294, 204);
-          sctx.font = '500 17px "JetBrains Mono", Consolas, monospace';
-          sctx.fillStyle = '#4ADE80';
-          sctx.fillText('• Python Sandbox: sum(range(101)) = 5050  (11ms)', 294, 250);
-          sctx.fillText('• SQL Sandbox: SELECT count(*) OK  (4ms)', 294, 288);
-          sctx.fillStyle = '#CBD5E1';
-          sctx.font = '500 17px "Inter", sans-serif';
-          sctx.fillText('All unit tests passed. Ready for production deployment.', 294, 340);
-
-          // Live pulse waveform bar inside card
-          const barW = 240 + Math.sin(t * 2.5) * 90;
-          sctx.fillStyle = 'rgba(99, 102, 241, 0.25)';
-          sctx.fillRect(294, 386, 620, 12);
+          // Agent Steps Trace
+          sctx.font = '600 18px "JetBrains Mono", Consolas, monospace';
           sctx.fillStyle = '#818CF8';
-          sctx.fillRect(294, 386, barW, 12);
+          sctx.fillText('▾ 2 parallel tools verified (14ms)', 326, 224);
+          sctx.fillStyle = '#64748B';
+          sctx.fillText('  14:04  diagnose_code  src/cart.py  ->  found missing discount step', 326, 258);
+          sctx.fillStyle = '#4ADE80';
+          sctx.fillText('  14:04  run_python     pytest tests/test_cart.py  ->  5/5 passed ✓', 326, 290);
+
+          // Agent Reply Prose
+          sctx.font = '500 22px "Inter", sans-serif';
+          sctx.fillStyle = '#E2E8F0';
+          sctx.fillText('Found it! calc_total() applied tax before subtracting the promo code.', 326, 356);
+          sctx.fillText('I patched src/cart.py and verified all edge cases in the Python sandbox:', 326, 392);
+
+          // Live Typing Code Card inside Chat
+          sctx.fillStyle = '#0D1220';
+          sctx.fillRect(326, 424, 780, 198);
+          sctx.strokeStyle = 'rgba(129, 140, 248, 0.32)';
+          sctx.lineWidth = 2;
+          sctx.strokeRect(326, 424, 780, 198);
+          sctx.font = '500 20px "JetBrains Mono", Consolas, monospace';
+          sctx.fillStyle = '#C084FC'; sctx.fillText('def ', 352, 468);
+          sctx.fillStyle = '#60A5FA'; sctx.fillText('calc_total', 402, 468);
+          sctx.fillStyle = '#E2E8F0'; sctx.fillText('(subtotal, discount_pct, tax_rate=0.08):', 524, 468);
+          sctx.fillStyle = '#E2E8F0'; sctx.fillText('    discounted = max(0.0, subtotal * (1 - discount_pct / 100))', 352, 506);
+          sctx.fillStyle = '#4ADE80'; sctx.fillText('    return round(discounted * (1 + tax_rate), 2)  # ✓ verified', 352, 544);
+          const blinkOn = Math.floor(t * 2.4) % 2 === 0;
+          sctx.fillStyle = '#38BDF8';
+          sctx.fillText('✓ Streaming verified report' + (blinkOn ? ' ▌' : ''), 352, 594);
+
+          // Live Typing Reply Dots
+          const dotPulse = Math.floor(t * 3) % 3;
+          for (let d = 0; d < 3; d++) {
+            sctx.fillStyle = d === dotPulse ? '#818CF8' : 'rgba(148,163,184,0.35)';
+            sctx.beginPath();
+            sctx.arc(342 + d * 18, 672, 5, 0, Math.PI * 2);
+            sctx.fill();
+          }
 
           // Bottom Floating Composer Pill
-          sctx.fillStyle = 'rgba(18, 22, 36, 0.96)';
-          sctx.fillRect(268, 518, 696, 76);
+          sctx.fillStyle = '#121625';
+          sctx.fillRect(326, 842, 780, 78);
           sctx.strokeStyle = 'rgba(255,255,255,0.14)';
-          sctx.strokeRect(268, 518, 696, 76);
+          sctx.strokeRect(326, 842, 780, 78);
+          sctx.font = '500 21px "Inter", sans-serif';
           sctx.fillStyle = '#64748B';
-          sctx.font = '500 18px "Inter", sans-serif';
-          sctx.fillText('Ask RoseChatAI to build, debug, or verify code...', 298, 563);
+          sctx.fillText('+  Ask RoseChatAI to build, test, or verify anything...', 356, 888);
           sctx.fillStyle = '#FFFFFF';
           sctx.beginPath();
-          sctx.arc(926, 556, 20, 0, Math.PI * 2);
+          sctx.arc(1068, 881, 22, 0, Math.PI * 2);
           sctx.fill();
+
+          // Right Agent Profile Panel (1140..1536)
+          sctx.fillStyle = '#0B0F1A';
+          sctx.fillRect(1140, 0, 396, 960);
+          sctx.fillStyle = 'rgba(255,255,255,0.08)';
+          sctx.fillRect(1140, 0, 1, 960);
+          sctx.font = '600 18px "Inter", sans-serif';
+          sctx.fillStyle = '#E2E8F0';
+          sctx.fillText('Profile     Workspace', 1172, 44);
+          // Agent Avatar Circle
+          sctx.fillStyle = '#1E293B';
+          sctx.beginPath();
+          sctx.arc(1338, 178, 56, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.strokeStyle = '#38BDF8';
+          sctx.lineWidth = 4;
+          sctx.stroke();
+          sctx.fillStyle = '#38BDF8';
+          sctx.fillRect(1316, 166, 14, 14);
+          sctx.fillRect(1346, 166, 14, 14);
+          sctx.font = '700 26px "Inter", sans-serif';
+          sctx.fillStyle = '#F8FAFC';
+          sctx.fillText('Code_Agent', 1264, 276);
+          sctx.font = '500 18px "Inter", sans-serif';
+          sctx.fillStyle = '#4ADE80';
+          sctx.fillText('● Replying on rosechatai', 1242, 310);
+
+          sctx.font = '700 15px "Inter", sans-serif';
+          sctx.fillStyle = '#64748B';
+          sctx.fillText('SANDBOX TOOLS (14)', 1172, 386);
+          const toolsPreview = ['🐍 Python Sandbox', '🔷 TypeScript Sandbox', '🗄️ SQL In-Memory', '🩺 AST Diagnostics', '🌐 Live Web Search'];
+          sctx.font = '500 19px "Inter", sans-serif';
+          sctx.fillStyle = '#CBD5E1';
+          toolsPreview.forEach((tp, idx) => sctx.fillText(tp, 1172, 428 + idx * 42));
+
+          const barW = 190 + Math.sin(t * 2.5) * 90;
+          sctx.fillStyle = 'rgba(99, 102, 241, 0.22)';
+          sctx.fillRect(1172, 676, 330, 12);
+          sctx.fillStyle = '#818CF8';
+          sctx.fillRect(1172, 676, barW, 12);
+
           studioTex.needsUpdate = true;
         }
 
@@ -5517,8 +5685,8 @@
           world.add(mg);
           return mg;
         }
-        buildMonitor(-0.84, -1.10, 0.16, codeTex);
-        buildMonitor(0.84, -1.10, -0.16, studioTex);
+        buildMonitor(-0.84, -1.10, 0.16, studioTex);
+        buildMonitor(0.84, -1.10, -0.16, codeTex);
 
         // 4. Realistic Ergonomic Executive Mesh Chair (Curved Back, Headrest, Armrests, 5-Star Base)
         const chair = new THREE.Group();
@@ -5759,10 +5927,10 @@
 
         const clock = new THREE.Clock();
         const badgeVec = new THREE.Vector3();
-        const camStartPos = new THREE.Vector3(7.4, 5.6, 7.6);
-        const camMidPos = new THREE.Vector3(-2.55, 3.25, 2.35);
-        const camEndPos = new THREE.Vector3(-0.84, 2.02, -0.10);
-        const lookStart = new THREE.Vector3(0, 1.15, -0.1);
+        const camStartPos = new THREE.Vector3(4.8, 3.8, 7.6);
+        const camMidPos = new THREE.Vector3(-2.35, 2.75, 2.55);
+        const camEndPos = new THREE.Vector3(-0.74, 2.01, 0.08);
+        const lookStart = new THREE.Vector3(-1.45, 1.25, 0.05);
         const lookEnd = new THREE.Vector3(-0.84, 2.00, -1.06);
         const tmpCamPos = new THREE.Vector3();
         const tmpLook = new THREE.Vector3();
@@ -5814,12 +5982,22 @@
           const isDarkNow = document.documentElement.getAttribute('data-theme') === 'dark';
           screenGlow.intensity = (isDarkNow ? 1.55 : 0.75) + camPhase * 2.1;
 
-          // Realistic Human Developer Pose + Typing + Breathing + Standing Wave!
-          dev.position.y = 0.94 + waveBlend * 0.24;
-          dev.position.z = 0.80 + waveBlend * 0.50;
-          dev.rotation.y = waveBlend * Math.PI * 0.88; // turns smoothly to smile & wave!
+          // Active Developer 180° Rotation With Scroll!
+          // At Slide 1 (top of page): developer actively faces YOU with a warm smile!
+          // As you scroll down: developer & ergonomic chair smoothly swivel 180° around to face the dual monitors and actively type code!
+          const faceViewerScroll = isDesktopDiveActive ? (1 - smoothstep(0.03, 0.28, diveBlend)) : 0;
+          const faceViewer = Math.max(faceViewerScroll, waveBlend);
+          const typingActive = 1 - faceViewer;
 
-          // Natural seated legs with bent knees -> straight legs when standing
+          // Chair swivels smoothly together with the active developer!
+          chair.rotation.y = faceViewer * Math.PI * 0.90;
+
+          // Developer pose: smoothly swivels between facing viewer (Slide 1) -> typing at desk (Slide 2+)!
+          dev.position.y = 0.94 + waveBlend * 0.20;
+          dev.position.z = 0.80 + faceViewer * 0.12 + waveBlend * 0.24;
+          dev.rotation.y = faceViewer * Math.PI * 0.92;
+
+          // Natural seated legs with bent knees -> straightens only when standing to wave
           legL.rotation.x = (1 - waveBlend) * -1.48;
           legR.rotation.x = (1 - waveBlend) * -1.48;
           if (legL.userData && legL.userData.shinGroup) {
@@ -5828,23 +6006,24 @@
           }
 
           // Subtle torso breathing
-          torsoGroup.scale.y = 1 + Math.sin(t * 2.2) * 0.012;
+          torsoGroup.scale.y = 1 + Math.sin(t * 2.2) * 0.014;
 
-          // Articulated upper arms + bent elbows typing naturally on mechanical keyboard!
-          const typeL = Math.sin(t * 15) * 0.06;
-          const typeR = Math.sin(t * 15 + 1.8) * 0.06;
-          armLPivot.rotation.x = (1 - waveBlend) * (-0.58 + typeL * 0.4) + waveBlend * 0.10;
-          armRPivot.rotation.x = (1 - waveBlend) * (-0.58 + typeR * 0.4) + waveBlend * -0.18;
-          armLPivot.rotation.z = (1 - waveBlend) * -0.12;
-          armRPivot.rotation.z = (1 - waveBlend) * 0.12 + waveBlend * (2.55 + Math.sin(t * 12) * 0.28);
+          // Arms: relaxed active posture when facing you -> actively typing on mechanical keyboard when rotated to desk!
+          const typeL = Math.sin(t * 15) * 0.065;
+          const typeR = Math.sin(t * 15 + 1.8) * 0.065;
+          const idleSway = Math.sin(t * 1.8) * 0.04;
+          armLPivot.rotation.x = typingActive * (-0.58 + typeL * 0.4) + (1 - typingActive) * (-0.18 + idleSway);
+          armRPivot.rotation.x = typingActive * (-0.58 + typeR * 0.4) + (1 - typingActive) * (-0.18 - idleSway);
+          armLPivot.rotation.z = typingActive * -0.12 + (1 - typingActive) * -0.08;
+          armRPivot.rotation.z = typingActive * 0.12 + waveBlend * (2.55 + Math.sin(t * 12) * 0.28) + (1 - typingActive) * (1 - waveBlend) * 0.08;
           if (armLPivot.userData && armLPivot.userData.forearm) {
-            armLPivot.userData.forearm.rotation.x = (1 - waveBlend) * (-0.98 + typeL) + waveBlend * -0.15;
-            armRPivot.userData.forearm.rotation.x = (1 - waveBlend) * (-0.98 + typeR) + waveBlend * -0.35;
+            armLPivot.userData.forearm.rotation.x = typingActive * (-0.98 + typeL) + (1 - typingActive) * -0.42;
+            armRPivot.userData.forearm.rotation.x = typingActive * (-0.98 + typeR) + (1 - typingActive) * (-0.42 - waveBlend * 0.15);
           }
 
-          // Natural head glances between the left code monitor & right RoseChatAI Studio monitor
-          headGroup.rotation.y = (1 - waveBlend) * Math.sin(t * 0.85) * 0.24;
-          headGroup.rotation.x = (1 - waveBlend) * 0.06;
+          // Active head movement: looks warmly at you on Slide 1, glances across both monitors while typing!
+          headGroup.rotation.y = typingActive * Math.sin(t * 0.9) * 0.24 + (1 - typingActive) * Math.sin(t * 1.1) * 0.14;
+          headGroup.rotation.x = typingActive * 0.06 + (1 - typingActive) * (-0.04 + Math.sin(t * 1.6) * 0.03);
           headGroup.position.y = 1.35 + Math.sin(t * 2.2) * 0.012;
 
           // Gentle coffee steam wisps rising
@@ -5855,9 +6034,13 @@
             steamPuffs[sp].material.opacity = Math.sin(cyc * Math.PI) * 0.22;
           }
 
-          // Sleek Pearl-Glass AI Assistant Orbs orbit smoothly with spinning holographic rings
-          botA.position.set(-1.42 + Math.cos(t * 1.0) * 0.20, 3.10 + Math.sin(t * 1.9) * 0.16, -0.38 + Math.sin(t * 1.0) * 0.18);
-          botA.rotation.y = 0.45 + Math.sin(t * 1.1) * 0.22;
+          // Sleek Pearl-Glass AI Assistant Orbs orbit smoothly — left bot hovers right beside left monitor during zoom!
+          botA.position.set(
+            -1.48 + Math.cos(t * 1.0) * 0.14 * (1 - camPhase * 0.5),
+            2.65 + (1 - camPhase) * 0.40 + Math.sin(t * 1.9) * 0.14,
+            -0.55 + Math.sin(t * 1.0) * 0.14
+          );
+          botA.rotation.y = 0.45 + camPhase * 0.45 + Math.sin(t * 1.1) * 0.20;
           if (botA.userData && botA.userData.halo) botA.userData.halo.rotation.z = t * 1.4;
 
           botB.position.set(1.48 + Math.sin(t * 0.95) * 0.20, 2.92 + Math.cos(t * 1.8) * 0.16, -0.15 + Math.cos(t * 0.95) * 0.18);
