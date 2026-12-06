@@ -6878,18 +6878,18 @@
           steamPuffs.push(puff);
         }
 
-        // Sleek Ceramic Planter with Sculpted Botanical Leaves (Not blocky cubes!)
-        addCyl(desk, 0.22, 0.16, 0.30, 0xe2e8f0, 1.72, 1.70, -0.92, { roughness: 0.42 });
-        addCyl(desk, 0.18, 0.18, 0.02, 0x2d1e16, 1.72, 1.845, -0.92, { roughness: 0.95 });
+        // Sleek Ceramic Planter with Sculpted Botanical Leaves (Front-right corner beside portrait monitor)
+        addCyl(desk, 0.20, 0.145, 0.28, 0xe2e8f0, 1.88, 1.69, -0.10, { roughness: 0.42 });
+        addCyl(desk, 0.165, 0.165, 0.02, 0x2d1e16, 1.88, 1.825, -0.10, { roughness: 0.95 });
         const leafColors = [0x15803d, 0x16a34a, 0x22c55e, 0x166534];
         for (let lf = 0; lf < 7; lf++) {
           const ang = (lf / 7) * Math.PI * 2;
           const leaf = new THREE.Mesh(
-            new THREE.SphereGeometry(0.14, 14, 12),
+            new THREE.SphereGeometry(0.13, 14, 12),
             mat(leafColors[lf % leafColors.length], { roughness: 0.55 })
           );
-          leaf.scale.set(0.65, 1.65, 0.35);
-          leaf.position.set(1.72 + Math.cos(ang) * 0.14, 2.04 + (lf % 2) * 0.10, -0.92 + Math.sin(ang) * 0.14);
+          leaf.scale.set(0.65, 1.60, 0.35);
+          leaf.position.set(1.88 + Math.cos(ang) * 0.13, 2.01 + (lf % 2) * 0.09, -0.10 + Math.sin(ang) * 0.13);
           leaf.rotation.z = -Math.cos(ang) * 0.48;
           leaf.rotation.x = Math.sin(ang) * 0.48;
           leaf.castShadow = true;
@@ -7207,9 +7207,80 @@
           sctx.fillRect(1172, 676, barW, 12);
 
           studioTex.needsUpdate = true;
+
+          // --- 3RD VERTICAL PORTRAIT MONITOR: Live Terminal, Agent Logs & GPU Telemetry ---
+          if (vctx) {
+            vctx.fillStyle = '#090D18';
+            vctx.fillRect(0, 0, 512, 820);
+            // Header bar
+            vctx.fillStyle = '#11172A';
+            vctx.fillRect(0, 0, 512, 54);
+            ['#FF5F56', '#FFBD2E', '#27C93F'].forEach((c, idx) => {
+              vctx.fillStyle = c;
+              vctx.beginPath();
+              vctx.arc(26 + idx * 22, 27, 6.5, 0, Math.PI * 2);
+              vctx.fill();
+            });
+            vctx.font = '700 15px "JetBrains Mono", Consolas, monospace';
+            vctx.fillStyle = '#94A3B8';
+            vctx.fillText('AGENT LOGS • PORTRAIT', 102, 32);
+
+            // Live scrolling terminal rows
+            const logs = [
+              ['#818CF8', '▸ RoseChatAI v1.2.3 Engine'],
+              ['#4ADE80', '✓ Ollama qwen2.5-coder:7b'],
+              ['#4ADE80', '✓ PostgreSQL pool: 2ms'],
+              ['#38BDF8', '⚡ Parallel batch (3 tools)'],
+              ['#E2E8F0', '  run_python   → 0 errors'],
+              ['#E2E8F0', '  run_sql      → 142 rows'],
+              ['#E2E8F0', '  diagnose_ast → clean'],
+              ['#C084FC', '▸ Pure Khmer Guard: ON'],
+              ['#4ADE80', '✓ Thai chars: 0 verified'],
+              ['#38BDF8', '▸ Build & Test Suite'],
+              ['#4ADE80', '✓ 24 / 24 assertions pass'],
+              ['#F472B6', '▸ FLUX.1 HD Studio ready'],
+              ['#4ADE80', '✓ 60fps Cinema export OK'],
+            ];
+            const shift = Math.floor(t * 1.4) % logs.length;
+            vctx.font = '500 18px "JetBrains Mono", Consolas, monospace';
+            for (let i = 0; i < logs.length; i++) {
+              const row = logs[(i + shift) % logs.length];
+              vctx.fillStyle = row[0];
+              vctx.fillText(row[1], 24, 102 + i * 44);
+            }
+
+            // Bottom GPU & Memory Telemetry card
+            vctx.fillStyle = '#11182C';
+            vctx.fillRect(22, 688, 468, 106);
+            vctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
+            vctx.lineWidth = 2;
+            vctx.strokeRect(22, 688, 468, 106);
+            vctx.font = '700 15px "Inter", sans-serif';
+            vctx.fillStyle = '#A5B4FC';
+            vctx.fillText('LIVE GPU • RTX 5060 Ti • 120FPS', 38, 718);
+            const gpuFill = 260 + Math.sin(t * 2.2) * 85;
+            vctx.fillStyle = 'rgba(99, 102, 241, 0.22)';
+            vctx.fillRect(38, 736, 434, 14);
+            vctx.fillStyle = '#38BDF8';
+            vctx.fillRect(38, 736, gpuFill, 14);
+            const vBlink = Math.floor(t * 2.6) % 2 === 0;
+            vctx.font = '500 16px "JetBrains Mono", Consolas, monospace';
+            vctx.fillStyle = '#4ADE80';
+            vctx.fillText('$ rosechat --watch' + (vBlink ? ' ▌' : ''), 38, 778);
+            vertTex.needsUpdate = true;
+          }
         }
 
-        // Sleek Apple Studio Display Monitor Builder
+        // Dedicated Vertical Portrait Monitor CanvasTexture (512x820)
+        const vertCanvas = document.createElement('canvas');
+        vertCanvas.width = 512;
+        vertCanvas.height = 820;
+        const vctx = vertCanvas.getContext('2d');
+        const vertTex = new THREE.CanvasTexture(vertCanvas);
+        vertTex.minFilter = THREE.LinearFilter;
+        vertTex.magFilter = THREE.LinearFilter;
+
+        // Sleek Apple Studio Display Monitor Builder (Landscape)
         function buildMonitor(x, z, rotY, screenTexture) {
           const mg = new THREE.Group();
           mg.position.set(x, 1.55, z);
@@ -7231,8 +7302,33 @@
           world.add(mg);
           return mg;
         }
+
+        // Sleek Vertical Portrait Developer Monitor Builder (Monitor ឈរ)
+        function buildVerticalMonitor(x, z, rotY, screenTexture) {
+          const mg = new THREE.Group();
+          mg.position.set(x, 1.55, z);
+          mg.rotation.y = rotY;
+          const aluOpts = { roughness: 0.26, metalness: 0.78 };
+          // Compact machined aluminum stand + weighted base
+          addBox(mg, 0.44, 0.032, 0.36, 0x94a3b8, 0, 0.016, 0.03, aluOpts);
+          addBox(mg, 0.12, 0.58, 0.032, 0x94a3b8, 0, 0.30, -0.04, { ...aluOpts, rot: [-0.10, 0, 0] });
+          // Tall portrait brushed aluminum body + matte black glass bezel
+          addBox(mg, 0.80, 1.26, 0.052, 0x94a3b8, 0, 0.84, -0.01, aluOpts);
+          addBox(mg, 0.76, 1.22, 0.024, 0x0b0e16, 0, 0.84, 0.022, { roughness: 0.18, metalness: 0.2 });
+          // Crisp Portrait Display Plane
+          const screen = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.70, 1.14),
+            new THREE.MeshBasicMaterial({ map: screenTexture })
+          );
+          screen.position.set(0, 0.84, 0.038);
+          mg.add(screen);
+          world.add(mg);
+          return mg;
+        }
+
         buildMonitor(-0.84, -1.10, 0.16, studioTex);
         buildMonitor(0.84, -1.10, -0.16, codeTex);
+        buildVerticalMonitor(1.78, -0.76, -0.48, vertTex);
 
         // 4. Unified Swivel Rig (Ergonomic Executive Chair + Human Developer locked together as ONE solid unit!)
         const swivelRig = new THREE.Group();
