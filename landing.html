@@ -3863,20 +3863,13 @@
         width: 100%;
         display: flex;
         align-items: center;
-        padding: 64px 0 0;
+        padding: 64px 0 18px;
         overflow: hidden;
-        background-color: #0B0E16;
-        background-image:
-          linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
-        background-size: 46px 46px;
+        background: transparent !important;
       }
 
       html[data-theme="light"] .hero-dive-track > .hero {
-        background-color: #F4F7FC;
-        background-image:
-          linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+        background: transparent !important;
       }
 
       .hero-dive-track .hero-grid {
@@ -3889,19 +3882,85 @@
       .hero-dive-track .hero-copy {
         position: relative;
         z-index: 5;
-        max-width: 500px;
+        max-width: 478px;
         pointer-events: auto;
-        padding: 26px 28px;
-        border-radius: 24px;
-        background: linear-gradient(135deg, rgba(11, 14, 22, 0.78) 0%, rgba(11, 14, 22, 0.42) 100%);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border: 1px solid rgba(255, 255, 255, 0.07);
+        padding: 24px 26px 22px;
+        border-radius: 26px;
+        background:
+          radial-gradient(320px 180px at 14% 0%, rgba(244, 63, 94, 0.14) 0%, rgba(124, 58, 237, 0.10) 48%, transparent 100%),
+          linear-gradient(155deg, rgba(13, 16, 29, 0.80) 0%, rgba(9, 11, 21, 0.64) 100%);
+        backdrop-filter: blur(22px) saturate(145%);
+        -webkit-backdrop-filter: blur(22px) saturate(145%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow:
+          0 28px 72px rgba(0, 0, 0, 0.46),
+          0 0 0 1px rgba(129, 140, 248, 0.10),
+          inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      }
+
+      .hero-dive-track .hero-copy .hero-release-pill {
+        margin-bottom: 13px;
+        padding: 5px 12px;
+        font-size: 11.8px;
+        box-shadow: 0 6px 18px rgba(244, 63, 94, 0.14);
+      }
+
+      .hero-dive-track .hero-copy .hero-title {
+        font-size: clamp(36px, 3.7vw, 52px);
+        line-height: 1.04;
+        margin-bottom: 12px;
+      }
+
+      .hero-dive-track .hero-copy .hero-subtitle {
+        font-size: 14.2px;
+        line-height: 1.56;
+        margin-bottom: 18px;
+      }
+
+      .hero-dive-track .hero-copy .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .hero-dive-track .hero-copy .hero-actions .btn-blue-pill,
+      .hero-dive-track .hero-copy .hero-actions .btn-outline-pill {
+        padding: 11px 18px;
+        font-size: 13.5px;
+      }
+
+      .hero-dive-track .hero-copy .hero-install-specs {
+        gap: 6px;
+        margin-top: 14px;
+      }
+
+      .hero-dive-track .hero-copy .hero-spec-chip {
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        border-color: rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.055);
+      }
+
+      .hero-dive-track .hero-copy .hero-meta {
+        margin-top: 12px;
+        font-size: 11.8px;
+        gap: 6px;
       }
 
       html[data-theme="light"] .hero-dive-track .hero-copy {
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.56) 100%);
-        border: 1px solid rgba(15, 23, 42, 0.08);
+        background:
+          radial-gradient(320px 180px at 14% 0%, rgba(244, 63, 94, 0.09) 0%, rgba(124, 58, 237, 0.08) 48%, transparent 100%),
+          linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 255, 0.74) 100%);
+        border: 1px solid rgba(99, 102, 241, 0.16);
+        box-shadow:
+          0 24px 60px rgba(15, 23, 42, 0.12),
+          inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      }
+
+      html[data-theme="light"] .hero-dive-track .hero-copy .hero-spec-chip {
+        background: rgba(15, 23, 42, 0.045);
+        border-color: rgba(15, 23, 42, 0.10);
       }
 
       /* FULL-SCREEN 100vw x 100vh Interactive 3D Stage anchored directly to sticky .hero! */
@@ -6898,9 +6957,13 @@
         buildMonitor(-0.84, -1.10, 0.16, studioTex);
         buildMonitor(0.84, -1.10, -0.16, codeTex);
 
-        // 4. Realistic Ergonomic Executive Mesh Chair (Curved Back, Headrest, Armrests, 5-Star Base)
+        // 4. Unified Swivel Rig (Ergonomic Executive Chair + Human Developer locked together as ONE solid unit!)
+        const swivelRig = new THREE.Group();
+        swivelRig.position.set(0, 0, 0.64);
+        world.add(swivelRig);
+
         const chair = new THREE.Group();
-        chair.position.set(0, 0, 0.66);
+        chair.position.set(0, 0, 0);
         const chairMetal = { roughness: 0.30, metalness: 0.76 };
         const chairFabric = { roughness: 0.82, metalness: 0.05 };
         // Pneumatic cylinder + 5-star caster base
@@ -6923,12 +6986,12 @@
           addBox(chair, 0.055, 0.44, 0.06, 0x334155, ax, 1.12, 0.05, chairMetal);
           addCapsule(chair, 0.042, 0.46, 0x181d2a, ax, 1.34, -0.02, { ...chairFabric, rot: [Math.PI / 2, 0, 0] });
         });
-        world.add(chair);
+        swivelRig.add(chair);
 
-        // 5. Realistic Smooth-Sculpted Human Developer (Natural Proportions, Headphones, Articulated Arms & Typing Hands!)
+        // 5. Realistic Smooth-Sculpted Human Developer (Locked inside swivelRig so 180° swivel NEVER clips chair!)
         const dev = new THREE.Group();
-        dev.position.set(0, 1.04, 0.58);
-        world.add(dev);
+        dev.position.set(0, 1.04, -0.06);
+        swivelRig.add(dev);
 
         const skinTone = 0xe5b899;
         const skinOpts = { roughness: 0.62, metalness: 0.02 };
@@ -7221,14 +7284,12 @@
           const faceViewer = Math.max(faceViewerScroll, waveBlend);
           const typingActive = 1 - faceViewer;
 
-          // Chair swivels smoothly & slides back gently while turning 180° so knees never clip desk!
-          chair.rotation.y = faceViewer * Math.PI * 0.90;
-          chair.position.z = 0.66 + faceViewer * 0.30 + waveBlend * 0.10;
-
-          // Developer pose: tucked ergonomically at keyboard when typing -> glides back & faces viewer on Slide 1!
+          // Unified Swivel Rig: Chair & Developer rotate 180° TOGETHER as one solid unit (ZERO backrest clipping!)
+          swivelRig.position.z = 0.64 + faceViewer * 0.36 + waveBlend * 0.12;
+          swivelRig.rotation.y = faceViewer * Math.PI * 0.92;
+          // Developer stands slightly up only when waving on Download click
           dev.position.y = 1.04 + waveBlend * 0.18;
-          dev.position.z = 0.58 + faceViewer * 0.30 + waveBlend * 0.18;
-          dev.rotation.y = faceViewer * Math.PI * 0.92;
+          dev.position.z = -0.06 - waveBlend * 0.12;
 
           // Natural seated legs pointing FORWARD (+X rot moves -Y toward -Z) under desk -> straightens when waving
           legL.rotation.x = (1 - waveBlend) * 1.48;
@@ -7501,35 +7562,35 @@
         const starField = new THREE.Points(starGeo, starMat);
         cosmosGroup.add(starField);
 
-        // 2. Luminous Sapphire & Indigo 3D TorusKnot Sculpture (Right)
+        // 2. Signature Rose-Magenta & Violet 3D TorusKnot Sculpture (Original Cosmic Background Restored!)
         const knotGroup = new THREE.Group();
-        knotGroup.position.set(27, 6, -14);
+        knotGroup.position.set(24, 6, -14);
         const knotOuter = new THREE.Mesh(
           new THREE.TorusKnotGeometry(14.5, 3.5, 112, 18),
-          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.28 })
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.36 })
         );
         const knotInner = new THREE.Mesh(
           new THREE.TorusKnotGeometry(9.6, 2.1, 80, 14),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.24 })
+          new THREE.MeshBasicMaterial({ color: 0xa855f7, wireframe: true, transparent: true, opacity: 0.28 })
         );
         knotGroup.add(knotOuter, knotInner);
         cosmosGroup.add(knotGroup);
 
-        // 3. Vivid Violet & Sky 3D Orbital Ring System (Left)
+        // 3. Vivid Violet & Cyan 3D Orbital Ring System (Left)
         const planetGroup = new THREE.Group();
         planetGroup.position.set(-28, -4, -16);
         const icoMesh = new THREE.Mesh(
           new THREE.IcosahedronGeometry(11.8, 1),
-          new THREE.MeshBasicMaterial({ color: 0x7c3aed, wireframe: true, transparent: true, opacity: 0.30 })
+          new THREE.MeshBasicMaterial({ color: 0xec4899, wireframe: true, transparent: true, opacity: 0.32 })
         );
         const ringA = new THREE.Mesh(
           new THREE.TorusGeometry(17.5, 0.34, 12, 84),
-          new THREE.MeshBasicMaterial({ color: 0x0ea5e9, wireframe: true, transparent: true, opacity: 0.36 })
+          new THREE.MeshBasicMaterial({ color: 0x06b6d4, wireframe: true, transparent: true, opacity: 0.38 })
         );
         ringA.rotation.x = Math.PI * 0.36;
         const ringB = new THREE.Mesh(
           new THREE.TorusGeometry(21.2, 0.24, 10, 96),
-          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.32 })
+          new THREE.MeshBasicMaterial({ color: 0x9333ea, wireframe: true, transparent: true, opacity: 0.34 })
         );
         ringB.rotation.x = -Math.PI * 0.32;
         ringB.rotation.y = Math.PI * 0.22;
