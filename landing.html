@@ -6577,10 +6577,69 @@
         applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
       });
 
-      // Language Toggle
+      // Full-Page Pure Cambodian Khmer (Zero-Thai) Dictionary for Every Section
+      const KM_PHRASE_MAP = new Map([
+        ["What's New", 'មុខងារថ្មីៗ'],
+        ['Start at home. Finish at work.', 'ចាប់ផ្តើមនៅផ្ទះ។ បញ្ចប់នៅកន្លែងធ្វើការ។'],
+        ['Your conversations, plans, and project memory stay synced cleanly in PostgreSQL — or stay 100% offline on one machine.', 'ការសន្ទនា ផែនការ និងទិន្នន័យគម្រោងរបស់អ្នកត្រូវបានរក្សាទុកយ៉ាងមានសុវត្ថិភាពក្នុង PostgreSQL ឬប្រើប្រាស់ 100% ដោយគ្មានអ៊ីនធឺណិតលើកុំព្យូទ័រតែមួយ។'],
+        ['The usual way', 'វិធីធម្មតា'],
+        ['RoseChatAI follows you', 'RoseChatAI តាមអ្នកគ្រប់ទីកន្លែង'],
+        ['Or keep it on one computer', 'ឬរក្សាទុកលើកុំព្យូទ័រតែមួយ'],
+        ['See It Work', 'មើលរបៀបដំណើរការ'],
+        ['Ask in plain words.', 'សួរដោយប្រើពាក្យធម្មតា។'],
+        ['Describe the website, API, script, or bug in English or Khmer. RoseChatAI plans, writes styled code, and verifies it live.', 'ពិពណ៌នាអំពីគេហទំព័រ API ស្គ្រីប ឬកំហុសជាភាសាអង់គ្លេស ឬខ្មែរ។ RoseChatAI នឹងរៀបចំផែនការ សរសេរកូដស្អាត និងផ្ទៀងផ្ទាត់ផ្ទាល់។'],
+        ['Deep-Dive Capabilities', 'សមត្ថភាពពិសេសស៊ីជម្រៅ'],
+        ['One AI workspace for coding, agents, Khmer, math & media.', 'កន្លែងធ្វើការ AI តែមួយសម្រាប់សរសេរកូដ Agent ភាសាខ្មែរ គណិតវិទ្យា និងមេឌៀ។'],
+        ['Explore every capability built into RoseChatAI — click any feature below to inspect real tool traces, verified sandboxes, and studio outputs at a glance.', 'ស្វែងយល់ពីសមត្ថភាពទាំងអស់នៅក្នុង RoseChatAI — ចុចលើមុខងារណាមួយខាងក្រោម ដើម្បីមើលឧបករណ៍ផ្ទាល់ និងលទ្ធផលការងារ។'],
+        ['Autonomous AI Agents (14 Tools & Parallel Run)', 'ភ្នាក់ងារ AI ស្វ័យប្រវត្តិ (ឧបករណ៍ ១៤ និងដំណើរការព្រមគ្នា)'],
+        ['8 specialist agents run up to 3 sandboxed tools concurrently (Python, JS, TypeScript, SQL, AST Diagnostics, Web Search, Notebooks) with live streaming reports & automatic LLM failover.', 'ភ្នាក់ងារជំនាញទាំង ៨ អាចដំណើរការឧបករណ៍ ៣ ព្រមគ្នា (Python, JS, TypeScript, SQL, វិភាគកូដ AST, ស្វែងរកគេហទំព័រ, សៀវភៅកំណត់ត្រា) ជាមួយរបាយការណ៍ផ្ទាល់។'],
+        ['Coder Superpower & 3-Pass Auto-Fix', 'កម្លាំងសរសេរកូដ និងជួសជុលស្វ័យប្រវត្តិ ៣ ជំហាន'],
+        ['Deterministic AST & live sandbox diagnostics, 3-pass self-healing Auto-Fix with unified diff, 1-click Apply Fix, instant unit test generation, Live Preview, and full ZIP export.', 'វិភាគកំហុសកូដ AST និង Sandbox ផ្ទាល់ ជួសជុលស្វ័យប្រវត្តិ ៣ ជំហាន ចុចតែ ១ ដងដើម្បីអនុវត្ត បង្កើតតេស្ត មើលផ្ទាល់ និងទាញយកជាឯកសារ ZIP។'],
+        ['Pure Cambodian Khmer + English AI Bridge', 'ភាសាខ្មែរសុទ្ធ ១០០% និងស្ពានភាសាអង់គ្លេស'],
+        ['Zero-Thai guarantee via our pure-English LLM reasoning bridge, post-translation Thai/Lao scrubber, multi-turn Khmer memory, and crisp Kantumruy Pro typography.', 'ធានាគ្មានអក្សរថៃ ០% តាមរយៈប្រព័ន្ធគិតភាសាអង់គ្លេសសុទ្ធ ការលុបអក្សរថៃ/ឡាវស្វ័យប្រវត្តិ ការចងចាំការសន្ទនាភាសាខ្មែរ និងពុម្ពអក្សរ Kantumruy Pro ដ៏ស្រស់ស្អាត។'],
+        ['Verified Math & Deep Live Web Search', 'គណិតវិទ្យាផ្ទៀងផ្ទាត់ពិត និងស្វែងរកគេហទំព័រផ្ទាល់'],
+        ['Exact deterministic Python math (equations, mortgages, compound interest, stats, primes, unit & calendar math), top-page live web reading + Wikipedia fallback, and 2-Pass verification.', 'គណនាគណិតវិទ្យាពិតប្រាកដដោយ Python (សមីការ កម្ចី ការប្រាក់ ស្ថិតិ បម្លែងខ្នាត) អានគេហទំព័រផ្ទាល់ Wikipedia និងផ្ទៀងផ្ទាត់ ២ ជំហាន។'],
+        ['Ultra FLUX.1 HD Images & 60fps AI Cinema', 'បង្កើតរូបភាព FLUX.1 HD និងវីដេអូ 60fps AI Cinema'],
+        ['8-tier diffusion failover with up to 4x variations & negative prompts, plus a 60fps multi-scene AI Cinema video director with volumetric FX, color grading, and 10 Mbps export.', 'បង្កើតរូបភាព HD ៨ កម្រិត ជាមួយជម្រើស ៤ រូបភាពព្រមគ្នា និងបង្កើតវីដេអូ 60fps ច្រើនឈុត ជាមួយបែបផែនពន្លឺ និងនាំចេញកម្រិត 10 Mbps។'],
+        ['A Terminal & Workspace You Can Read', 'Terminal និងកន្លែងធ្វើការដែលងាយស្រួលអាន'],
+        ['Every tool call, milestone tick, test pass/fail, and execution metric rendered cleanly in collapsible cards — synced to PostgreSQL with Notebooks, Library & OWASP security hardening.', 'រាល់ការដំណើរការឧបករណ៍ តេស្តជាប់/ធ្លាក់ និងស្ថិតិ ត្រូវបានបង្ហាញយ៉ាងស្អាត រក្សាទុកក្នុង PostgreSQL ជាមួយសៀវភៅកំណត់ត្រា បណ្ណាល័យ និងសុវត្ថិភាព OWASP។'],
+        ['Sandboxed Agent Tools', 'ឧបករណ៍ Agent សុវត្ថិភាព'],
+        ['Built-In Specialist Agents', 'ភ្នាក់ងារជំនាញស្រាប់'],
+        ['Thai Script Leakage', 'គ្មានអក្សរថៃលាយឡំ'],
+        ['Local Context Window', 'សមត្ថភាពចងចាំក្នុងម៉ាស៊ីន'],
+        ['Local-First Privacy', 'ឯកជនភាពជាអាទិភាព'],
+        ['Quick Setup & 3D Desktop Studio', 'ដំឡើងរហ័ស និងកម្មវិធីលើកុំព្យូទ័រ'],
+        ['Set up in five steps.', 'ដំឡើងត្រឹមតែ ៥ ជំហាន។'],
+        ['Open Your Workspace →', 'បើកកន្លែងធ្វើការរបស់អ្នក →'],
+        ['Download RoseChatAI Installer', 'ទាញយកកម្មវិធីដំឡើង RoseChatAI'],
+        ['Choose Express Cloud (3 sec) or Local GPU Mode', 'ជ្រើសរើស Express Cloud (៣ វិនាទី) ឬ Local GPU'],
+        ['Connect Any AI Brain (Local or Cloud)', 'ភ្ជាប់ជាមួយម៉ូដែល AI ណាមួយក៏បាន'],
+        ['Run AI Agents & 14 Live Sandboxed Tools', 'ដំណើរការ AI Agents និងឧបករណ៍ ១៤ ផ្ទាល់'],
+        ['Zero-Data-Loss Updates & Native Uninstaller', 'ធ្វើបច្ចុប្បន្នភាពដោយមិនបាត់បង់ទិន្នន័យ'],
+        ['Questions', 'សំណួរដែលសួរញឹកញាប់'],
+        ['Which AI models does it work with?', 'តើវាដំណើរការជាមួយម៉ូដែល AI ណាខ្លះ?'],
+        ['Do I need paid API keys?', 'តើខ្ញុំត្រូវការ API Key បង់ប្រាក់ទេ?'],
+        ['Does my code leave my computer?', 'តើកូដរបស់ខ្ញុំត្រូវបានផ្ញើចេញពីកុំព្យូទ័រទេ?'],
+        ['Which systems does it run on?', 'តើវាដំណើរការលើប្រព័ន្ធប្រតិបត្តិការណាខ្លះ?'],
+        ['Does RoseChatAI support pure Cambodian Khmer (ភាសាខ្មែរ)?', 'តើ RoseChatAI គាំទ្រភាសាខ្មែរសុទ្ធ ១០០% ដែរឬទេ?'],
+        ['What can the Autonomous AI Agents actually execute?', 'តើ Autonomous AI Agents អាចធ្វើអ្វីខ្លះបាន?'],
+        ['Can RoseChatAI generate HD Images and AI Videos?', 'តើ RoseChatAI អាចបង្កើតរូបភាព HD និងវីដេអូ AI បានទេ?'],
+        ['Can I download it right now?', 'តើខ្ញុំអាចទាញយកឥឡូវនេះបានទេ?'],
+        ['Install RoseChatAI on your desktop.', 'ដំឡើង RoseChatAI លើកុំព្យូទ័ររបស់អ្នក។'],
+        ['Download RoseChatAI for Windows', 'ទាញយក RoseChatAI សម្រាប់ Windows'],
+        ['Download for macOS', 'ទាញយកសម្រាប់ macOS'],
+        ['Open Live Studio →', 'បើក Live Studio →'],
+        ['Free desktop app for Windows, macOS & Linux', 'កម្មវិធីឥតគិតថ្លៃសម្រាប់ Windows, macOS និង Linux'],
+        ['Create account', 'បង្កើតគណនី'],
+        ['Download .exe', 'ទាញយក .exe'],
+      ]);
+
+      // Language Toggle (Full Page English <-> Pure Cambodian Khmer)
       const langBadge = document.getElementById('langBadge');
       function applyLang(lang) {
         currentLang = lang;
+        localStorage.setItem('rosechat_landing_lang', lang);
+        document.documentElement.lang = lang === 'km' ? 'km' : 'en';
         const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
         langBadge.textContent = lang === 'en' ? 'ខ្មែរ' : 'English';
         document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -6591,7 +6650,29 @@
           const k = el.getAttribute('data-i18n-html');
           if (dict[k]) el.innerHTML = dict[k];
         });
+        // Translate all remaining headings, tabs, cards, FAQ, and floating dock cleanly
+        const i18nNodes = document.querySelectorAll(
+          '.section-eyebrow, .section-title, .section-lead, .tour-item h3, .tour-item p, ' +
+          '.ai-kpi-label, .ai-pillar-card h3, .five-step-row h4, .faq-q span:first-child, ' +
+          '.sit-down-cta h2, .cta-download-row button span, .cta-download-row a, ' +
+          '.floating-bar-sub, #fbCreateAcctBtn, #fbDownloadBtn, .workflow-step h4, .five-steps-grid a.btn-outline-pill'
+        );
+        i18nNodes.forEach((el) => {
+          if (el.hasAttribute('data-i18n') || el.hasAttribute('data-i18n-html')) return;
+          if (el.dataset.enOrig === undefined) {
+            el.dataset.enOrig = el.textContent.trim();
+          }
+          const orig = el.dataset.enOrig;
+          if (lang === 'km') {
+            const kmText = KM_PHRASE_MAP.get(orig);
+            if (kmText) el.textContent = kmText;
+          } else {
+            el.textContent = orig;
+          }
+        });
       }
+      const savedLandingLang = localStorage.getItem('rosechat_landing_lang');
+      if (savedLandingLang === 'km') applyLang('km');
       document.getElementById('langToggleBtn').addEventListener('click', () => {
         applyLang(currentLang === 'en' ? 'km' : 'en');
       });
