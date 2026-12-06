@@ -5020,201 +5020,593 @@
         scene.add(world);
 
         const mat = (color, opts = {}) =>
-          new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.05, ...opts });
+          new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.08, ...opts });
 
         function addBox(parent, w, h, d, color, x, y, z, opts = {}) {
           const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
           mesh.position.set(x, y, z);
+          if (opts.rot) mesh.rotation.set(opts.rot[0], opts.rot[1], opts.rot[2]);
           mesh.castShadow = opts.castShadow !== false;
           mesh.receiveShadow = opts.receiveShadow !== false;
           parent.add(mesh);
           return mesh;
         }
 
-        // 1. Dotted Green Isometric Floor Mat (Procedural Texture)
-        const rugCanvas = document.createElement('canvas');
-        rugCanvas.width = 256;
-        rugCanvas.height = 256;
-        const rctx = rugCanvas.getContext('2d');
-        rctx.fillStyle = '#5D8444';
-        rctx.fillRect(0, 0, 256, 256);
-        rctx.fillStyle = '#749E58';
-        for (let gx = 18; gx < 256; gx += 36) {
-          for (let gy = 18; gy < 256; gy += 36) {
-            rctx.beginPath();
-            rctx.arc(gx, gy, 8.5, 0, Math.PI * 2);
-            rctx.fill();
-          }
+        function addSphere(parent, r, color, x, y, z, opts = {}) {
+          const segs = opts.segs || 20;
+          const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, segs, segs), mat(color, opts));
+          mesh.position.set(x, y, z);
+          if (opts.scale) mesh.scale.set(opts.scale[0], opts.scale[1], opts.scale[2]);
+          mesh.castShadow = opts.castShadow !== false;
+          mesh.receiveShadow = opts.receiveShadow !== false;
+          parent.add(mesh);
+          return mesh;
         }
-        const rugTex = new THREE.CanvasTexture(rugCanvas);
-        const rugTopMat = new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.9 });
-        const rugSideMat = mat(0x3b582a);
+
+        function addCyl(parent, rt, rb, h, color, x, y, z, opts = {}) {
+          const segs = opts.segs || 20;
+          const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), mat(color, opts));
+          mesh.position.set(x, y, z);
+          if (opts.rot) mesh.rotation.set(opts.rot[0], opts.rot[1], opts.rot[2]);
+          mesh.castShadow = opts.castShadow !== false;
+          mesh.receiveShadow = opts.receiveShadow !== false;
+          parent.add(mesh);
+          return mesh;
+        }
+
+        function addCapsule(parent, r, len, color, x, y, z, opts = {}) {
+          const g = new THREE.Group();
+          g.position.set(x, y, z);
+          if (opts.rot) g.rotation.set(opts.rot[0], opts.rot[1], opts.rot[2]);
+          const m = mat(color, opts);
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 18), m);
+          const capT = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), m);
+          const capB = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), m);
+          capT.position.y = len * 0.5;
+          capB.position.y = -len * 0.5;
+          [body, capT, capB].forEach((part) => {
+            part.castShadow = opts.castShadow !== false;
+            part.receiveShadow = opts.receiveShadow !== false;
+            g.add(part);
+          });
+          parent.add(g);
+          return g;
+        }
+
+        // 1. Sleek Architectural Studio Floor Platform (Dark Slate + Brushed Trim + Subtle LED Edge)
+        const floorCanvas = document.createElement('canvas');
+        floorCanvas.width = 512;
+        floorCanvas.height = 512;
+        const fctx = floorCanvas.getContext('2d');
+        const flGrad = fctx.createRadialGradient(256, 220, 40, 256, 256, 340);
+        flGrad.addColorStop(0, '#1C2234');
+        flGrad.addColorStop(0.65, '#121624');
+        flGrad.addColorStop(1, '#0B0E18');
+        fctx.fillStyle = flGrad;
+        fctx.fillRect(0, 0, 512, 512);
+        fctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        fctx.lineWidth = 1.5;
+        for (let i = 64; i < 512; i += 64) {
+          fctx.beginPath(); fctx.moveTo(i, 0); fctx.lineTo(i, 512); fctx.stroke();
+          fctx.beginPath(); fctx.moveTo(0, i); fctx.lineTo(512, i); fctx.stroke();
+        }
+        const floorTex = new THREE.CanvasTexture(floorCanvas);
+        const floorTopMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.58, metalness: 0.18 });
+        const floorSideMat = mat(0x0d111c, { roughness: 0.45, metalness: 0.4 });
         const floorMat = new THREE.Mesh(
-          new THREE.BoxGeometry(6.4, 0.28, 5.2),
-          [rugSideMat, rugSideMat, rugTopMat, rugSideMat, rugSideMat, rugSideMat]
+          new THREE.BoxGeometry(6.6, 0.24, 5.4),
+          [floorSideMat, floorSideMat, floorTopMat, floorSideMat, floorSideMat, floorSideMat]
         );
-        floorMat.position.set(0, -0.14, 0);
+        floorMat.position.set(0, -0.12, 0);
         floorMat.receiveShadow = true;
         world.add(floorMat);
+        // Subtle ambient studio LED edge bar at rear of platform
+        addBox(world, 5.8, 0.035, 0.05, 0x6366f1, 0, 0.015, -2.55, {
+          emissive: 0x6366f1,
+          emissiveIntensity: 1.2,
+          castShadow: false,
+        });
 
-        // 2. Oak Coding Desk
+        // 2. Realistic Walnut & Brushed-Steel Pro Developer Desk + Accessories
+        const woodCanvas = document.createElement('canvas');
+        woodCanvas.width = 512;
+        woodCanvas.height = 256;
+        const wctx = woodCanvas.getContext('2d');
+        wctx.fillStyle = '#5B3A24';
+        wctx.fillRect(0, 0, 512, 256);
+        for (let y = 0; y < 256; y += 3) {
+          const shade = 72 + Math.floor(Math.sin(y * 0.14) * 14 + Math.cos(y * 0.05) * 9);
+          wctx.fillStyle = `rgba(${shade + 24}, ${Math.floor(shade * 0.64)}, ${Math.floor(shade * 0.4)}, 0.42)`;
+          wctx.fillRect(0, y, 512, 2 + (y % 2));
+        }
+        const woodTex = new THREE.CanvasTexture(woodCanvas);
+        const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.46, metalness: 0.08 });
+
         const desk = new THREE.Group();
-        addBox(desk, 4.1, 0.2, 1.85, 0xc98856, 0, 1.48, -0.72);
-        addBox(desk, 0.22, 1.44, 0.22, 0x8f5b37, -1.85, 0.72, -1.45);
-        addBox(desk, 0.22, 1.44, 0.22, 0x8f5b37, 1.85, 0.72, -1.45);
-        addBox(desk, 0.22, 1.44, 0.22, 0x9e653e, -1.85, 0.72, 0.02);
-        addBox(desk, 0.22, 1.44, 0.22, 0x9e653e, 1.85, 0.72, 0.02);
-        // Keyboard & Mouse
-        addBox(desk, 1.15, 0.06, 0.36, 0x262936, 0, 1.61, -0.16);
-        addBox(desk, 0.2, 0.05, 0.28, 0x323648, 0.82, 1.61, -0.16);
-        // Coffee Mug
-        addBox(desk, 0.24, 0.28, 0.24, 0xe5e7eb, -1.55, 1.72, -0.35);
-        addBox(desk, 0.18, 0.02, 0.18, 0x5c341d, -1.55, 1.87, -0.35);
-        // Potted Voxel Plant
-        addBox(desk, 0.42, 0.36, 0.42, 0x9c5b3c, 1.62, 1.76, -0.95);
-        addBox(desk, 0.48, 0.44, 0.48, 0x3b8c40, 1.62, 2.16, -0.95);
-        addBox(desk, 0.32, 0.28, 0.32, 0x52ad57, 1.62, 2.5, -0.95);
+        const deskTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.95), woodMat);
+        deskTop.position.set(0, 1.48, -0.72);
+        deskTop.castShadow = true;
+        deskTop.receiveShadow = true;
+        desk.add(deskTop);
+
+        // Brushed Matte-Black Steel Standing-Desk T-Legs & Crossbar
+        const legMatOpts = { roughness: 0.35, metalness: 0.72 };
+        addBox(desk, 0.12, 1.42, 0.14, 0x1a1f2e, -1.92, 0.71, -0.78, legMatOpts);
+        addBox(desk, 0.12, 1.42, 0.14, 0x1a1f2e, 1.92, 0.71, -0.78, legMatOpts);
+        addBox(desk, 0.14, 0.06, 1.56, 0x141824, -1.92, 0.03, -0.74, legMatOpts);
+        addBox(desk, 0.14, 0.06, 1.56, 0x141824, 1.92, 0.03, -0.74, legMatOpts);
+        addBox(desk, 3.76, 0.08, 0.08, 0x1a1f2e, 0, 1.36, -1.16, legMatOpts);
+        // Subtle indigo underglow strip behind desk edge
+        addBox(desk, 4.1, 0.03, 0.03, 0x38bdf8, 0, 1.44, -1.70, {
+          emissive: 0x38bdf8,
+          emissiveIntensity: 1.1,
+          castShadow: false,
+        });
+
+        // Large Extended Matte-Black Felt Desk Mat
+        addBox(desk, 2.45, 0.014, 0.96, 0x111521, -0.05, 1.557, -0.26, { roughness: 0.92, metalness: 0.02 });
+
+        // Realistic Aluminum Mechanical Keyboard with Keycaps & Subtle RGB Glow
+        addBox(desk, 1.12, 0.045, 0.36, 0x1e2433, -0.1, 1.585, -0.14, { roughness: 0.38, metalness: 0.55 });
+        addBox(desk, 1.04, 0.022, 0.29, 0x0f131d, -0.1, 1.612, -0.14, { roughness: 0.55 });
+        // Keycap rows + subtle backlit indigo edge
+        for (let row = 0; row < 4; row++) {
+          addBox(desk, 0.96, 0.018, 0.048, 0x2a3145, -0.1, 1.628, -0.24 + row * 0.064, { roughness: 0.5 });
+        }
+        addBox(desk, 1.06, 0.012, 0.018, 0x818cf8, -0.1, 1.572, 0.042, {
+          emissive: 0x818cf8,
+          emissiveIntensity: 1.15,
+          castShadow: false,
+        });
+
+        // Sculpted Ergonomic Wireless Mouse
+        addSphere(desk, 0.11, 0x1e2433, 0.74, 1.58, -0.14, { scale: [0.85, 0.45, 1.38], roughness: 0.36, metalness: 0.3 });
+
+        // Studio Ceramic Espresso Mug + Animated Rising Steam Wisps
+        addCyl(desk, 0.125, 0.11, 0.24, 0xf1f5f9, -1.58, 1.67, -0.24, { roughness: 0.28, metalness: 0.08 });
+        addCyl(desk, 0.105, 0.105, 0.01, 0x3b2214, -1.58, 1.785, -0.24, { roughness: 0.2 });
+        const steamPuffs = [];
+        for (let sp = 0; sp < 3; sp++) {
+          const puff = addSphere(desk, 0.045 + sp * 0.01, 0xe2e8f0, -1.58, 1.9 + sp * 0.12, -0.24, {
+            transparent: true,
+            opacity: 0.22,
+            castShadow: false,
+            segs: 10,
+          });
+          steamPuffs.push(puff);
+        }
+
+        // Sleek Ceramic Planter with Sculpted Botanical Leaves (Not blocky cubes!)
+        addCyl(desk, 0.22, 0.16, 0.30, 0xe2e8f0, 1.72, 1.70, -0.92, { roughness: 0.42 });
+        addCyl(desk, 0.18, 0.18, 0.02, 0x2d1e16, 1.72, 1.845, -0.92, { roughness: 0.95 });
+        const leafColors = [0x15803d, 0x16a34a, 0x22c55e, 0x166534];
+        for (let lf = 0; lf < 7; lf++) {
+          const ang = (lf / 7) * Math.PI * 2;
+          const leaf = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 14, 12),
+            mat(leafColors[lf % leafColors.length], { roughness: 0.55 })
+          );
+          leaf.scale.set(0.65, 1.65, 0.35);
+          leaf.position.set(1.72 + Math.cos(ang) * 0.14, 2.04 + (lf % 2) * 0.10, -0.92 + Math.sin(ang) * 0.14);
+          leaf.rotation.z = -Math.cos(ang) * 0.48;
+          leaf.rotation.x = Math.sin(ang) * 0.48;
+          leaf.castShadow = true;
+          desk.add(leaf);
+        }
+
+        // Architectural Aluminum Desk Lamp (Left Rear Corner)
+        addCyl(desk, 0.18, 0.20, 0.04, 0x272c3a, -1.78, 1.57, -1.26, legMatOpts);
+        addCyl(desk, 0.026, 0.026, 0.95, 0x333a4c, -1.78, 2.02, -1.26, { ...legMatOpts, rot: [0.14, 0, -0.18] });
+        addBox(desk, 0.55, 0.038, 0.10, 0x272c3a, -1.52, 2.48, -1.16, { ...legMatOpts, rot: [0, 0.25, -0.1] });
+        addBox(desk, 0.48, 0.014, 0.06, 0xfef3c7, -1.52, 2.456, -1.16, {
+          emissive: 0xfde68a,
+          emissiveIntensity: 1.6,
+          castShadow: false,
+          rot: [0, 0.25, -0.1],
+        });
+
         world.add(desk);
 
-        // 3. Dual Monitors with Crisp 2x Retina Animated RoseChatAI Studio Screens
+        // 3. Realistic Dual Apple Studio Displays with REAL Live Syntax-Highlighted Code + RoseChatAI Preview!
         const codeCanvas = document.createElement('canvas');
-        codeCanvas.width = 512;
-        codeCanvas.height = 320;
+        codeCanvas.width = 1024;
+        codeCanvas.height = 640;
         const cctx = codeCanvas.getContext('2d');
         const codeTex = new THREE.CanvasTexture(codeCanvas);
-        codeTex.anisotropy = 4;
+        codeTex.anisotropy = 8;
+
+        const studioCanvas = document.createElement('canvas');
+        studioCanvas.width = 1024;
+        studioCanvas.height = 640;
+        const sctx = studioCanvas.getContext('2d');
+        const studioTex = new THREE.CanvasTexture(studioCanvas);
+        studioTex.anisotropy = 8;
+
+        const REAL_CODE_LINES = [
+          [{ c: '#64748B', s: '# RoseChatAI Autonomous Agent Engine v2' }],
+          [{ c: '#C084FC', s: 'import ' }, { c: '#E2E8F0', s: 'asyncio' }],
+          [{ c: '#C084FC', s: 'from ' }, { c: '#38BDF8', s: 'rosechat' }, { c: '#C084FC', s: ' import ' }, { c: '#FBBF24', s: 'Agent, Sandbox, Stream' }],
+          [],
+          [{ c: '#C084FC', s: 'async def ' }, { c: '#60A5FA', s: 'run_mission' }, { c: '#E2E8F0', s: '(goal: ' }, { c: '#4ADE80', s: 'str' }, { c: '#E2E8F0', s: '):' }],
+          [{ c: '#E2E8F0', s: '    plan = ' }, { c: '#C084FC', s: 'await ' }, { c: '#FBBF24', s: 'Agent' }, { c: '#E2E8F0', s: '.plan(goal)' }],
+          [{ c: '#E2E8F0', s: '    py, sql = ' }, { c: '#C084FC', s: 'await ' }, { c: '#E2E8F0', s: 'asyncio.gather(' }],
+          [{ c: '#E2E8F0', s: '        ' }, { c: '#FBBF24', s: 'Sandbox' }, { c: '#E2E8F0', s: '.run_python(' }, { c: '#4ADE80', s: '"print(sum(range(101)))"' }, { c: '#E2E8F0', s: '),' }],
+          [{ c: '#E2E8F0', s: '        ' }, { c: '#FBBF24', s: 'Sandbox' }, { c: '#E2E8F0', s: '.run_sql(' }, { c: '#4ADE80', s: '"SELECT count(*) FROM users;"' }, { c: '#E2E8F0', s: '),' }],
+          [{ c: '#E2E8F0', s: '    )' }],
+          [{ c: '#C084FC', s: '    return ' }, { c: '#FBBF24', s: 'Stream' }, { c: '#E2E8F0', s: '.verified_report(plan, py, sql)' }],
+          [],
+          [{ c: '#64748B', s: '# Self-healing AST & unit tests: 100% green' }],
+          [{ c: '#C084FC', s: 'assert ' }, { c: '#60A5FA', s: 'verify_output' }, { c: '#E2E8F0', s: '(py.stdout == ' }, { c: '#4ADE80', s: '"5050"' }, { c: '#E2E8F0', s: ')' }],
+        ];
+        const totalCodeChars = REAL_CODE_LINES.reduce((acc, ln) => acc + ln.reduce((a, tok) => a + tok.s.length, 0) + 1, 0);
 
         function redrawScreens(t, diveFactor = 0) {
-          cctx.fillStyle = '#060811';
-          cctx.fillRect(0, 0, 512, 320);
-          // Matching Obsidian Midnight Aurora gradient inside the 3D monitor!
-          const grad = cctx.createRadialGradient(290, 60, 20, 280, 140, 260);
-          grad.addColorStop(0, `rgba(99, 102, 241, ${(0.34 + diveFactor * 0.28).toFixed(2)})`);
-          grad.addColorStop(0.55, `rgba(56, 189, 248, ${(0.12 + diveFactor * 0.14).toFixed(2)})`);
-          grad.addColorStop(1, 'rgba(6, 8, 17, 0)');
-          cctx.fillStyle = grad;
-          cctx.fillRect(0, 0, 512, 320);
+          // --- LEFT MAIN MONITOR: Real Live-Typing VS Code / RoseChatAI Editor ---
+          cctx.fillStyle = '#090C14';
+          cctx.fillRect(0, 0, 1024, 640);
 
-          // Left Sidebar inside 3D monitor
-          cctx.fillStyle = 'rgba(10, 13, 22, 0.94)';
-          cctx.fillRect(0, 0, 114, 320);
-          cctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-          cctx.fillRect(114, 0, 1, 320);
-          // Brand pill & nav pills
-          cctx.fillStyle = '#6366F1';
-          cctx.fillRect(16, 20, 74, 14);
-          for (let s = 0; s < 5; s++) {
-            cctx.fillStyle = s === 0 ? 'rgba(129, 140, 248, 0.45)' : 'rgba(148, 163, 184, 0.28)';
-            cctx.fillRect(16, 54 + s * 28, 66 + (s % 2) * 14, 11);
-          }
+          // Top IDE Titlebar + File Tabs
+          cctx.fillStyle = '#0E121E';
+          cctx.fillRect(0, 0, 1024, 48);
+          cctx.fillStyle = '#FF5F56'; cctx.beginPath(); cctx.arc(24, 24, 7, 0, Math.PI * 2); cctx.fill();
+          cctx.fillStyle = '#FFBD2E'; cctx.beginPath(); cctx.arc(46, 24, 7, 0, Math.PI * 2); cctx.fill();
+          cctx.fillStyle = '#27C93F'; cctx.beginPath(); cctx.arc(68, 24, 7, 0, Math.PI * 2); cctx.fill();
 
-          // Center Hero / Chat lines + Floating Prompt Composer inside 3D monitor
+          // Active tab
+          cctx.fillStyle = '#151B2E';
+          cctx.fillRect(102, 8, 198, 40);
+          cctx.fillStyle = '#818CF8';
+          cctx.fillRect(102, 8, 198, 3);
+          cctx.font = '600 18px "JetBrains Mono", Consolas, monospace';
           cctx.fillStyle = '#F8FAFC';
-          cctx.fillRect(184, 44, 188, 16);
-          cctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-          cctx.fillRect(212, 70, 132, 8);
+          cctx.fillText('agent_engine.py', 120, 34);
+          cctx.fillStyle = '#64748B';
+          cctx.fillText('studio.tsx', 324, 34);
+          cctx.fillText('schema.sql', 474, 34);
 
-          // Animated code / AI chat response lines
-          const colors = ['#818CF8', '#38BDF8', '#4ADE80', '#C084FC', '#E2E8F0'];
-          const pulse = (Math.sin(t * 4) + 1) * 0.5;
-          for (let i = 0; i < 5; i += 1) {
-            const y = 104 + i * 24;
-            const w = 120 + ((i * 63) % 156);
-            cctx.fillStyle = colors[i % colors.length];
-            cctx.fillRect(148 + (i % 2) * 16, y, w, 9);
+          // Left File Explorer Sidebar
+          cctx.fillStyle = '#0C101B';
+          cctx.fillRect(0, 48, 188, 592);
+          cctx.fillStyle = 'rgba(255,255,255,0.07)';
+          cctx.fillRect(188, 48, 1, 592);
+          cctx.font = '600 14px "Inter", sans-serif';
+          cctx.fillStyle = '#64748B';
+          cctx.fillText('WORKSPACE', 20, 82);
+          const files = ['▾ rosechatai/', '  agent_engine.py', '  studio.tsx', '  sandbox.py', '  schema.sql', '  tests_v2.py'];
+          cctx.font = '500 15px "JetBrains Mono", Consolas, monospace';
+          files.forEach((f, idx) => {
+            if (idx === 1) {
+              cctx.fillStyle = 'rgba(99, 102, 241, 0.22)';
+              cctx.fillRect(8, 94 + idx * 30, 172, 26);
+              cctx.fillStyle = '#E0E7FF';
+            } else {
+              cctx.fillStyle = idx === 0 ? '#94A3B8' : '#64748B';
+            }
+            cctx.fillText(f, 18, 112 + idx * 30);
+          });
+
+          // Real Syntax-Highlighted Code Typing Live!
+          const typedBudget = Math.floor((t * 28) % (totalCodeChars + 65));
+          let charsLeft = typedBudget;
+          let cursorX = 256;
+          let cursorY = 88;
+          cctx.font = '500 19px "JetBrains Mono", Consolas, monospace';
+
+          for (let li = 0; li < REAL_CODE_LINES.length; li++) {
+            const y = 90 + li * 29;
+            cctx.fillStyle = '#475569';
+            cctx.fillText(String(li + 1).padStart(2, ' '), 204, y);
+            let x = 252;
+            const tokens = REAL_CODE_LINES[li];
+            for (let ti = 0; ti < tokens.length; ti++) {
+              if (charsLeft <= 0) break;
+              const tok = tokens[ti];
+              const slice = tok.s.slice(0, charsLeft);
+              cctx.fillStyle = tok.c;
+              cctx.fillText(slice, x, y);
+              x += cctx.measureText(slice).width;
+              charsLeft -= slice.length;
+              cursorX = x;
+              cursorY = y;
+            }
+            if (charsLeft > 0) charsLeft -= 1;
+          }
+          // Blinking Editor Cursor
+          if (Math.floor(t * 2.4) % 2 === 0) {
+            cctx.fillStyle = '#38BDF8';
+            cctx.fillRect(cursorX + 2, cursorY - 17, 10, 21);
           }
 
-          // Bottom floating composer capsule + pearl-white send orb
-          cctx.fillStyle = 'rgba(18, 22, 36, 0.95)';
-          cctx.fillRect(144, 248, 336, 44);
-          cctx.strokeStyle = `rgba(129, 140, 248, ${(0.35 + diveFactor * 0.5).toFixed(2)})`;
-          cctx.lineWidth = 2;
-          cctx.strokeRect(144, 248, 336, 44);
-          cctx.fillStyle = `rgba(255, 255, 255, ${(0.75 + pulse * 0.25).toFixed(2)})`;
-          cctx.beginPath();
-          cctx.arc(458, 270, 11, 0, Math.PI * 2);
-          cctx.fill();
+          // Bottom Integrated Terminal Panel
+          cctx.fillStyle = '#070A12';
+          cctx.fillRect(189, 512, 835, 128);
+          cctx.fillStyle = 'rgba(129, 140, 248, 0.25)';
+          cctx.fillRect(189, 512, 835, 2);
+          cctx.font = '600 15px "JetBrains Mono", Consolas, monospace';
+          cctx.fillStyle = '#94A3B8';
+          cctx.fillText('TERMINAL  •  RoseChatAI Sandbox', 210, 540);
+          cctx.fillStyle = '#38BDF8';
+          cctx.fillText('$ python -m pytest tests_v2.py', 210, 572);
+          cctx.fillStyle = '#4ADE80';
+          cctx.fillText('✓ 14 sandbox tools active • output=5050 • 0 errors • 120fps ready', 210, 604);
 
+          // Subtle screen glow boost as camera dives into monitor
+          if (diveFactor > 0.02) {
+            const dg = cctx.createRadialGradient(512, 320, 40, 512, 320, 540);
+            dg.addColorStop(0, `rgba(129, 140, 248, ${(diveFactor * 0.22).toFixed(2)})`);
+            dg.addColorStop(1, 'rgba(6, 8, 17, 0)');
+            cctx.fillStyle = dg;
+            cctx.fillRect(0, 0, 1024, 640);
+          }
           codeTex.needsUpdate = true;
+
+          // --- RIGHT MONITOR: Live RoseChatAI Studio Web UI Preview ---
+          sctx.fillStyle = '#060811';
+          sctx.fillRect(0, 0, 1024, 640);
+          const sGrad = sctx.createRadialGradient(600, 110, 40, 560, 260, 520);
+          sGrad.addColorStop(0, 'rgba(99, 102, 241, 0.30)');
+          sGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.10)');
+          sGrad.addColorStop(1, 'rgba(6, 8, 17, 0)');
+          sctx.fillStyle = sGrad;
+          sctx.fillRect(0, 0, 1024, 640);
+
+          // Studio Sidebar
+          sctx.fillStyle = 'rgba(12, 15, 25, 0.94)';
+          sctx.fillRect(0, 0, 224, 640);
+          sctx.fillStyle = 'rgba(255,255,255,0.08)';
+          sctx.fillRect(224, 0, 1, 640);
+          sctx.font = '700 22px "Inter", sans-serif';
+          sctx.fillStyle = '#F8FAFC';
+          sctx.fillText('RoseChatAI', 26, 48);
+          const navItems = ['New chat', 'AI Agents', 'Images', 'Videos', 'Notebooks'];
+          sctx.font = '500 17px "Inter", sans-serif';
+          navItems.forEach((item, idx) => {
+            if (idx === 1) {
+              sctx.fillStyle = 'rgba(99, 102, 241, 0.24)';
+              sctx.fillRect(16, 82 + idx * 46, 192, 36);
+              sctx.fillStyle = '#FFFFFF';
+            } else {
+              sctx.fillStyle = '#94A3B8';
+            }
+            sctx.fillText(item, 30, 106 + idx * 46);
+          });
+
+          // Live AI Agent Conversation Cards
+          sctx.fillStyle = '#4F46E5';
+          sctx.fillRect(468, 66, 496, 64);
+          sctx.font = '500 19px "Inter", sans-serif';
+          sctx.fillStyle = '#FFFFFF';
+          sctx.fillText('Verify parallel Python + SQL tools & stream report', 490, 106);
+
+          // Verified Assistant Card
+          sctx.fillStyle = 'rgba(18, 22, 36, 0.92)';
+          sctx.fillRect(268, 162, 696, 306);
+          sctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
+          sctx.lineWidth = 2;
+          sctx.strokeRect(268, 162, 696, 306);
+          sctx.font = '700 18px "Inter", sans-serif';
+          sctx.fillStyle = '#A5B4FC';
+          sctx.fillText('✓ Autonomous Agent Report — 2/2 Tools Verified', 294, 204);
+          sctx.font = '500 17px "JetBrains Mono", Consolas, monospace';
+          sctx.fillStyle = '#4ADE80';
+          sctx.fillText('• Python Sandbox: sum(range(101)) = 5050  (11ms)', 294, 250);
+          sctx.fillText('• SQL Sandbox: SELECT count(*) OK  (4ms)', 294, 288);
+          sctx.fillStyle = '#CBD5E1';
+          sctx.font = '500 17px "Inter", sans-serif';
+          sctx.fillText('All unit tests passed. Ready for production deployment.', 294, 340);
+
+          // Live pulse waveform bar inside card
+          const barW = 240 + Math.sin(t * 2.5) * 90;
+          sctx.fillStyle = 'rgba(99, 102, 241, 0.25)';
+          sctx.fillRect(294, 386, 620, 12);
+          sctx.fillStyle = '#818CF8';
+          sctx.fillRect(294, 386, barW, 12);
+
+          // Bottom Floating Composer Pill
+          sctx.fillStyle = 'rgba(18, 22, 36, 0.96)';
+          sctx.fillRect(268, 518, 696, 76);
+          sctx.strokeStyle = 'rgba(255,255,255,0.14)';
+          sctx.strokeRect(268, 518, 696, 76);
+          sctx.fillStyle = '#64748B';
+          sctx.font = '500 18px "Inter", sans-serif';
+          sctx.fillText('Ask RoseChatAI to build, debug, or verify code...', 298, 563);
+          sctx.fillStyle = '#FFFFFF';
+          sctx.beginPath();
+          sctx.arc(926, 556, 20, 0, Math.PI * 2);
+          sctx.fill();
+          studioTex.needsUpdate = true;
         }
 
-        function buildMonitor(x, z, rotY) {
+        // Sleek Apple Studio Display Monitor Builder
+        function buildMonitor(x, z, rotY, screenTexture) {
           const mg = new THREE.Group();
-          mg.position.set(x, 1.58, z);
+          mg.position.set(x, 1.55, z);
           mg.rotation.y = rotY;
-          addBox(mg, 0.16, 0.35, 0.16, 0x232632, 0, 0.18, 0);
-          addBox(mg, 0.52, 0.05, 0.36, 0x1d202b, 0, 0.03, 0.04);
-          addBox(mg, 1.48, 0.92, 0.1, 0x161822, 0, 0.72, 0);
+          const aluOpts = { roughness: 0.26, metalness: 0.78 };
+          // Machined aluminum L-stand + weighted base
+          addBox(mg, 0.56, 0.032, 0.40, 0x94a3b8, 0, 0.016, 0.04, aluOpts);
+          addBox(mg, 0.14, 0.46, 0.032, 0x94a3b8, 0, 0.24, -0.04, { ...aluOpts, rot: [-0.12, 0, 0] });
+          // Ultra-slim brushed aluminum rear housing + matte black glass bezel
+          addBox(mg, 1.62, 1.02, 0.055, 0x94a3b8, 0, 0.80, -0.01, aluOpts);
+          addBox(mg, 1.58, 0.98, 0.025, 0x0b0e16, 0, 0.80, 0.024, { roughness: 0.18, metalness: 0.2 });
+          // Crisp Glowing IPS Retina Display Plane
           const screen = new THREE.Mesh(
-            new THREE.PlaneGeometry(1.36, 0.8),
-            new THREE.MeshBasicMaterial({ map: codeTex })
+            new THREE.PlaneGeometry(1.50, 0.90),
+            new THREE.MeshBasicMaterial({ map: screenTexture })
           );
-          screen.position.set(0, 0.72, 0.056);
+          screen.position.set(0, 0.80, 0.04);
           mg.add(screen);
           world.add(mg);
+          return mg;
         }
-        buildMonitor(-0.76, -1.16, 0.18);
-        buildMonitor(0.76, -1.16, -0.18);
+        buildMonitor(-0.84, -1.10, 0.16, codeTex);
+        buildMonitor(0.84, -1.10, -0.16, studioTex);
 
-        // 4. Office Chair
+        // 4. Realistic Ergonomic Executive Mesh Chair (Curved Back, Headrest, Armrests, 5-Star Base)
         const chair = new THREE.Group();
-        chair.position.set(0, 0, 0.92);
-        addBox(chair, 0.95, 0.14, 0.9, 0x242733, 0, 0.88, 0);
-        addBox(chair, 0.95, 1.05, 0.16, 0x1d202b, 0, 1.45, 0.4);
-        addBox(chair, 0.18, 0.82, 0.18, 0x14161e, 0, 0.41, 0);
-        addBox(chair, 0.86, 0.08, 0.18, 0x14161e, 0, 0.06, 0);
-        addBox(chair, 0.18, 0.08, 0.86, 0x14161e, 0, 0.06, 0);
+        chair.position.set(0, 0, 0.96);
+        const chairMetal = { roughness: 0.30, metalness: 0.76 };
+        const chairFabric = { roughness: 0.82, metalness: 0.05 };
+        // Pneumatic cylinder + 5-star caster base
+        addCyl(chair, 0.06, 0.07, 0.68, 0x2a3142, 0, 0.42, 0, chairMetal);
+        for (let k = 0; k < 5; k++) {
+          const ang = (k / 5) * Math.PI * 2;
+          const spoke = addBox(chair, 0.06, 0.045, 0.48, 0x1e2433, Math.sin(ang) * 0.24, 0.10, Math.cos(ang) * 0.24, chairMetal);
+          spoke.rotation.y = ang;
+          addSphere(chair, 0.052, 0x0f131d, Math.sin(ang) * 0.46, 0.052, Math.cos(ang) * 0.46, { roughness: 0.5 });
+        }
+        // Contoured ergonomic seat cushion
+        addBox(chair, 0.96, 0.12, 0.88, 0x1e2433, 0, 0.82, -0.02, chairFabric);
+        addCapsule(chair, 0.06, 0.84, 0x1e2433, 0, 0.82, -0.44, { ...chairFabric, rot: [0, 0, Math.PI / 2] });
+        // Curved ergonomic mesh backrest + aluminum spine + headrest
+        addBox(chair, 0.10, 0.96, 0.07, 0x334155, 0, 1.38, 0.46, chairMetal);
+        addBox(chair, 0.88, 1.02, 0.08, 0x171c28, 0, 1.44, 0.39, { roughness: 0.72, metalness: 0.12 });
+        addCapsule(chair, 0.085, 0.46, 0x1e2433, 0, 2.08, 0.38, { ...chairFabric, rot: [0, 0, Math.PI / 2] });
+        // Left & Right Ergonomic Armrests
+        [-0.50, 0.50].forEach((ax) => {
+          addBox(chair, 0.055, 0.44, 0.06, 0x334155, ax, 1.04, 0.05, chairMetal);
+          addCapsule(chair, 0.042, 0.46, 0x181d2a, ax, 1.26, -0.02, { ...chairFabric, rot: [Math.PI / 2, 0, 0] });
+        });
         world.add(chair);
 
-        // 5. Articulated 3D Voxel Developer (Seated Typing <-> Standing & Waving!)
+        // 5. Realistic Smooth-Sculpted Human Developer (Natural Proportions, Headphones, Articulated Arms & Hands!)
         const dev = new THREE.Group();
-        dev.position.set(0, 0.95, 0.78);
+        dev.position.set(0, 0.94, 0.80);
         world.add(dev);
 
-        // Legs
-        const legL = addBox(dev, 0.32, 0.82, 0.32, 0x1e293b, -0.2, -0.35, -0.12);
-        const legR = addBox(dev, 0.32, 0.82, 0.32, 0x1e293b, 0.2, -0.35, -0.12);
-        // Torso (Royal Blue Hoodie)
-        addBox(dev, 0.86, 0.96, 0.52, 0x2563eb, 0, 0.48, 0);
+        const skinTone = 0xe5b899;
+        const skinOpts = { roughness: 0.62, metalness: 0.02 };
+        const jacketColor = 0x1e293b;
+        const jacketOpts = { roughness: 0.78, metalness: 0.04 };
+        const pantsColor = 0x111827;
 
-        // Head Group (with Eyes & Happy Smile on Front Face!)
+        // Articulated Legs (Thighs + Knees + Shins + Sneakers)
+        function createLeg(xOff) {
+          const legPivot = new THREE.Group();
+          legPivot.position.set(xOff, 0.04, -0.04);
+          // Upper thigh
+          addCapsule(legPivot, 0.135, 0.52, pantsColor, 0, -0.26, 0, { roughness: 0.82 });
+          // Knee + lower shin hanging down nicely when seated
+          const shinGroup = new THREE.Group();
+          shinGroup.position.set(0, -0.54, 0);
+          addCapsule(shinGroup, 0.105, 0.48, pantsColor, 0, -0.24, 0, { roughness: 0.82 });
+          // Modern minimalist sneaker
+          addBox(shinGroup, 0.18, 0.11, 0.32, 0xf8fafc, 0, -0.52, -0.07, { roughness: 0.45 });
+          addBox(shinGroup, 0.19, 0.035, 0.33, 0x6366f1, 0, -0.56, -0.07, { roughness: 0.5 });
+          legPivot.add(shinGroup);
+          legPivot.userData = { shinGroup };
+          dev.add(legPivot);
+          return legPivot;
+        }
+        const legL = createLeg(-0.20);
+        const legR = createLeg(0.20);
+
+        // Smooth Anatomical Torso (Tailored Slate Tech Jacket + Dark Indigo Shirt Collar)
+        const torsoGroup = new THREE.Group();
+        addCyl(torsoGroup, 0.36, 0.30, 0.84, jacketColor, 0, 0.48, 0, { ...jacketOpts, segs: 24 });
+        addSphere(torsoGroup, 0.36, jacketColor, 0, 0.82, 0, { ...jacketOpts, scale: [1.14, 0.52, 0.72] });
+        addSphere(torsoGroup, 0.30, jacketColor, 0, 0.10, 0, { ...jacketOpts, scale: [1.06, 0.45, 0.82] });
+        // Inner crew-neck shirt & realistic human neck
+        addCyl(torsoGroup, 0.13, 0.15, 0.10, 0x312e81, 0, 0.97, -0.02, { roughness: 0.72 });
+        addCyl(torsoGroup, 0.105, 0.115, 0.22, skinTone, 0, 1.07, -0.01, skinOpts);
+        dev.add(torsoGroup);
+
+        // Realistic Sculpted Human Head + Layered Hair + Studio Over-Ear Headphones!
         const headGroup = new THREE.Group();
-        headGroup.position.set(0, 1.32, 0);
-        addBox(headGroup, 0.74, 0.72, 0.72, 0xfacc15, 0, 0, 0);
-        addBox(headGroup, 0.78, 0.22, 0.76, 0x18181b, 0, 0.34, 0);
-        // Eyes & smile on -Z face (facing monitors when seated, facing camera when rotated 180 deg!)
-        addBox(headGroup, 0.1, 0.1, 0.04, 0x18181b, -0.16, 0.04, -0.36);
-        addBox(headGroup, 0.1, 0.1, 0.04, 0x18181b, 0.16, 0.04, -0.36);
-        addBox(headGroup, 0.26, 0.06, 0.04, 0x18181b, 0, -0.14, -0.36);
+        headGroup.position.set(0, 1.35, -0.02);
+        // Smooth oval human head
+        addSphere(headGroup, 0.27, skinTone, 0, 0, 0, { ...skinOpts, scale: [0.92, 1.06, 0.96], segs: 26 });
+        // Ears
+        addSphere(headGroup, 0.052, skinTone, -0.25, -0.01, 0.01, { ...skinOpts, scale: [0.55, 1.05, 0.75] });
+        addSphere(headGroup, 0.052, skinTone, 0.25, -0.01, 0.01, { ...skinOpts, scale: [0.55, 1.05, 0.75] });
+        // Subtle nose on -Z face
+        addSphere(headGroup, 0.036, 0xdca987, 0, -0.02, -0.255, { ...skinOpts, scale: [0.85, 1.05, 0.9] });
+        // Expressive eyes + eyebrows + warm smile (visible when turning to wave!)
+        addSphere(headGroup, 0.028, 0x111827, -0.095, 0.035, -0.235, { roughness: 0.18 });
+        addSphere(headGroup, 0.028, 0x111827, 0.095, 0.035, -0.235, { roughness: 0.18 });
+        addBox(headGroup, 0.07, 0.016, 0.018, 0x1c1917, -0.095, 0.088, -0.24, { roughness: 0.8 });
+        addBox(headGroup, 0.07, 0.016, 0.018, 0x1c1917, 0.095, 0.088, -0.24, { roughness: 0.8 });
+        const smileMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(0.058, 0.011, 8, 18, Math.PI),
+          mat(0x9a5a44, { roughness: 0.5 })
+        );
+        smileMesh.position.set(0, -0.085, -0.235);
+        smileMesh.rotation.z = Math.PI;
+        headGroup.add(smileMesh);
+
+        // Sculpted Layered Dark Hair (Crown + Back Taper + Stylish Fringe)
+        const hairColor = 0x17151a;
+        const hairOpts = { roughness: 0.76, metalness: 0.06 };
+        addSphere(headGroup, 0.275, hairColor, 0, 0.06, 0.025, { ...hairOpts, scale: [0.96, 0.92, 0.98], segs: 24 });
+        addSphere(headGroup, 0.22, hairColor, 0, 0.17, -0.06, { ...hairOpts, scale: [1.08, 0.52, 0.92] });
+        addSphere(headGroup, 0.24, hairColor, 0, -0.04, 0.10, { ...hairOpts, scale: [0.94, 0.78, 0.72] });
+
+        // Sleek Studio Over-Ear Headphones (Band + Earcups + Subtle Glowing Indigo Accent Ring!)
+        const bandMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(0.285, 0.026, 12, 28, Math.PI),
+          mat(0x1f2432, { roughness: 0.3, metalness: 0.65 })
+        );
+        bandMesh.position.set(0, 0.02, 0.01);
+        headGroup.add(bandMesh);
+        [-0.275, 0.275].forEach((ex) => {
+          addCyl(headGroup, 0.095, 0.095, 0.065, 0x181c28, ex, -0.01, 0.01, {
+            roughness: 0.32,
+            metalness: 0.65,
+            rot: [0, 0, Math.PI / 2],
+          });
+          const ledRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.062, 0.008, 8, 22),
+            mat(0x818cf8, { emissive: 0x818cf8, emissiveIntensity: 1.25 })
+          );
+          ledRing.position.set(ex + (ex < 0 ? -0.035 : 0.035), -0.01, 0.01);
+          ledRing.rotation.y = Math.PI / 2;
+          headGroup.add(ledRing);
+        });
         dev.add(headGroup);
 
-        // Left & Right Articulated Arms
-        const armLPivot = new THREE.Group();
-        armLPivot.position.set(-0.56, 0.84, 0);
-        addBox(armLPivot, 0.26, 0.76, 0.26, 0x3b82f6, 0, -0.32, 0);
-        addBox(armLPivot, 0.24, 0.18, 0.24, 0xfacc15, 0, -0.74, 0);
-        dev.add(armLPivot);
+        // Articulated Realistic Arms (Shoulders + Upper Arms + Elbows + Forearms + Sculpted Hands!)
+        function createArm(xOff) {
+          const armPivot = new THREE.Group();
+          armPivot.position.set(xOff, 0.84, 0.0);
+          // Shoulder cap + upper arm
+          addSphere(armPivot, 0.115, jacketColor, 0, 0, 0, jacketOpts);
+          addCapsule(armPivot, 0.092, 0.42, jacketColor, 0, -0.22, 0, jacketOpts);
+          // Forearm + wrist + hand reaching forward to keyboard
+          const forearm = new THREE.Group();
+          forearm.position.set(0, -0.44, 0);
+          addCapsule(forearm, 0.078, 0.38, jacketColor, 0, -0.19, 0, jacketOpts);
+          addSphere(forearm, 0.074, skinTone, 0, -0.42, 0, { ...skinOpts, scale: [0.95, 1.15, 0.72] });
+          armPivot.add(forearm);
+          armPivot.userData = { forearm };
+          dev.add(armPivot);
+          return armPivot;
+        }
+        const armLPivot = createArm(-0.44);
+        const armRPivot = createArm(0.44);
 
-        const armRPivot = new THREE.Group();
-        armRPivot.position.set(0.56, 0.84, 0);
-        addBox(armRPivot, 0.26, 0.76, 0.26, 0x3b82f6, 0, -0.32, 0);
-        addBox(armRPivot, 0.24, 0.18, 0.24, 0xfacc15, 0, -0.74, 0);
-        dev.add(armRPivot);
-
-        // 6. Two Floating 3D Voxel AI Helper Bots (Blue & Purple Antennas)
+        // 6. Two Sleek Glossy Pearl-Glass Floating AI Assistant Orbs (With Holographic Rings!)
         function createBot(accentHex) {
           const b = new THREE.Group();
-          addBox(b, 0.56, 0.48, 0.5, 0xe2e8f0, 0, 0, 0);
-          addBox(b, 0.44, 0.22, 0.05, 0x1e293b, 0, 0.02, 0.25);
-          addBox(b, 0.08, 0.08, 0.06, accentHex, -0.1, 0.03, 0.26, { emissive: accentHex, emissiveIntensity: 0.7 });
-          addBox(b, 0.08, 0.08, 0.06, accentHex, 0.1, 0.03, 0.26, { emissive: accentHex, emissiveIntensity: 0.7 });
-          addBox(b, 0.05, 0.24, 0.05, 0x94a3b8, 0, 0.34, 0);
-          addBox(b, 0.14, 0.14, 0.14, accentHex, 0, 0.48, 0, { emissive: accentHex, emissiveIntensity: 0.8 });
+          // Smooth glossy pearl body
+          addSphere(b, 0.25, 0xf1f5f9, 0, 0, 0, { roughness: 0.18, metalness: 0.22, segs: 24 });
+          // Curved dark obsidian glass visor
+          addSphere(b, 0.215, 0x0b0f1c, 0, 0.01, 0.085, { roughness: 0.1, metalness: 0.4, scale: [0.96, 0.62, 0.85] });
+          // Glowing expressive eyes
+          addSphere(b, 0.036, accentHex, -0.07, 0.02, 0.245, { emissive: accentHex, emissiveIntensity: 1.4 });
+          addSphere(b, 0.036, accentHex, 0.07, 0.02, 0.245, { emissive: accentHex, emissiveIntensity: 1.4 });
+          // Floating holographic orbital ring around drone
+          const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.35, 0.014, 10, 32),
+            mat(accentHex, { emissive: accentHex, emissiveIntensity: 1.1, transparent: true, opacity: 0.85 })
+          );
+          halo.rotation.x = Math.PI * 0.42;
+          b.add(halo);
+          b.userData = { halo };
           world.add(b);
           return b;
         }
         const botA = createBot(0x38bdf8);
-        const botB = createBot(0xa855f7);
+        const botB = createBot(0x818cf8);
 
         // Interactive Drag-to-Orbit + Mouse Parallax
         let isDragging = false;
@@ -5289,11 +5681,11 @@
 
         const clock = new THREE.Clock();
         const badgeVec = new THREE.Vector3();
-        const camStartPos = new THREE.Vector3(7.4, 5.8, 7.8);
-        const camMidPos = new THREE.Vector3(2.4, 3.3, 4.1);
-        const camEndPos = new THREE.Vector3(-0.46, 2.02, 0.24);
-        const lookStart = new THREE.Vector3(0, 1.0, 0);
-        const lookEnd = new THREE.Vector3(-0.76, 1.96, -1.12);
+        const camStartPos = new THREE.Vector3(7.4, 5.6, 7.6);
+        const camMidPos = new THREE.Vector3(2.1, 3.2, 3.8);
+        const camEndPos = new THREE.Vector3(-0.60, 2.02, 0.22);
+        const lookStart = new THREE.Vector3(0, 1.15, -0.1);
+        const lookEnd = new THREE.Vector3(-0.84, 2.00, -1.06);
         const tmpCamPos = new THREE.Vector3();
         const tmpLook = new THREE.Vector3();
         let waveBlend = 0;
@@ -5344,29 +5736,55 @@
           const isDarkNow = document.documentElement.getAttribute('data-theme') === 'dark';
           screenGlow.intensity = (isDarkNow ? 1.55 : 0.75) + camPhase * 2.1;
 
-          // Developer pose interpolation
-          dev.position.y = 0.95 + waveBlend * 0.28;
-          dev.position.z = 0.78 + waveBlend * 0.55;
-          dev.rotation.y = waveBlend * Math.PI * 0.88; // turns to face viewer!
+          // Realistic Human Developer Pose + Typing + Breathing + Standing Wave!
+          dev.position.y = 0.94 + waveBlend * 0.24;
+          dev.position.z = 0.80 + waveBlend * 0.50;
+          dev.rotation.y = waveBlend * Math.PI * 0.88; // turns smoothly to smile & wave!
 
-          legL.rotation.x = (1 - waveBlend) * -1.25;
-          legR.rotation.x = (1 - waveBlend) * -1.25;
+          // Natural seated legs with bent knees -> straight legs when standing
+          legL.rotation.x = (1 - waveBlend) * -1.48;
+          legR.rotation.x = (1 - waveBlend) * -1.48;
+          if (legL.userData && legL.userData.shinGroup) {
+            legL.userData.shinGroup.rotation.x = (1 - waveBlend) * 1.48;
+            legR.userData.shinGroup.rotation.x = (1 - waveBlend) * 1.48;
+          }
 
-          // Arms: typing gently when seated, big joyful wave when standing!
-          const typeOsc = Math.sin(t * 14) * 0.08;
-          armLPivot.rotation.x = (1 - waveBlend) * (-1.15 + typeOsc) + waveBlend * 0.12;
-          armRPivot.rotation.x = (1 - waveBlend) * (-1.15 - typeOsc) + waveBlend * -0.15;
-          armRPivot.rotation.z = waveBlend * (2.55 + Math.sin(t * 13) * 0.32);
+          // Subtle torso breathing
+          torsoGroup.scale.y = 1 + Math.sin(t * 2.2) * 0.012;
 
-          headGroup.rotation.y = (1 - waveBlend) * Math.sin(t * 1.4) * 0.12;
-          headGroup.position.y = 1.32 + Math.sin(t * 3.2) * 0.025;
+          // Articulated upper arms + bent elbows typing naturally on mechanical keyboard!
+          const typeL = Math.sin(t * 15) * 0.06;
+          const typeR = Math.sin(t * 15 + 1.8) * 0.06;
+          armLPivot.rotation.x = (1 - waveBlend) * (-0.58 + typeL * 0.4) + waveBlend * 0.10;
+          armRPivot.rotation.x = (1 - waveBlend) * (-0.58 + typeR * 0.4) + waveBlend * -0.18;
+          armLPivot.rotation.z = (1 - waveBlend) * -0.12;
+          armRPivot.rotation.z = (1 - waveBlend) * 0.12 + waveBlend * (2.55 + Math.sin(t * 12) * 0.28);
+          if (armLPivot.userData && armLPivot.userData.forearm) {
+            armLPivot.userData.forearm.rotation.x = (1 - waveBlend) * (-0.98 + typeL) + waveBlend * -0.15;
+            armRPivot.userData.forearm.rotation.x = (1 - waveBlend) * (-0.98 + typeR) + waveBlend * -0.35;
+          }
 
-          // Floating AI Helper Bots orbit smoothly
-          botA.position.set(-1.35 + Math.cos(t * 1.1) * 0.22, 3.05 + Math.sin(t * 2.1) * 0.2, -0.35 + Math.sin(t * 1.1) * 0.2);
-          botA.rotation.y = 0.4 + Math.sin(t * 1.2) * 0.25;
+          // Natural head glances between the left code monitor & right RoseChatAI Studio monitor
+          headGroup.rotation.y = (1 - waveBlend) * Math.sin(t * 0.85) * 0.24;
+          headGroup.rotation.x = (1 - waveBlend) * 0.06;
+          headGroup.position.y = 1.35 + Math.sin(t * 2.2) * 0.012;
 
-          botB.position.set(1.42 + Math.sin(t * 1.0) * 0.22, 2.85 + Math.cos(t * 1.9) * 0.22, -0.1 + Math.cos(t * 1.0) * 0.2);
-          botB.rotation.y = -0.45 + Math.cos(t * 1.1) * 0.25;
+          // Gentle coffee steam wisps rising
+          for (let sp = 0; sp < steamPuffs.length; sp++) {
+            const cyc = ((t * 0.45 + sp * 0.33) % 1);
+            steamPuffs[sp].position.y = 1.84 + cyc * 0.34;
+            steamPuffs[sp].position.x = -1.58 + Math.sin(t * 2 + sp) * 0.03;
+            steamPuffs[sp].material.opacity = Math.sin(cyc * Math.PI) * 0.22;
+          }
+
+          // Sleek Pearl-Glass AI Assistant Orbs orbit smoothly with spinning holographic rings
+          botA.position.set(-1.42 + Math.cos(t * 1.0) * 0.20, 3.10 + Math.sin(t * 1.9) * 0.16, -0.38 + Math.sin(t * 1.0) * 0.18);
+          botA.rotation.y = 0.45 + Math.sin(t * 1.1) * 0.22;
+          if (botA.userData && botA.userData.halo) botA.userData.halo.rotation.z = t * 1.4;
+
+          botB.position.set(1.48 + Math.sin(t * 0.95) * 0.20, 2.92 + Math.cos(t * 1.8) * 0.16, -0.15 + Math.cos(t * 0.95) * 0.18);
+          botB.rotation.y = -0.45 + Math.cos(t * 1.0) * 0.22;
+          if (botB.userData && botB.userData.halo) botB.userData.halo.rotation.z = -t * 1.3;
 
           // Smooth world 3D rotation — straightens cleanly to 0 as camera dives into monitor!
           const freeOrbit = 1 - camPhase;
