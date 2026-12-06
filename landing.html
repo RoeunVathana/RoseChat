@@ -8288,8 +8288,8 @@
         const cosmosGroup = new THREE.Group();
         bgScene.add(cosmosGroup);
 
-        // 1. 420 Multi-Color 3D Starfield Particles (Rose, Violet, Cyan, Amber, Pink)
-        const starCount = 420;
+        // 1. Multi-Color 3D Starfield Particles (Adaptive count: 180 mobile/iPad, 320 desktop = native 60-120fps!)
+        const starCount = isCompactBg ? 180 : 320;
         const starPos = new Float32Array(starCount * 3);
         const starColors = new Float32Array(starCount * 3);
         const palette = [
@@ -8321,15 +8321,15 @@
         const starField = new THREE.Points(starGeo, starMat);
         cosmosGroup.add(starField);
 
-        // 2. Signature Rose-Magenta & Violet 3D TorusKnot Sculpture (Original Cosmic Background Restored!)
+        // 2. Signature Rose-Magenta & Violet 3D TorusKnot Sculpture (Lightweight 120fps wireframe segments)
         const knotGroup = new THREE.Group();
         knotGroup.position.set(24, 6, -14);
         const knotOuter = new THREE.Mesh(
-          new THREE.TorusKnotGeometry(14.5, 3.5, 112, 18),
+          new THREE.TorusKnotGeometry(14.5, 3.5, isCompactBg ? 52 : 72, isCompactBg ? 8 : 12),
           new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.36 })
         );
         const knotInner = new THREE.Mesh(
-          new THREE.TorusKnotGeometry(9.6, 2.1, 80, 14),
+          new THREE.TorusKnotGeometry(9.6, 2.1, isCompactBg ? 36 : 52, isCompactBg ? 6 : 10),
           new THREE.MeshBasicMaterial({ color: 0xa855f7, wireframe: true, transparent: true, opacity: 0.28 })
         );
         knotGroup.add(knotOuter, knotInner);
@@ -8343,12 +8343,12 @@
           new THREE.MeshBasicMaterial({ color: 0xec4899, wireframe: true, transparent: true, opacity: 0.32 })
         );
         const ringA = new THREE.Mesh(
-          new THREE.TorusGeometry(17.5, 0.34, 12, 84),
+          new THREE.TorusGeometry(17.5, 0.34, 8, isCompactBg ? 40 : 56),
           new THREE.MeshBasicMaterial({ color: 0x06b6d4, wireframe: true, transparent: true, opacity: 0.38 })
         );
         ringA.rotation.x = Math.PI * 0.36;
         const ringB = new THREE.Mesh(
-          new THREE.TorusGeometry(21.2, 0.24, 10, 96),
+          new THREE.TorusGeometry(21.2, 0.24, 6, isCompactBg ? 44 : 60),
           new THREE.MeshBasicMaterial({ color: 0x9333ea, wireframe: true, transparent: true, opacity: 0.34 })
         );
         ringB.rotation.x = -Math.PI * 0.32;
@@ -8499,16 +8499,11 @@
 
         const bgClock = new THREE.Clock();
         let bgElapsed = 0;
-        let bgFrameAccum = 0;
-        const bgFrameStep = isCompactBg ? 0.05 : 0.032; // 20fps mobile/iPad, ~30fps laptop/desktop = zero GPU thrash!
+        // Native 60-120fps silky-smooth loop (lightweight geometry keeps GPU cost tiny on every device!)
         function animateBg() {
           requestAnimationFrame(animateBg);
-          const rawDt = Math.min(bgClock.getDelta(), 0.05);
+          const dt = Math.min(bgClock.getDelta(), 0.05);
           if (document.hidden) return;
-          bgFrameAccum += rawDt;
-          if (bgFrameAccum < bgFrameStep) return;
-          const dt = Math.min(bgFrameAccum, 0.08);
-          bgFrameAccum = 0;
           bgElapsed += dt;
           const t = bgElapsed;
 
