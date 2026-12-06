@@ -3550,11 +3550,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 # Frontend & Health Endpoints
 # ============================================================================
 
-@app.get("/", include_in_schema=False)
 @app.get("/app", include_in_schema=False)
+@app.get("/studio", include_in_schema=False)
 @app.get("/chat", include_in_schema=False)
 async def serve_frontend() -> FileResponse:
-    """Serve RoseChatAI Studio as the standalone primary page."""
+    """Serve RoseChatAI Studio web application."""
     index_path = BASE_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(
@@ -3568,11 +3568,15 @@ async def serve_frontend() -> FileResponse:
     )
 
 
+@app.get("/", include_in_schema=False)
 @app.get("/landing", include_in_schema=False)
 @app.get("/install", include_in_schema=False)
 @app.get("/download", include_in_schema=False)
-async def serve_landing() -> FileResponse:
-    """Serve the standalone RoseChatAI desktop installer & product landing page."""
+async def serve_landing(request: Request) -> FileResponse:
+    """Serve the RoseChatAI desktop installer & 3D showcase as the main web entry point."""
+    # Backwards-compatible guard: embedded monitor previews or in-flight payment callbacks open Studio directly.
+    if request.query_params.get("embed") == "1" or request.query_params.get("payment"):
+        return await serve_frontend()
     landing_path = BASE_DIR / "landing.html"
     if not landing_path.exists():
         raise HTTPException(
@@ -3582,7 +3586,7 @@ async def serve_landing() -> FileResponse:
     return FileResponse(
         landing_path,
         media_type="text/html; charset=utf-8",
-        headers={"Cache-Control": "public, max-age=300, must-revalidate"},
+        headers={"Cache-Control": "no-store, max-age=0"},
     )
 
 
@@ -3680,7 +3684,7 @@ async def serve_web_manifest() -> JSONResponse:
         content={
             "name": "RoseChatAI Studio",
             "short_name": "RoseChatAI",
-            "start_url": "/",
+            "start_url": "/app",
             "display": "standalone",
             "background_color": "#09080C",
             "theme_color": "#E11D48",
@@ -12943,8 +12947,8 @@ async def create_stripe_checkout(
         ("line_items[0][price_data][unit_amount]", str(amount_cents)),
         ("line_items[0][price_data][product_data][name]", str(order["target_label"])),
         ("line_items[0][quantity]", "1"),
-        ("success_url", f"{base_url}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}"),
-        ("cancel_url", f"{base_url}/?payment=cancelled&order_id={urllib.parse.quote(str(order_uuid))}"),
+        ("success_url", f"{base_url}/app?payment=success&session_id={{CHECKOUT_SESSION_ID}}"),
+        ("cancel_url", f"{base_url}/app?payment=cancelled&order_id={urllib.parse.quote(str(order_uuid))}"),
         ("client_reference_id", str(order["order_ref"])),
         ("metadata[order_id]", str(order_uuid)),
         ("metadata[order_ref]", str(order["order_ref"])),
@@ -13781,7 +13785,7 @@ async def google_oauth_callback(
         g_name = str(profile.get("name") or "").strip()
         g_pic = str(profile.get("picture") or "").strip()
         jwt_token, _user_data = _upsert_google_oauth_user(g_email, g_name, g_pic)
-        response = RedirectResponse(url="/", status_code=302)
+        response = RedirectResponse(url="/app", status_code=302)
         response.set_cookie(
             key="google_auth_session",
             value=jwt_token,

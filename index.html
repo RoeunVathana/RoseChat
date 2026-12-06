@@ -13189,7 +13189,7 @@
       async function handleAddFromUrl() {
         togglePlusMenu(false);
         if (!state.token) {
-          window.location.href = '/auth/login?next=/';
+          window.location.href = '/auth/login?next=/app';
           return;
         }
         const url = window.prompt('Paste a public Drive, GitHub raw, or web page URL to attach:');
@@ -14398,7 +14398,7 @@
             </button>
           `;
           document.getElementById('sidebarAuthBtn').addEventListener('click', () => {
-            window.location.href = '/auth/login?next=/';
+            window.location.href = '/auth/login?next=/app';
           });
         }
       }
@@ -16680,7 +16680,7 @@ ${S_CLOSE}`;
       els.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
       els.newChatBtn.addEventListener('click', startNewChat);
       els.topbarAuthBtn.addEventListener('click', () => {
-        window.location.href = '/auth/login?next=/';
+        window.location.href = '/auth/login?next=/app';
       });
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         const isLight = document.documentElement.getAttribute('data-theme') === 'light';
