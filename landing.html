@@ -5207,12 +5207,24 @@
         margin-top: 0 !important;
       }
 
+      .hero-dive-track .hero-grid {
+        position: relative !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr) !important;
+        align-items: center !important;
+        gap: clamp(24px, 3.2vw, 48px) !important;
+        width: 100% !important;
+        pointer-events: auto !important;
+      }
+
       .hero-dive-track .hero-copy,
       html[data-theme="light"] .hero-dive-track .hero-copy {
-        max-width: 520px !important;
+        grid-column: 1;
+        max-width: 100% !important;
         max-height: none !important;
         overflow: visible !important;
         margin-top: 0 !important;
+        margin-left: 0 !important;
         padding: 0 !important;
         border-radius: 0 !important;
         background: transparent !important;
@@ -5220,7 +5232,21 @@
         -webkit-backdrop-filter: none !important;
         border: none !important;
         box-shadow: none !important;
-        margin-left: clamp(0px, 1.5vw, 24px);
+      }
+
+      .hero-dive-track .hero-stage {
+        grid-column: 2;
+        position: relative !important;
+        inset: auto !important;
+        width: 100% !important;
+        height: min(76vh, 620px) !important;
+        min-height: 440px !important;
+        z-index: 2;
+      }
+
+      .hero-dive-track .voxel-drag-hint {
+        right: 16px;
+        bottom: 12px;
       }
 
       .hero-dive-track .hero-copy .hero-release-pill {
