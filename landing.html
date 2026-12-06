@@ -3687,23 +3687,102 @@
       50% { transform: scale(1.4); opacity: 0.55; }
     }
 
-    /* Live RoseChatAI Web Studio Portal Emerging From Inside The 3D Monitor */
+    /* Clean whisper-subtle cosmic backdrop (keeps 3D desk & portal ultra-crisp) */
+    #bg3dCanvas {
+      opacity: 0.42;
+      transition: opacity 280ms ease;
+    }
+
+    /* Clean Obsidian Glass Card around 3D Voxel Desk (melts away cleanly during dive!) */
+    html[data-theme="dark"] .voxel-scene-wrap {
+      background: radial-gradient(circle at 50% 42%, rgba(99, 102, 241, 0.14) 0%, rgba(10, 13, 22, 0.86) 72%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      transition: border-color 260ms ease, box-shadow 260ms ease, background 260ms ease !important;
+    }
+
+    .voxel-scene-wrap.is-diving {
+      border-color: transparent !important;
+      box-shadow: none !important;
+      background: transparent !important;
+    }
+
+    /* Soft Luminous Light-Bloom Right At Monitor Glass Crossing */
+    .monitor-portal-bloom {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(165, 180, 252, 0.42) 0%, rgba(99, 102, 241, 0.24) 28%, rgba(56, 189, 248, 0.08) 52%, transparent 74%);
+      transform: scale(0.75) translateZ(0);
+      will-change: transform, opacity;
+    }
+
+    /* Floating 3-Dot Cinema Stage Indicator (Desk -> Monitor -> Live Web) */
+    .dive-stage-dots {
+      position: absolute;
+      right: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px 7px;
+      border-radius: 999px;
+      background: rgba(10, 13, 22, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    html[data-theme="light"] .dive-stage-dots {
+      background: rgba(255, 255, 255, 0.78);
+      border-color: rgba(15, 23, 42, 0.10);
+    }
+
+    .dive-stage-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: 0;
+      padding: 0;
+      background: rgba(148, 163, 184, 0.45);
+      cursor: pointer;
+      transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    .dive-stage-dot:hover {
+      background: rgba(165, 180, 252, 0.85);
+    }
+
+    .dive-stage-dot.active {
+      height: 22px;
+      background: linear-gradient(180deg, #818CF8 0%, #38BDF8 100%);
+      box-shadow: 0 0 12px rgba(129, 140, 248, 0.65);
+    }
+
+    /* Live RoseChatAI Web Studio Portal — Apple Studio Display Floating Glass Frame */
     .monitor-web-portal {
       position: absolute;
-      inset: 74px 28px 24px;
+      inset: 72px 54px 24px;
+      max-width: 1280px;
+      margin: 0 auto;
       z-index: 9;
       display: flex;
       flex-direction: column;
-      border-radius: 20px;
+      border-radius: 22px;
       overflow: hidden;
-      background: #080A12;
-      border: 1px solid rgba(129, 140, 248, 0.42);
+      background: #060811;
+      border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow:
-        0 32px 90px rgba(0, 0, 0, 0.72),
-        0 0 0 1px rgba(255, 255, 255, 0.08) inset,
-        0 0 70px rgba(99, 102, 241, 0.28);
+        0 38px 100px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(255, 255, 255, 0.07) inset,
+        0 0 85px rgba(99, 102, 241, 0.22),
+        0 0 140px rgba(56, 189, 248, 0.10);
       opacity: 0;
-      transform: translate3d(0, 18px, 0) scale(0.64);
+      transform: translate3d(0, 22px, 0) scale(0.74);
       pointer-events: none;
       will-change: transform, opacity;
     }
@@ -3713,10 +3792,12 @@
     }
 
     .monitor-portal-bar {
-      height: 44px;
+      height: 42px;
       padding: 0 14px;
-      background: linear-gradient(90deg, #0E1220 0%, #13182A 50%, #0E1220 100%);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(10, 13, 22, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -3748,13 +3829,13 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      height: 27px;
+      height: 26px;
       padding: 0 12px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      color: #CBD5E1;
-      font-size: 11.8px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #E2E8F0;
+      font-size: 11.6px;
       font-weight: 500;
       white-space: nowrap;
       overflow: hidden;
@@ -3772,11 +3853,11 @@
       height: 28px;
       padding: 0 12px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.055);
       color: #F8FAFC;
       font-family: inherit;
-      font-size: 11.8px;
+      font-size: 11.6px;
       font-weight: 600;
       text-decoration: none;
       display: inline-flex;
@@ -3787,14 +3868,20 @@
     }
 
     .monitor-portal-btn:hover {
-      background: rgba(255, 255, 255, 0.13);
-      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.24);
       transform: translateY(-1px);
     }
 
     .monitor-portal-btn.primary {
-      background: linear-gradient(135deg, #6366F1 0%, #7C3AED 100%);
-      border-color: rgba(199, 210, 254, 0.42);
+      background: #FFFFFF;
+      border-color: #FFFFFF;
+      color: #090B10;
+    }
+
+    .monitor-portal-btn.primary:hover {
+      background: #E2E8F0;
+      border-color: #E2E8F0;
     }
 
     .monitor-portal-frame-wrap {
@@ -3822,10 +3909,10 @@
       gap: 12px;
       background: radial-gradient(circle at 50% 45%, rgba(79, 70, 229, 0.18), #060811 70%);
       color: #CBD5E1;
-      font-size: 13.5px;
+      font-size: 13.2px;
       font-weight: 500;
       pointer-events: none;
-      transition: opacity 280ms ease;
+      transition: opacity 320ms ease;
     }
 
     .monitor-portal-loader.hidden {
@@ -3833,20 +3920,22 @@
     }
 
     .monitor-portal-foot {
-      height: 30px;
+      height: 28px;
       padding: 0 14px;
-      background: rgba(10, 13, 22, 0.94);
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(8, 11, 20, 0.96);
+      border-top: 1px solid rgba(255, 255, 255, 0.065);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 11.4px;
+      font-size: 11.2px;
       color: #94A3B8;
       flex-shrink: 0;
     }
 
     @media (max-width: 900px) {
       .dive-scroll-cue,
+      .dive-stage-dots,
+      .monitor-portal-bloom,
       .monitor-web-portal {
         display: none !important;
       }
@@ -4133,10 +4222,20 @@
       </div>
     </div>
 
+    <!-- Soft Luminous Crossing Bloom -->
+    <div id="monitorPortalBloom" class="monitor-portal-bloom" aria-hidden="true"></div>
+
+    <!-- Floating 3-Dot Cinema Stage Rail (Click or Scroll) -->
+    <div id="diveStageDots" class="dive-stage-dots" aria-label="3D Desk to Web Studio stages">
+      <button type="button" class="dive-stage-dot active" data-dive-stage="0" title="1. 3D Developer Desk"></button>
+      <button type="button" class="dive-stage-dot" data-dive-stage="0.45" title="2. Zoom Into Computer"></button>
+      <button type="button" class="dive-stage-dot" data-dive-stage="0.88" title="3. RoseChatAI Live Web Studio"></button>
+    </div>
+
     <!-- Scroll-to-Enter Computer Cue Pill -->
     <button id="diveScrollCue" type="button" class="dive-scroll-cue" title="Scroll down to fly inside the 3D computer screen">
       <span class="dive-cue-dot"></span>
-      <span id="diveScrollCueText">Scroll to zoom into the computer &amp; open RoseChatAI Web &#8595;</span>
+      <span id="diveScrollCueText">Scroll to enter the computer &amp; preview RoseChatAI Web &#8595;</span>
     </button>
 
     <!-- Live RoseChatAI Web Studio Emerging From Inside the 3D Computer Monitor -->
@@ -4149,25 +4248,25 @@
             <span style="background:#27C93F;"></span>
           </div>
           <div class="monitor-portal-url">
-            <img src="/nebuladesk-icon.png?v=2" alt="" style="width:15px;height:15px;border-radius:4px;" />
-            <span>RoseChatAI Web Studio &mdash; Inside Your 3D Desk Monitor</span>
+            <img src="/nebuladesk-icon.png?v=2" alt="" style="width:14px;height:14px;border-radius:4px;" />
+            <span>RoseChatAI Studio</span>
           </div>
         </div>
         <div class="monitor-portal-actions">
-          <button id="exitMonitorPortalBtn" type="button" class="monitor-portal-btn">&#8593; Zoom Out</button>
+          <button id="exitMonitorPortalBtn" type="button" class="monitor-portal-btn">&#8593; Back to 3D Desk</button>
           <a href="/" class="monitor-portal-btn primary">Open Fullscreen &#8599;</a>
         </div>
       </div>
       <div class="monitor-portal-frame-wrap">
         <div id="monitorPortalLoader" class="monitor-portal-loader">
           <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width:40px;height:40px;border-radius:12px;box-shadow:0 8px 28px rgba(99,102,241,0.45);" />
-          <span>Booting RoseChatAI Web Studio inside computer monitor...</span>
+          <span>Opening RoseChatAI Web Studio...</span>
         </div>
         <iframe id="monitorWebIframe" class="monitor-portal-iframe" data-src="/" title="RoseChatAI Live Web Application"></iframe>
       </div>
       <div class="monitor-portal-foot">
-        <span>&#9679; Interactive Live Web Page &mdash; try Chat, AI Agents, Images &amp; Videos right inside the monitor</span>
-        <span>Keep scrolling for Desktop Installer &amp; Features &#8595;</span>
+        <span><strong style="color:#4ADE80;">&#9679;</strong> Live Interactive Web Studio inside your 3D monitor</span>
+        <span>Keep scrolling for Download &amp; Features &#8595;</span>
       </div>
     </div>
   </section>
@@ -4733,14 +4832,94 @@
       const diveScrollCue = document.getElementById('diveScrollCue');
       const diveScrollCueText = document.getElementById('diveScrollCueText');
       const monitorWebPortal = document.getElementById('monitorWebPortal');
+      const monitorPortalBloom = document.getElementById('monitorPortalBloom');
       const monitorWebIframe = document.getElementById('monitorWebIframe');
       const monitorPortalLoader = document.getElementById('monitorPortalLoader');
       const exitMonitorPortalBtn = document.getElementById('exitMonitorPortalBtn');
+      const bg3dCanvasEl = document.getElementById('bg3dCanvas');
+      const diveStageDotBtns = Array.from(document.querySelectorAll('.dive-stage-dot'));
+      let isDesktopDiveActive = false;
 
       function smoothstep(edge0, edge1, x) {
         const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(0.0001, edge1 - edge0)));
         return t * t * (3 - 2 * t);
       }
+
+      // Unified 120fps Damped Spring Visual Applier (locks DOM + 3D camera into one silky fluid motion!)
+      function applyDiveVisuals(blend) {
+        if (!isDesktopDiveActive) {
+          if (heroCopyEl) { heroCopyEl.style.opacity = ''; heroCopyEl.style.transform = ''; heroCopyEl.style.pointerEvents = ''; }
+          if (heroStageEl) { heroStageEl.style.opacity = ''; heroStageEl.style.transform = ''; }
+          if (voxelScene) voxelScene.classList.remove('is-diving');
+          if (monitorPortalBloom) monitorPortalBloom.style.opacity = '0';
+          if (monitorWebPortal) { monitorWebPortal.style.opacity = '0'; monitorWebPortal.classList.remove('is-interactive'); }
+          if (bg3dCanvasEl) bg3dCanvasEl.style.opacity = '0.42';
+          return;
+        }
+
+        const pCopy = smoothstep(0.02, 0.32, blend);
+        const pStage = smoothstep(0.04, 0.56, blend);
+        const pPortal = smoothstep(0.50, 0.80, blend);
+        const pStageFade = smoothstep(0.56, 0.76, blend);
+        // Bell-curve luminous screen-crossing bloom peaking at 0.56
+        const bloomIn = smoothstep(0.36, 0.55, blend);
+        const bloomOut = 1 - smoothstep(0.57, 0.78, blend);
+        const pBloom = bloomIn * bloomOut;
+
+        if (heroCopyEl) {
+          heroCopyEl.style.opacity = (1 - pCopy).toFixed(3);
+          heroCopyEl.style.transform = `translate3d(${(-48 * pCopy).toFixed(1)}px, 0, 0)`;
+          heroCopyEl.style.pointerEvents = pCopy > 0.65 ? 'none' : '';
+        }
+        if (heroStageEl) {
+          const shiftX = -24 * pStage;
+          const scaleVal = 1 + 0.28 * pStage;
+          heroStageEl.style.transform = `translate3d(${shiftX.toFixed(2)}%, 0, 0) scale(${scaleVal.toFixed(3)})`;
+          heroStageEl.style.opacity = (1 - pStageFade).toFixed(3);
+        }
+        if (voxelScene) {
+          voxelScene.classList.toggle('is-diving', blend > 0.14);
+        }
+        if (monitorPortalBloom) {
+          monitorPortalBloom.style.opacity = (pBloom * 0.92).toFixed(3);
+          monitorPortalBloom.style.transform = `scale(${(0.75 + pBloom * 0.45).toFixed(3)}) translateZ(0)`;
+        }
+        if (bg3dCanvasEl) {
+          const bgAlpha = 0.42 - smoothstep(0.06, 0.58, blend) * 0.34;
+          bg3dCanvasEl.style.opacity = bgAlpha.toFixed(3);
+        }
+        if (diveScrollCue) {
+          const cueAlpha = 1 - smoothstep(0.38, 0.54, blend);
+          diveScrollCue.style.opacity = cueAlpha.toFixed(3);
+          diveScrollCue.style.pointerEvents = cueAlpha > 0.2 ? 'auto' : 'none';
+          if (diveScrollCueText) {
+            diveScrollCueText.textContent = blend > 0.10
+              ? 'Entering RoseChatAI computer monitor...'
+              : 'Scroll to enter the computer & preview RoseChatAI Web ↓';
+          }
+        }
+        if (monitorWebPortal) {
+          const portalScale = 0.74 + 0.26 * pPortal;
+          const portalY = 22 * (1 - pPortal);
+          monitorWebPortal.style.opacity = pPortal.toFixed(3);
+          monitorWebPortal.style.transform = `translate3d(0, ${portalY.toFixed(1)}px, 0) scale(${portalScale.toFixed(3)})`;
+          monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.85);
+        }
+        if (diveStageDotBtns.length === 3) {
+          const activeIdx = blend < 0.22 ? 0 : (blend < 0.65 ? 1 : 2);
+          diveStageDotBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIdx));
+        }
+      }
+
+      diveStageDotBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!heroDiveTrack) return;
+          const targetFrac = Number(btn.getAttribute('data-dive-stage') || '0');
+          const trackTop = heroDiveTrack.getBoundingClientRect().top + window.scrollY;
+          const range = Math.max(1, heroDiveTrack.offsetHeight - window.innerHeight);
+          window.scrollTo({ top: targetFrac <= 0.01 ? 0 : trackTop + range * targetFrac, behavior: 'smooth' });
+        });
+      });
 
       function ensureMonitorIframeLoaded() {
         if (monitorIframeLoaded || !monitorWebIframe) return;
@@ -4897,38 +5076,65 @@
         addBox(desk, 0.32, 0.28, 0.32, 0x52ad57, 1.62, 2.5, -0.95);
         world.add(desk);
 
-        // 3. Dual Monitors with Live Animated Canvas Code Screens
+        // 3. Dual Monitors with Crisp 2x Retina Animated RoseChatAI Studio Screens
         const codeCanvas = document.createElement('canvas');
-        codeCanvas.width = 256;
-        codeCanvas.height = 160;
+        codeCanvas.width = 512;
+        codeCanvas.height = 320;
         const cctx = codeCanvas.getContext('2d');
         const codeTex = new THREE.CanvasTexture(codeCanvas);
+        codeTex.anisotropy = 4;
 
         function redrawScreens(t, diveFactor = 0) {
-          cctx.fillStyle = '#070A14';
-          cctx.fillRect(0, 0, 256, 160);
-          // Mini RoseChatAI Studio header glow inside the 3D monitor
-          const grad = cctx.createLinearGradient(0, 0, 256, 160);
-          grad.addColorStop(0, `rgba(99, 102, 241, ${(0.18 + diveFactor * 0.25).toFixed(2)})`);
-          grad.addColorStop(1, `rgba(56, 189, 248, ${(0.10 + diveFactor * 0.18).toFixed(2)})`);
+          cctx.fillStyle = '#060811';
+          cctx.fillRect(0, 0, 512, 320);
+          // Matching Obsidian Midnight Aurora gradient inside the 3D monitor!
+          const grad = cctx.createRadialGradient(290, 60, 20, 280, 140, 260);
+          grad.addColorStop(0, `rgba(99, 102, 241, ${(0.34 + diveFactor * 0.28).toFixed(2)})`);
+          grad.addColorStop(0.55, `rgba(56, 189, 248, ${(0.12 + diveFactor * 0.14).toFixed(2)})`);
+          grad.addColorStop(1, 'rgba(6, 8, 17, 0)');
           cctx.fillStyle = grad;
-          cctx.fillRect(0, 0, 256, 160);
-          // Sidebar & mini web studio chrome inside the 3D screen
-          cctx.fillStyle = 'rgba(13, 16, 26, 0.92)';
-          cctx.fillRect(0, 0, 56, 160);
+          cctx.fillRect(0, 0, 512, 320);
+
+          // Left Sidebar inside 3D monitor
+          cctx.fillStyle = 'rgba(10, 13, 22, 0.94)';
+          cctx.fillRect(0, 0, 114, 320);
+          cctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+          cctx.fillRect(114, 0, 1, 320);
+          // Brand pill & nav pills
           cctx.fillStyle = '#6366F1';
-          cctx.fillRect(10, 12, 36, 7);
-          cctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-          for (let s = 0; s < 5; s++) cctx.fillRect(10, 30 + s * 16, 30 + (s % 2) * 8, 5);
-          // Animated code / chat lines on the right pane
-          const colors = ['#818CF8', '#38BDF8', '#4ADE80', '#C084FC', '#F8FAFC'];
-          const offset = (t * 20) % 24;
-          for (let i = 0; i < 7; i += 1) {
-            const y = 18 + i * 18 - offset * 0.35;
-            const w = 58 + ((i * 41) % 108);
-            cctx.fillStyle = colors[i % colors.length];
-            cctx.fillRect(72 + (i % 2) * 12, y, w, 6);
+          cctx.fillRect(16, 20, 74, 14);
+          for (let s = 0; s < 5; s++) {
+            cctx.fillStyle = s === 0 ? 'rgba(129, 140, 248, 0.45)' : 'rgba(148, 163, 184, 0.28)';
+            cctx.fillRect(16, 54 + s * 28, 66 + (s % 2) * 14, 11);
           }
+
+          // Center Hero / Chat lines + Floating Prompt Composer inside 3D monitor
+          cctx.fillStyle = '#F8FAFC';
+          cctx.fillRect(184, 44, 188, 16);
+          cctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+          cctx.fillRect(212, 70, 132, 8);
+
+          // Animated code / AI chat response lines
+          const colors = ['#818CF8', '#38BDF8', '#4ADE80', '#C084FC', '#E2E8F0'];
+          const pulse = (Math.sin(t * 4) + 1) * 0.5;
+          for (let i = 0; i < 5; i += 1) {
+            const y = 104 + i * 24;
+            const w = 120 + ((i * 63) % 156);
+            cctx.fillStyle = colors[i % colors.length];
+            cctx.fillRect(148 + (i % 2) * 16, y, w, 9);
+          }
+
+          // Bottom floating composer capsule + pearl-white send orb
+          cctx.fillStyle = 'rgba(18, 22, 36, 0.95)';
+          cctx.fillRect(144, 248, 336, 44);
+          cctx.strokeStyle = `rgba(129, 140, 248, ${(0.35 + diveFactor * 0.5).toFixed(2)})`;
+          cctx.lineWidth = 2;
+          cctx.strokeRect(144, 248, 336, 44);
+          cctx.fillStyle = `rgba(255, 255, 255, ${(0.75 + pulse * 0.25).toFixed(2)})`;
+          cctx.beginPath();
+          cctx.arc(458, 270, 11, 0, Math.PI * 2);
+          cctx.fill();
+
           codeTex.needsUpdate = true;
         }
 
@@ -5102,13 +5308,15 @@
           elapsed += dt;
           const t = elapsed;
 
-          // Frame-rate-independent exponential damping (identical silky feel at 60Hz, 120Hz, 144Hz+)
+          // Frame-rate-independent exponential damping (unified 120fps spring for 3D camera + all DOM layers!)
           const waveEase = 1 - Math.exp(-6.5 * dt);
           const rotEase = 1 - Math.exp(-5.5 * dt);
-          const diveEase = 1 - Math.exp(-8.5 * dt);
+          const diveEase = 1 - Math.exp(-7.5 * dt);
           waveBlend += ((isWaving3D ? 1 : 0) - waveBlend) * waveEase;
           diveBlend += (diveProgress - diveBlend) * diveEase;
-          const camPhase = smoothstep(0.04, 0.62, diveBlend);
+          if (Math.abs(diveProgress - diveBlend) < 0.0004) diveBlend = diveProgress;
+          const camPhase = smoothstep(0.03, 0.60, diveBlend);
+          applyDiveVisuals(diveBlend);
 
           // Throttle 2D canvas -> WebGL texture upload to ~15fps (massive GPU savings, same smooth look)
           if (t - lastScreenDraw >= 0.066) {
@@ -5324,62 +5532,62 @@
         starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
         starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
         const starMat = new THREE.PointsMaterial({
-          size: 1.15,
+          size: 0.56,
           vertexColors: true,
           transparent: true,
-          opacity: 0.88,
+          opacity: 0.50,
           depthWrite: false,
         });
         const starField = new THREE.Points(starGeo, starMat);
         cosmosGroup.add(starField);
 
-        // 2. HUGE Dual-Layer Rose & Magenta 3D TorusKnot Sculpture (Right)
+        // 2. Subtle Sapphire & Indigo Architectural 3D TorusKnot (Right)
         const knotGroup = new THREE.Group();
-        knotGroup.position.set(27, 6, -12);
+        knotGroup.position.set(27, 6, -14);
         const knotOuter = new THREE.Mesh(
           new THREE.TorusKnotGeometry(14.5, 3.5, 112, 18),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.30 })
+          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.11 })
         );
         const knotInner = new THREE.Mesh(
           new THREE.TorusKnotGeometry(9.6, 2.1, 80, 14),
-          new THREE.MeshBasicMaterial({ color: 0xec4899, wireframe: true, transparent: true, opacity: 0.24 })
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.09 })
         );
         knotGroup.add(knotOuter, knotInner);
         cosmosGroup.add(knotGroup);
 
-        // 3. HUGE Violet 3D Planet with Dual Counter-Rotating 3D Saturn Rings (Left)
+        // 3. Subtle Violet & Sky 3D Orbital Ring System (Left)
         const planetGroup = new THREE.Group();
-        planetGroup.position.set(-28, -4, -14);
+        planetGroup.position.set(-28, -4, -16);
         const icoMesh = new THREE.Mesh(
           new THREE.IcosahedronGeometry(11.8, 1),
-          new THREE.MeshBasicMaterial({ color: 0x8b5cf6, wireframe: true, transparent: true, opacity: 0.32 })
+          new THREE.MeshBasicMaterial({ color: 0x818cf8, wireframe: true, transparent: true, opacity: 0.11 })
         );
         const ringA = new THREE.Mesh(
-          new THREE.TorusGeometry(17.5, 0.38, 12, 84),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.40 })
+          new THREE.TorusGeometry(17.5, 0.34, 12, 84),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.14 })
         );
         ringA.rotation.x = Math.PI * 0.36;
         const ringB = new THREE.Mesh(
-          new THREE.TorusGeometry(21.2, 0.28, 10, 96),
-          new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.34 })
+          new THREE.TorusGeometry(21.2, 0.24, 10, 96),
+          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.12 })
         );
         ringB.rotation.x = -Math.PI * 0.32;
         ringB.rotation.y = Math.PI * 0.22;
         planetGroup.add(icoMesh, ringA, ringB);
         cosmosGroup.add(planetGroup);
 
-        // 4. Giant Cyan 3D Dodecahedron Crystal (Lower Center)
+        // 4. Subtle Cyan Crystal (Lower Center)
         const dodecaMesh = new THREE.Mesh(
           new THREE.DodecahedronGeometry(9.2, 0),
-          new THREE.MeshBasicMaterial({ color: 0x06b6d4, wireframe: true, transparent: true, opacity: 0.28 })
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.10 })
         );
-        dodecaMesh.position.set(2, -23, -18);
+        dodecaMesh.position.set(2, -23, -20);
         cosmosGroup.add(dodecaMesh);
 
-        // 5. 3D Holographic Twisting DNA Helix of 36 Glowing Orbs
+        // 5. Whisper-Soft Floating Orbs
         const helixGroup = new THREE.Group();
-        helixGroup.position.set(0, 0, -24);
-        const orbGeo = new THREE.SphereGeometry(0.68, 10, 10);
+        helixGroup.position.set(0, 0, -28);
+        const orbGeo = new THREE.SphereGeometry(0.45, 10, 10);
         const helixOrbs = [];
         for (let i = 0; i < 36; i++) {
           const strand = i % 2;
@@ -5387,9 +5595,9 @@
           const orb = new THREE.Mesh(
             orbGeo,
             new THREE.MeshBasicMaterial({
-              color: strand === 0 ? 0xf43f5e : 0x38bdf8,
+              color: strand === 0 ? 0x818cf8 : 0x38bdf8,
               transparent: true,
-              opacity: 0.56,
+              opacity: 0.20,
             })
           );
           orb.userData = { step, strand };
@@ -5398,18 +5606,18 @@
         }
         cosmosGroup.add(helixGroup);
 
-        // 6. 24 Orbiting 3D Gem Crystals (Octahedrons + Tetrahedrons)
+        // 6. Subtle Orbiting Glass Shards
         const miniCrystals = [];
-        const octGeo = new THREE.OctahedronGeometry(1.35, 0);
-        const tetGeo = new THREE.TetrahedronGeometry(1.45, 0);
+        const octGeo = new THREE.OctahedronGeometry(0.95, 0);
+        const tetGeo = new THREE.TetrahedronGeometry(1.0, 0);
         for (let i = 0; i < 24; i++) {
           const c = new THREE.Mesh(
             i % 2 === 0 ? octGeo : tetGeo,
             new THREE.MeshBasicMaterial({
-              color: palette[i % palette.length],
-              wireframe: i % 3 !== 0,
+              color: i % 2 === 0 ? 0x6366f1 : 0x38bdf8,
+              wireframe: true,
               transparent: true,
-              opacity: 0.48,
+              opacity: 0.15,
             })
           );
           const angle = (Math.PI * 2 * i) / 24;
@@ -5614,56 +5822,19 @@
         scrollProgressBar.style.transform = `scaleX(${norm.toFixed(4)})`;
         navbar.classList.toggle('scrolled', y > 8);
 
-        // Drive Sticky 3D Computer-Monitor Dive -> Live RoseChatAI Web Studio Portal
-        const isDesktopDive = window.innerWidth >= 901 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (heroDiveTrack && isDesktopDive) {
+        // Update target dive progress for our unified 120fps damped spring engine
+        isDesktopDiveActive = window.innerWidth >= 901 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (heroDiveTrack && isDesktopDiveActive) {
           const trackTop = heroDiveTrack.offsetTop;
           const diveRange = Math.max(1, heroDiveTrack.offsetHeight - window.innerHeight);
           diveProgress = Math.max(0, Math.min(1, (y - trackTop) / diveRange));
-
-          // Lazy-boot live RoseChatAI Web Studio iframe right as camera starts flying toward monitor
-          if (diveProgress > 0.18) ensureMonitorIframeLoaded();
-
-          const pCopy = smoothstep(0.03, 0.34, diveProgress);
-          const pStage = smoothstep(0.05, 0.54, diveProgress);
-          const pPortal = smoothstep(0.50, 0.80, diveProgress);
-          const pStageFade = smoothstep(0.58, 0.78, diveProgress);
-
-          if (heroCopyEl) {
-            heroCopyEl.style.opacity = (1 - pCopy).toFixed(3);
-            heroCopyEl.style.transform = `translate3d(${(-46 * pCopy).toFixed(1)}px, 0, 0)`;
-            heroCopyEl.style.pointerEvents = pCopy > 0.7 ? 'none' : '';
-          }
-          if (heroStageEl) {
-            const shiftX = -24 * pStage;
-            const scaleVal = 1 + 0.24 * pStage;
-            heroStageEl.style.transform = `translate3d(${shiftX.toFixed(2)}%, 0, 0) scale(${scaleVal.toFixed(3)})`;
-            heroStageEl.style.opacity = (1 - pStageFade).toFixed(3);
-          }
-          if (diveScrollCue) {
-            const cueAlpha = 1 - smoothstep(0.42, 0.58, diveProgress);
-            diveScrollCue.style.opacity = cueAlpha.toFixed(3);
-            diveScrollCue.style.pointerEvents = cueAlpha > 0.2 ? 'auto' : 'none';
-            if (diveScrollCueText) {
-              diveScrollCueText.textContent = diveProgress > 0.12
-                ? 'Flying into your 3D computer monitor...'
-                : 'Scroll to zoom into the computer & open RoseChatAI Web ↓';
-            }
-          }
-          if (monitorWebPortal) {
-            const portalScale = 0.64 + 0.36 * pPortal;
-            const portalY = 20 * (1 - pPortal);
-            monitorWebPortal.style.opacity = pPortal.toFixed(3);
-            monitorWebPortal.style.transform = `translate3d(0, ${portalY.toFixed(1)}px, 0) scale(${portalScale.toFixed(3)})`;
-            monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.85);
-          }
+          if (diveProgress > 0.14) ensureMonitorIframeLoaded();
         } else {
           diveProgress = 0;
-          if (heroCopyEl) { heroCopyEl.style.opacity = ''; heroCopyEl.style.transform = ''; heroCopyEl.style.pointerEvents = ''; }
-          if (heroStageEl) { heroStageEl.style.opacity = ''; heroStageEl.style.transform = ''; }
+          applyDiveVisuals(0);
         }
 
-        floatingBar.classList.toggle('visible', y > (isDesktopDive ? (heroDiveTrack ? heroDiveTrack.offsetHeight - 240 : 1200) : 460));
+        floatingBar.classList.toggle('visible', y > (isDesktopDiveActive ? (heroDiveTrack ? heroDiveTrack.offsetHeight - 240 : 1200) : 460));
 
         // Smoothly highlight current section link in sticky navbar
         let activeLink = null;
