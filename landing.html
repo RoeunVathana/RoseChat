@@ -3768,32 +3768,101 @@
       box-shadow: 0 0 12px rgba(129, 140, 248, 0.65);
     }
 
-    /* Live RoseChatAI Web Studio Portal — Apple Studio Display Floating Glass Frame */
+    /* Live RoseChatAI Web Studio — REAL Physical Studio Display Computer Monitor! */
     .monitor-web-portal {
       position: absolute;
-      inset: 72px 54px 24px;
-      max-width: 1280px;
+      inset: 68px 46px 14px;
+      max-width: 1240px;
       margin: 0 auto;
       z-index: 9;
       display: flex;
       flex-direction: column;
-      border-radius: 22px;
-      overflow: hidden;
-      background: #060811;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow:
-        0 38px 100px rgba(0, 0, 0, 0.78),
-        0 0 0 1px rgba(255, 255, 255, 0.07) inset,
-        0 0 85px rgba(99, 102, 241, 0.22),
-        0 0 140px rgba(56, 189, 248, 0.10);
+      align-items: center;
       opacity: 0;
-      transform: translate3d(0, 22px, 0) scale(0.74);
+      visibility: hidden;
+      transform: translate3d(0, 20px, 0) scale(0.82);
       pointer-events: none;
       will-change: transform, opacity;
     }
 
     .monitor-web-portal.is-interactive {
       pointer-events: auto;
+    }
+
+    /* Real Brushed-Aluminum & Matte-Black Glass Monitor Bezel */
+    .monitor-hw-chassis {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      padding: 14px 14px 16px;
+      border-radius: 26px;
+      background: linear-gradient(155deg, #4B5263 0%, #232836 32%, #131722 72%, #2B3140 100%);
+      box-shadow:
+        0 34px 90px rgba(0, 0, 0, 0.68),
+        0 0 0 1px rgba(255, 255, 255, 0.18) inset,
+        0 0 70px rgba(99, 102, 241, 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    html[data-theme="light"] .monitor-hw-chassis {
+      background: linear-gradient(155deg, #E2E8F0 0%, #CBD5E1 40%, #94A3B8 100%);
+      box-shadow:
+        0 32px 84px rgba(15, 23, 42, 0.28),
+        0 0 0 1.5px rgba(255, 255, 255, 0.85) inset;
+    }
+
+    /* Center Webcam Sensor Dot on Top Monitor Bezel */
+    .monitor-hw-camera {
+      position: absolute;
+      top: 5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #38BDF8 0%, #0F172A 65%);
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.65), 0 0 6px rgba(56, 189, 248, 0.55);
+      z-index: 3;
+    }
+
+    /* Inner Matte-Black Display Glass Cavity */
+    .monitor-hw-screen {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #060811;
+      border: 1.5px solid #05070D;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Machined Aluminum Studio Display Neck & Desk Base */
+    .monitor-hw-stand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .monitor-hw-neck {
+      width: 112px;
+      height: 36px;
+      background: linear-gradient(180deg, #1E2432 0%, #64748B 45%, #94A3B8 100%);
+      clip-path: polygon(10% 0%, 90% 0%, 100% 100%, 0% 100%);
+      box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .monitor-hw-base {
+      width: 240px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #CBD5E1 0%, #64748B 65%, #334155 100%);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.65);
     }
 
     .monitor-portal-bar {
@@ -4233,8 +4302,8 @@
     <!-- Floating 3-Dot Cinema Stage Rail (Click or Scroll) -->
     <div id="diveStageDots" class="dive-stage-dots" aria-label="3D Desk to Web Studio stages">
       <button type="button" class="dive-stage-dot active" data-dive-stage="0" title="1. 3D Developer Desk"></button>
-      <button type="button" class="dive-stage-dot" data-dive-stage="0.45" title="2. Zoom Into Computer"></button>
-      <button type="button" class="dive-stage-dot" data-dive-stage="0.88" title="3. RoseChatAI Live Web Studio"></button>
+      <button type="button" class="dive-stage-dot" data-dive-stage="0.32" title="2. Zoom Into Computer"></button>
+      <button type="button" class="dive-stage-dot" data-dive-stage="0.82" title="3. Real Computer Screen (Live Web)"></button>
     </div>
 
     <!-- Scroll-to-Enter Computer Cue Pill -->
@@ -4243,35 +4312,44 @@
       <span id="diveScrollCueText">Scroll to enter the computer &amp; preview RoseChatAI Web &#8595;</span>
     </button>
 
-    <!-- Live RoseChatAI Web Studio Emerging From Inside the 3D Computer Monitor -->
-    <div id="monitorWebPortal" class="monitor-web-portal" aria-label="RoseChatAI Live Web Studio Inside Computer Monitor">
-      <div class="monitor-portal-bar">
-        <div class="monitor-portal-left">
-          <div class="monitor-portal-dots" aria-hidden="true">
-            <span style="background:#FF5F56;"></span>
-            <span style="background:#FFBD2E;"></span>
-            <span style="background:#27C93F;"></span>
+    <!-- REAL Physical Studio Display Monitor Showing Live RoseChatAI Web Content -->
+    <div id="monitorWebPortal" class="monitor-web-portal" aria-label="RoseChatAI Live Web Studio Inside Real Computer Monitor">
+      <div class="monitor-hw-chassis">
+        <div class="monitor-hw-camera" aria-hidden="true"></div>
+        <div class="monitor-hw-screen">
+          <div class="monitor-portal-bar">
+            <div class="monitor-portal-left">
+              <div class="monitor-portal-dots" aria-hidden="true">
+                <span style="background:#FF5F56;"></span>
+                <span style="background:#FFBD2E;"></span>
+                <span style="background:#27C93F;"></span>
+              </div>
+              <div class="monitor-portal-url">
+                <img src="/nebuladesk-icon.png?v=2" alt="" style="width:14px;height:14px;border-radius:4px;" />
+                <span>RoseChatAI Studio &mdash; Live Computer Display</span>
+              </div>
+            </div>
+            <div class="monitor-portal-actions">
+              <button id="exitMonitorPortalBtn" type="button" class="monitor-portal-btn">&#8593; Back to 3D Desk</button>
+              <a href="/" class="monitor-portal-btn primary">Open Fullscreen &#8599;</a>
+            </div>
           </div>
-          <div class="monitor-portal-url">
-            <img src="/nebuladesk-icon.png?v=2" alt="" style="width:14px;height:14px;border-radius:4px;" />
-            <span>RoseChatAI Studio</span>
+          <div class="monitor-portal-frame-wrap">
+            <div id="monitorPortalLoader" class="monitor-portal-loader">
+              <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width:40px;height:40px;border-radius:12px;box-shadow:0 8px 28px rgba(99,102,241,0.45);" />
+              <span>Opening RoseChatAI Web Studio...</span>
+            </div>
+            <iframe id="monitorWebIframe" class="monitor-portal-iframe" data-src="/" title="RoseChatAI Live Web Application"></iframe>
           </div>
-        </div>
-        <div class="monitor-portal-actions">
-          <button id="exitMonitorPortalBtn" type="button" class="monitor-portal-btn">&#8593; Back to 3D Desk</button>
-          <a href="/" class="monitor-portal-btn primary">Open Fullscreen &#8599;</a>
+          <div class="monitor-portal-foot">
+            <span><strong style="color:#4ADE80;">&#9679;</strong> Real Interactive RoseChatAI Web App inside your Studio Display</span>
+            <span>Keep scrolling for Download &amp; Features &#8595;</span>
+          </div>
         </div>
       </div>
-      <div class="monitor-portal-frame-wrap">
-        <div id="monitorPortalLoader" class="monitor-portal-loader">
-          <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width:40px;height:40px;border-radius:12px;box-shadow:0 8px 28px rgba(99,102,241,0.45);" />
-          <span>Opening RoseChatAI Web Studio...</span>
-        </div>
-        <iframe id="monitorWebIframe" class="monitor-portal-iframe" data-src="/" title="RoseChatAI Live Web Application"></iframe>
-      </div>
-      <div class="monitor-portal-foot">
-        <span><strong style="color:#4ADE80;">&#9679;</strong> Live Interactive Web Studio inside your 3D monitor</span>
-        <span>Keep scrolling for Download &amp; Features &#8595;</span>
+      <div class="monitor-hw-stand" aria-hidden="true">
+        <div class="monitor-hw-neck"></div>
+        <div class="monitor-hw-base"></div>
       </div>
     </div>
   </section>
@@ -4850,68 +4928,74 @@
         return t * t * (3 - 2 * t);
       }
 
-      // Unified 120fps Damped Spring Visual Applier (locks DOM + 3D camera into one silky fluid motion!)
+      // Unified 120fps Damped Spring Visual Applier (ZERO ghost overlap — crisp clean swap into Real Monitor!)
       function applyDiveVisuals(blend) {
         if (!isDesktopDiveActive) {
-          if (heroCopyEl) { heroCopyEl.style.opacity = ''; heroCopyEl.style.transform = ''; heroCopyEl.style.pointerEvents = ''; }
-          if (heroStageEl) { heroStageEl.style.opacity = ''; heroStageEl.style.transform = ''; }
+          if (heroCopyEl) { heroCopyEl.style.opacity = ''; heroCopyEl.style.transform = ''; heroCopyEl.style.pointerEvents = ''; heroCopyEl.style.visibility = ''; }
+          if (heroStageEl) { heroStageEl.style.opacity = ''; heroStageEl.style.transform = ''; heroStageEl.style.visibility = ''; }
           if (voxelScene) voxelScene.classList.remove('is-diving');
           if (monitorPortalBloom) monitorPortalBloom.style.opacity = '0';
-          if (monitorWebPortal) { monitorWebPortal.style.opacity = '0'; monitorWebPortal.classList.remove('is-interactive'); }
+          if (monitorWebPortal) { monitorWebPortal.style.opacity = '0'; monitorWebPortal.style.visibility = 'hidden'; monitorWebPortal.classList.remove('is-interactive'); }
           if (bg3dCanvasEl) bg3dCanvasEl.style.opacity = '0.42';
           return;
         }
 
-        const pCopy = smoothstep(0.02, 0.32, blend);
-        const pStage = smoothstep(0.04, 0.56, blend);
-        const pPortal = smoothstep(0.50, 0.80, blend);
-        const pStageFade = smoothstep(0.56, 0.76, blend);
-        // Bell-curve luminous screen-crossing bloom peaking at 0.56
-        const bloomIn = smoothstep(0.36, 0.55, blend);
-        const bloomOut = 1 - smoothstep(0.57, 0.78, blend);
+        const pCopy = smoothstep(0.02, 0.28, blend);
+        const pStage = smoothstep(0.04, 0.48, blend);
+        // Clean non-overlapping handoff: 3D desk fades out by 0.53 BEFORE real monitor pops in at 0.53 -> 0.68!
+        const pStageFade = smoothstep(0.42, 0.53, blend);
+        const pPortal = smoothstep(0.53, 0.68, blend);
+        // Soft luminous light-bloom bridges the exact 0.42 -> 0.64 handoff cleanly
+        const bloomIn = smoothstep(0.36, 0.52, blend);
+        const bloomOut = 1 - smoothstep(0.54, 0.68, blend);
         const pBloom = bloomIn * bloomOut;
 
         if (heroCopyEl) {
-          heroCopyEl.style.opacity = (1 - pCopy).toFixed(3);
+          const copyOp = 1 - pCopy;
+          heroCopyEl.style.opacity = copyOp.toFixed(3);
+          heroCopyEl.style.visibility = copyOp <= 0.01 ? 'hidden' : 'visible';
           heroCopyEl.style.transform = `translate3d(${(-48 * pCopy).toFixed(1)}px, 0, 0)`;
-          heroCopyEl.style.pointerEvents = pCopy > 0.65 ? 'none' : '';
+          heroCopyEl.style.pointerEvents = pCopy > 0.6 ? 'none' : '';
         }
         if (heroStageEl) {
-          const shiftX = -24 * pStage;
-          const scaleVal = 1 + 0.28 * pStage;
+          const stageOp = 1 - pStageFade;
+          const shiftX = -22 * pStage;
+          const scaleVal = 1 + 0.24 * pStage;
           heroStageEl.style.transform = `translate3d(${shiftX.toFixed(2)}%, 0, 0) scale(${scaleVal.toFixed(3)})`;
-          heroStageEl.style.opacity = (1 - pStageFade).toFixed(3);
+          heroStageEl.style.opacity = stageOp.toFixed(3);
+          heroStageEl.style.visibility = stageOp <= 0.01 ? 'hidden' : 'visible';
         }
         if (voxelScene) {
           voxelScene.classList.toggle('is-diving', blend > 0.14);
         }
         if (monitorPortalBloom) {
-          monitorPortalBloom.style.opacity = (pBloom * 0.92).toFixed(3);
-          monitorPortalBloom.style.transform = `scale(${(0.75 + pBloom * 0.45).toFixed(3)}) translateZ(0)`;
+          monitorPortalBloom.style.opacity = (pBloom * 0.85).toFixed(3);
+          monitorPortalBloom.style.transform = `scale(${(0.8 + pBloom * 0.35).toFixed(3)}) translateZ(0)`;
         }
         if (bg3dCanvasEl) {
-          const bgAlpha = 0.42 - smoothstep(0.06, 0.58, blend) * 0.34;
+          const bgAlpha = 0.42 - smoothstep(0.06, 0.52, blend) * 0.34;
           bg3dCanvasEl.style.opacity = bgAlpha.toFixed(3);
         }
         if (diveScrollCue) {
-          const cueAlpha = 1 - smoothstep(0.38, 0.54, blend);
+          const cueAlpha = 1 - smoothstep(0.34, 0.48, blend);
           diveScrollCue.style.opacity = cueAlpha.toFixed(3);
           diveScrollCue.style.pointerEvents = cueAlpha > 0.2 ? 'auto' : 'none';
           if (diveScrollCueText) {
             diveScrollCueText.textContent = blend > 0.10
-              ? 'Entering RoseChatAI computer monitor...'
+              ? 'Zooming into real RoseChatAI computer screen...'
               : 'Scroll to enter the computer & preview RoseChatAI Web ↓';
           }
         }
         if (monitorWebPortal) {
-          const portalScale = 0.74 + 0.26 * pPortal;
-          const portalY = 22 * (1 - pPortal);
+          const portalScale = 0.84 + 0.16 * pPortal;
+          const portalY = 18 * (1 - pPortal);
+          monitorWebPortal.style.visibility = pPortal <= 0.005 ? 'hidden' : 'visible';
           monitorWebPortal.style.opacity = pPortal.toFixed(3);
           monitorWebPortal.style.transform = `translate3d(0, ${portalY.toFixed(1)}px, 0) scale(${portalScale.toFixed(3)})`;
-          monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.85);
+          monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.88);
         }
         if (diveStageDotBtns.length === 3) {
-          const activeIdx = blend < 0.22 ? 0 : (blend < 0.65 ? 1 : 2);
+          const activeIdx = blend < 0.20 ? 0 : (blend < 0.54 ? 1 : 2);
           diveStageDotBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIdx));
         }
       }
