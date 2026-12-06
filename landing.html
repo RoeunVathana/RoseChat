@@ -3608,6 +3608,250 @@
       }
     }
 
+    /* ======================================================================
+       CINEMATIC SCROLL-INTO-COMPUTER-MONITOR -> LIVE WEB PAGE PORTAL
+       ====================================================================== */
+    .hero-dive-track {
+      position: relative;
+      width: 100%;
+    }
+
+    @media (min-width: 901px) {
+      .hero-dive-track {
+        min-height: 235vh;
+      }
+
+      .hero-dive-track > .hero {
+        position: sticky;
+        top: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        padding: 76px 0 42px;
+        overflow: hidden;
+      }
+    }
+
+    .hero-copy,
+    .hero-stage {
+      will-change: transform, opacity;
+    }
+
+    .dive-scroll-cue {
+      position: absolute;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(12, 15, 26, 0.72);
+      border: 1px solid rgba(129, 140, 248, 0.34);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #E0E7FF;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      transition: opacity 220ms ease, transform 220ms ease, border-color 180ms ease;
+    }
+
+    .dive-scroll-cue:hover {
+      border-color: rgba(165, 180, 252, 0.68);
+      transform: translateX(-50%) translateY(-2px);
+    }
+
+    html[data-theme="light"] .dive-scroll-cue {
+      background: rgba(255, 255, 255, 0.88);
+      border-color: rgba(79, 70, 229, 0.24);
+      color: #312E81;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+    }
+
+    .dive-cue-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #818CF8;
+      box-shadow: 0 0 10px #818CF8;
+      animation: diveCuePulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes diveCuePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.55; }
+    }
+
+    /* Live RoseChatAI Web Studio Portal Emerging From Inside The 3D Monitor */
+    .monitor-web-portal {
+      position: absolute;
+      inset: 74px 28px 24px;
+      z-index: 9;
+      display: flex;
+      flex-direction: column;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #080A12;
+      border: 1px solid rgba(129, 140, 248, 0.42);
+      box-shadow:
+        0 32px 90px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+        0 0 70px rgba(99, 102, 241, 0.28);
+      opacity: 0;
+      transform: translate3d(0, 18px, 0) scale(0.64);
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .monitor-web-portal.is-interactive {
+      pointer-events: auto;
+    }
+
+    .monitor-portal-bar {
+      height: 44px;
+      padding: 0 14px;
+      background: linear-gradient(90deg, #0E1220 0%, #13182A 50%, #0E1220 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .monitor-portal-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .monitor-portal-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .monitor-portal-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .monitor-portal-url {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 27px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #CBD5E1;
+      font-size: 11.8px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .monitor-portal-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .monitor-portal-btn {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #F8FAFC;
+      font-family: inherit;
+      font-size: 11.8px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .monitor-portal-btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .monitor-portal-btn.primary {
+      background: linear-gradient(135deg, #6366F1 0%, #7C3AED 100%);
+      border-color: rgba(199, 210, 254, 0.42);
+    }
+
+    .monitor-portal-frame-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #060811;
+    }
+
+    .monitor-portal-iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #060811;
+    }
+
+    .monitor-portal-loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at 50% 45%, rgba(79, 70, 229, 0.18), #060811 70%);
+      color: #CBD5E1;
+      font-size: 13.5px;
+      font-weight: 500;
+      pointer-events: none;
+      transition: opacity 280ms ease;
+    }
+
+    .monitor-portal-loader.hidden {
+      opacity: 0;
+    }
+
+    .monitor-portal-foot {
+      height: 30px;
+      padding: 0 14px;
+      background: rgba(10, 13, 22, 0.94);
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.4px;
+      color: #94A3B8;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 900px) {
+      .dive-scroll-cue,
+      .monitor-web-portal {
+        display: none !important;
+      }
+    }
+
     /* Respect OS Reduced Motion smoothly */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -3702,7 +3946,8 @@
     <a href="#questions" style="color: var(--blue); font-weight: 600;">Download Installer &rarr;</a>
   </nav>
 
-  <!-- Hero Section (Exact Video Composition + Waving Voxel Character on Download!) -->
+  <!-- Hero Section + Sticky 3D Scroll-Into-Computer-Monitor -> Live Web Studio Portal -->
+  <div id="heroDiveTrack" class="hero-dive-track">
   <section class="hero">
     <div class="container hero-grid">
       <div class="hero-copy">
@@ -3754,7 +3999,7 @@
           <canvas id="voxel3dCanvas" class="voxel-3d-canvas"></canvas>
           <div id="voxelYouBadge" class="voxel-floating-badge" style="left: 50%; top: 28%;">You</div>
           <div id="voxelAlertBadge" class="voxel-alert-badge" style="left: 50%; top: 20%;">!</div>
-          <div class="voxel-drag-hint">3D Interactive &bull; Drag to rotate</div>
+          <div class="voxel-drag-hint">3D Interactive &bull; Drag to rotate &bull; Scroll to enter screen &#8595;</div>
           <svg id="voxelFallbackSvg" style="display: none;" viewBox="0 0 640 470" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated isometric voxel developer desk">
             <!-- Green Dotted Floor Tile -->
             <polygon points="320,210 610,320 320,445 30,320" fill="#5D8444" />
@@ -3887,7 +4132,46 @@
         </div>
       </div>
     </div>
+
+    <!-- Scroll-to-Enter Computer Cue Pill -->
+    <button id="diveScrollCue" type="button" class="dive-scroll-cue" title="Scroll down to fly inside the 3D computer screen">
+      <span class="dive-cue-dot"></span>
+      <span id="diveScrollCueText">Scroll to zoom into the computer &amp; open RoseChatAI Web &#8595;</span>
+    </button>
+
+    <!-- Live RoseChatAI Web Studio Emerging From Inside the 3D Computer Monitor -->
+    <div id="monitorWebPortal" class="monitor-web-portal" aria-label="RoseChatAI Live Web Studio Inside Computer Monitor">
+      <div class="monitor-portal-bar">
+        <div class="monitor-portal-left">
+          <div class="monitor-portal-dots" aria-hidden="true">
+            <span style="background:#FF5F56;"></span>
+            <span style="background:#FFBD2E;"></span>
+            <span style="background:#27C93F;"></span>
+          </div>
+          <div class="monitor-portal-url">
+            <img src="/nebuladesk-icon.png?v=2" alt="" style="width:15px;height:15px;border-radius:4px;" />
+            <span>RoseChatAI Web Studio &mdash; Inside Your 3D Desk Monitor</span>
+          </div>
+        </div>
+        <div class="monitor-portal-actions">
+          <button id="exitMonitorPortalBtn" type="button" class="monitor-portal-btn">&#8593; Zoom Out</button>
+          <a href="/" class="monitor-portal-btn primary">Open Fullscreen &#8599;</a>
+        </div>
+      </div>
+      <div class="monitor-portal-frame-wrap">
+        <div id="monitorPortalLoader" class="monitor-portal-loader">
+          <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width:40px;height:40px;border-radius:12px;box-shadow:0 8px 28px rgba(99,102,241,0.45);" />
+          <span>Booting RoseChatAI Web Studio inside computer monitor...</span>
+        </div>
+        <iframe id="monitorWebIframe" class="monitor-portal-iframe" data-src="/" title="RoseChatAI Live Web Application"></iframe>
+      </div>
+      <div class="monitor-portal-foot">
+        <span>&#9679; Interactive Live Web Page &mdash; try Chat, AI Agents, Images &amp; Videos right inside the monitor</span>
+        <span>Keep scrolling for Desktop Installer &amp; Features &#8595;</span>
+      </div>
+    </div>
   </section>
+  </div>
 
   <!-- Frame 00:05: "Ask in plain words" Interactive Dark Showcase (#see-it-work) -->
   <section id="see-it-work" class="band subtle">
@@ -4439,6 +4723,49 @@
       let waveTimer = null;
       let isWaving3D = false;
       let scrollRatio = 0;
+      let diveProgress = 0;
+      let monitorIframeLoaded = false;
+
+      const heroDiveTrack = document.getElementById('heroDiveTrack');
+      const heroCopyEl = document.querySelector('.hero-copy');
+      const heroStageEl = document.querySelector('.hero-stage');
+      const voxelDragHint = document.querySelector('.voxel-drag-hint');
+      const diveScrollCue = document.getElementById('diveScrollCue');
+      const diveScrollCueText = document.getElementById('diveScrollCueText');
+      const monitorWebPortal = document.getElementById('monitorWebPortal');
+      const monitorWebIframe = document.getElementById('monitorWebIframe');
+      const monitorPortalLoader = document.getElementById('monitorPortalLoader');
+      const exitMonitorPortalBtn = document.getElementById('exitMonitorPortalBtn');
+
+      function smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(0.0001, edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      function ensureMonitorIframeLoaded() {
+        if (monitorIframeLoaded || !monitorWebIframe) return;
+        const targetSrc = monitorWebIframe.getAttribute('data-src');
+        if (!targetSrc) return;
+        monitorIframeLoaded = true;
+        monitorWebIframe.addEventListener('load', () => {
+          if (monitorPortalLoader) monitorPortalLoader.classList.add('hidden');
+        }, { once: true });
+        monitorWebIframe.src = targetSrc;
+      }
+
+      if (diveScrollCue && heroDiveTrack) {
+        diveScrollCue.addEventListener('click', () => {
+          const trackTop = heroDiveTrack.getBoundingClientRect().top + window.scrollY;
+          const range = Math.max(1, heroDiveTrack.offsetHeight - window.innerHeight);
+          window.scrollTo({ top: trackTop + range * 0.86, behavior: 'smooth' });
+        });
+      }
+
+      if (exitMonitorPortalBtn) {
+        exitMonitorPortalBtn.addEventListener('click', () => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
 
       function triggerVoxelWave() {
         isWaving3D = true;
@@ -4577,16 +4904,30 @@
         const cctx = codeCanvas.getContext('2d');
         const codeTex = new THREE.CanvasTexture(codeCanvas);
 
-        function redrawScreens(t) {
-          cctx.fillStyle = '#0D101B';
+        function redrawScreens(t, diveFactor = 0) {
+          cctx.fillStyle = '#070A14';
           cctx.fillRect(0, 0, 256, 160);
-          const colors = ['#3B82F6', '#A78BFA', '#22C55E', '#38BDF8', '#E2E8F0'];
-          const offset = (t * 22) % 24;
-          for (let i = 0; i < 8; i += 1) {
-            const y = 16 + i * 18 - offset * 0.4;
-            const w = 70 + ((i * 47) % 130);
+          // Mini RoseChatAI Studio header glow inside the 3D monitor
+          const grad = cctx.createLinearGradient(0, 0, 256, 160);
+          grad.addColorStop(0, `rgba(99, 102, 241, ${(0.18 + diveFactor * 0.25).toFixed(2)})`);
+          grad.addColorStop(1, `rgba(56, 189, 248, ${(0.10 + diveFactor * 0.18).toFixed(2)})`);
+          cctx.fillStyle = grad;
+          cctx.fillRect(0, 0, 256, 160);
+          // Sidebar & mini web studio chrome inside the 3D screen
+          cctx.fillStyle = 'rgba(13, 16, 26, 0.92)';
+          cctx.fillRect(0, 0, 56, 160);
+          cctx.fillStyle = '#6366F1';
+          cctx.fillRect(10, 12, 36, 7);
+          cctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+          for (let s = 0; s < 5; s++) cctx.fillRect(10, 30 + s * 16, 30 + (s % 2) * 8, 5);
+          // Animated code / chat lines on the right pane
+          const colors = ['#818CF8', '#38BDF8', '#4ADE80', '#C084FC', '#F8FAFC'];
+          const offset = (t * 20) % 24;
+          for (let i = 0; i < 7; i += 1) {
+            const y = 18 + i * 18 - offset * 0.35;
+            const w = 58 + ((i * 41) % 108);
             cctx.fillStyle = colors[i % colors.length];
-            cctx.fillRect(16 + (i % 2) * 14, y, w, 6);
+            cctx.fillRect(72 + (i % 2) * 12, y, w, 6);
           }
           codeTex.needsUpdate = true;
         }
@@ -4742,7 +5083,15 @@
 
         const clock = new THREE.Clock();
         const badgeVec = new THREE.Vector3();
+        const camStartPos = new THREE.Vector3(7.4, 5.8, 7.8);
+        const camMidPos = new THREE.Vector3(2.4, 3.3, 4.1);
+        const camEndPos = new THREE.Vector3(-0.46, 2.02, 0.24);
+        const lookStart = new THREE.Vector3(0, 1.0, 0);
+        const lookEnd = new THREE.Vector3(-0.76, 1.96, -1.12);
+        const tmpCamPos = new THREE.Vector3();
+        const tmpLook = new THREE.Vector3();
         let waveBlend = 0;
+        let diveBlend = 0;
         let lastScreenDraw = -1;
         let elapsed = 0;
 
@@ -4753,16 +5102,39 @@
           elapsed += dt;
           const t = elapsed;
 
-          // Throttle 2D canvas -> WebGL texture upload to ~15fps (massive GPU savings, same smooth look)
-          if (t - lastScreenDraw >= 0.066) {
-            lastScreenDraw = t;
-            redrawScreens(t);
-          }
-
           // Frame-rate-independent exponential damping (identical silky feel at 60Hz, 120Hz, 144Hz+)
           const waveEase = 1 - Math.exp(-6.5 * dt);
           const rotEase = 1 - Math.exp(-5.5 * dt);
+          const diveEase = 1 - Math.exp(-8.5 * dt);
           waveBlend += ((isWaving3D ? 1 : 0) - waveBlend) * waveEase;
+          diveBlend += (diveProgress - diveBlend) * diveEase;
+          const camPhase = smoothstep(0.04, 0.62, diveBlend);
+
+          // Throttle 2D canvas -> WebGL texture upload to ~15fps (massive GPU savings, same smooth look)
+          if (t - lastScreenDraw >= 0.066) {
+            lastScreenDraw = t;
+            redrawScreens(t, camPhase);
+          }
+
+          // Smooth quadratic Bezier camera flight straight INTO the left computer monitor!
+          const invC = 1 - camPhase;
+          tmpCamPos.set(
+            invC * invC * camStartPos.x + 2 * invC * camPhase * camMidPos.x + camPhase * camPhase * camEndPos.x,
+            invC * invC * camStartPos.y + 2 * invC * camPhase * camMidPos.y + camPhase * camPhase * camEndPos.y,
+            invC * invC * camStartPos.z + 2 * invC * camPhase * camMidPos.z + camPhase * camPhase * camEndPos.z
+          );
+          tmpLook.lerpVectors(lookStart, lookEnd, camPhase);
+          camera.position.copy(tmpCamPos);
+          camera.lookAt(tmpLook);
+          const nextFov = 34 + camPhase * 12;
+          if (Math.abs(camera.fov - nextFov) > 0.05) {
+            camera.fov = nextFov;
+            camera.updateProjectionMatrix();
+          }
+
+          // Brighten monitor light glow as you dive into the screen
+          const isDarkNow = document.documentElement.getAttribute('data-theme') === 'dark';
+          screenGlow.intensity = (isDarkNow ? 1.55 : 0.75) + camPhase * 2.1;
 
           // Developer pose interpolation
           dev.position.y = 0.95 + waveBlend * 0.28;
@@ -4788,16 +5160,20 @@
           botB.position.set(1.42 + Math.sin(t * 1.0) * 0.22, 2.85 + Math.cos(t * 1.9) * 0.22, -0.1 + Math.cos(t * 1.0) * 0.2);
           botB.rotation.y = -0.45 + Math.cos(t * 1.1) * 0.25;
 
-          // Smooth world 3D rotation (idle gentle sway + drag + hover + scroll-linked parallax!)
-          const desiredY = targetYaw + hoverX + Math.sin(t * 0.45) * 0.06 + scrollRatio * 0.42;
-          const desiredX = targetPitch + hoverY + scrollRatio * 0.1;
+          // Smooth world 3D rotation — straightens cleanly to 0 as camera dives into monitor!
+          const freeOrbit = 1 - camPhase;
+          const desiredY = (targetYaw + hoverX + Math.sin(t * 0.45) * 0.06) * freeOrbit;
+          const desiredX = (targetPitch + hoverY) * freeOrbit;
           world.rotation.y += (desiredY - world.rotation.y) * rotEase;
           world.rotation.x += (desiredX - world.rotation.x) * rotEase;
-          world.position.y = -0.35 + Math.sin(t * 0.9) * 0.04;
+          world.position.y = -0.35 + Math.sin(t * 0.9) * 0.04 * freeOrbit;
 
           renderer.render(scene, camera);
 
-          // Project "You" and "!" badges with GPU translate3d (zero layout/reflow!)
+          // Project "You" and "!" badges with GPU translate3d (fade smoothly out as you enter screen)
+          const badgeAlpha = 1 - smoothstep(0.08, 0.36, diveBlend);
+          voxelYouBadge.style.opacity = badgeAlpha.toFixed(3);
+          if (voxelDragHint) voxelDragHint.style.opacity = badgeAlpha.toFixed(3);
           badgeVec.set(0, 1.95, 0);
           dev.localToWorld(badgeVec);
           badgeVec.project(camera);
@@ -5237,7 +5613,57 @@
         scrollRatio = Math.min(1, y / 700);
         scrollProgressBar.style.transform = `scaleX(${norm.toFixed(4)})`;
         navbar.classList.toggle('scrolled', y > 8);
-        floatingBar.classList.toggle('visible', y > 460);
+
+        // Drive Sticky 3D Computer-Monitor Dive -> Live RoseChatAI Web Studio Portal
+        const isDesktopDive = window.innerWidth >= 901 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (heroDiveTrack && isDesktopDive) {
+          const trackTop = heroDiveTrack.offsetTop;
+          const diveRange = Math.max(1, heroDiveTrack.offsetHeight - window.innerHeight);
+          diveProgress = Math.max(0, Math.min(1, (y - trackTop) / diveRange));
+
+          // Lazy-boot live RoseChatAI Web Studio iframe right as camera starts flying toward monitor
+          if (diveProgress > 0.18) ensureMonitorIframeLoaded();
+
+          const pCopy = smoothstep(0.03, 0.34, diveProgress);
+          const pStage = smoothstep(0.05, 0.54, diveProgress);
+          const pPortal = smoothstep(0.50, 0.80, diveProgress);
+          const pStageFade = smoothstep(0.58, 0.78, diveProgress);
+
+          if (heroCopyEl) {
+            heroCopyEl.style.opacity = (1 - pCopy).toFixed(3);
+            heroCopyEl.style.transform = `translate3d(${(-46 * pCopy).toFixed(1)}px, 0, 0)`;
+            heroCopyEl.style.pointerEvents = pCopy > 0.7 ? 'none' : '';
+          }
+          if (heroStageEl) {
+            const shiftX = -24 * pStage;
+            const scaleVal = 1 + 0.24 * pStage;
+            heroStageEl.style.transform = `translate3d(${shiftX.toFixed(2)}%, 0, 0) scale(${scaleVal.toFixed(3)})`;
+            heroStageEl.style.opacity = (1 - pStageFade).toFixed(3);
+          }
+          if (diveScrollCue) {
+            const cueAlpha = 1 - smoothstep(0.42, 0.58, diveProgress);
+            diveScrollCue.style.opacity = cueAlpha.toFixed(3);
+            diveScrollCue.style.pointerEvents = cueAlpha > 0.2 ? 'auto' : 'none';
+            if (diveScrollCueText) {
+              diveScrollCueText.textContent = diveProgress > 0.12
+                ? 'Flying into your 3D computer monitor...'
+                : 'Scroll to zoom into the computer & open RoseChatAI Web ↓';
+            }
+          }
+          if (monitorWebPortal) {
+            const portalScale = 0.64 + 0.36 * pPortal;
+            const portalY = 20 * (1 - pPortal);
+            monitorWebPortal.style.opacity = pPortal.toFixed(3);
+            monitorWebPortal.style.transform = `translate3d(0, ${portalY.toFixed(1)}px, 0) scale(${portalScale.toFixed(3)})`;
+            monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.85);
+          }
+        } else {
+          diveProgress = 0;
+          if (heroCopyEl) { heroCopyEl.style.opacity = ''; heroCopyEl.style.transform = ''; heroCopyEl.style.pointerEvents = ''; }
+          if (heroStageEl) { heroStageEl.style.opacity = ''; heroStageEl.style.transform = ''; }
+        }
+
+        floatingBar.classList.toggle('visible', y > (isDesktopDive ? (heroDiveTrack ? heroDiveTrack.offsetHeight - 240 : 1200) : 460));
 
         // Smoothly highlight current section link in sticky navbar
         let activeLink = null;
