@@ -1,7 +1,7 @@
 {
   "version": "1.2.3",
   "released_at": "2026-12-06",
-  "title": "RoseChatAI v1.2.3 — Supercharged AI Coder, Pure Khmer & 120fps Smooth Studio",
+  "title": "RoseChatAI v1.2.3 â€” Supercharged AI Coder, Pure Khmer & 120fps Smooth Studio",
   "notes": [
     "Autonomous AI Agent Engine v2: 14 sandboxed tools (new TypeScript, SQL & AST Code Diagnostics), parallel multi-tool execution (up to 3 concurrent tools/step), automatic LLM failover, live final_delta streaming reports, live milestone tracking, collapsible tool traces, verified metrics & in-place quick follow-up",
     "Coder Superpower Suite: live TypeScript & in-memory SQL sandboxes, HTML inline <script> JS syntax validation, 3-pass autonomous Auto-Fix with unified diff + 1-click Apply Fix & Gen Tests toolbar, deterministic AST/sandbox Code Diagnostics in chat, and 7-step Staff TDD Coder Agent",
@@ -18,7 +18,7 @@
   "sha256": {
     "main.py": "c04101d5bddaee482ab264661008165c86fc6529d0f0e9c4b9410afc5d0d86f4",
     "index.html": "7ca9b569db9b33304626cb6053ac3925457e491fc52256d8c4f2c3538d3a6b69",
-    "landing.html": "0e640b0f0335b476ed7e12fed74a011e02fbe793b667ce1468ad0e1644b9e69a",
+    "landing.html": "357e85072b02a792d430dc2e1ee8b6673cb813340a23cd60849f417669c38e7a",
     "auth.html": "7ced7682f3aec254b9ac9034dc3cebcb46329692584437480653127b927a773b",
     "admin.html": "db134fe447f7a6bffb3ed6404ad61b47d2f1ba9005c5add77f9e84b08719ffa5",
     "schema.sql": "5ee6f295a863a601513034dca5e797531a07d81fee9960a93d70cbd8375eb933",

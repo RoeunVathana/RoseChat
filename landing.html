@@ -8095,22 +8095,25 @@
           const driftR = Math.cos(t * 2.8 + 0.6) * 0.06;
           const idleSway = Math.sin(t * 1.8) * 0.03;
 
-          // Upper arms: +0.56 rad forward when typing -> relaxed +0.16 on armrests when facing viewer
+          // Upper arms: +0.56 rad forward when typing -> right arm raises & waves "Hello!" whenever facing viewer!
+          const helloWave = faceViewer * Math.max(0.85, waveBlend);
+          const waveSpeed = waveBlend > 0.2 ? 11.5 : 5.6;
+          const waveSwing = Math.sin(t * waveSpeed) * (0.24 + waveBlend * 0.10);
           armLPivot.rotation.x = typingActive * (0.56 + typeL * 0.28) + (1 - typingActive) * (0.16 + idleSway);
-          armRPivot.rotation.x = typingActive * (0.56 + typeR * 0.28) + (1 - typingActive) * (0.16 - idleSway - waveBlend * 0.35);
+          armRPivot.rotation.x = typingActive * (0.56 + typeR * 0.28) + (1 - typingActive) * (-0.18 + helloWave * 0.28);
           armLPivot.rotation.y = typingActive * (-0.06 + driftL * 0.4);
-          armRPivot.rotation.y = typingActive * (0.06 + driftR * 0.4);
+          armRPivot.rotation.y = typingActive * (0.06 + driftR * 0.4) + (1 - typingActive) * (-0.15);
           armLPivot.rotation.z = typingActive * -0.04 + (1 - typingActive) * -0.06;
-          armRPivot.rotation.z = typingActive * 0.04 + waveBlend * (2.55 + Math.sin(t * 12) * 0.28) + (1 - typingActive) * (1 - waveBlend) * 0.06;
+          armRPivot.rotation.z = typingActive * 0.04 + helloWave * (2.15 + waveSwing * 0.45);
 
           if (armLPivot.userData && armLPivot.userData.forearm) {
             const foreL = armLPivot.userData.forearm;
             const foreR = armRPivot.userData.forearm;
-            // Forearms bend forward (+1.18 rad) & angle inward (+0.26 / -0.32) so BOTH hands land dead-center on home row keys!
+            // Forearms: typing on home row -> right forearm bends upward & waves hello smoothly when facing viewer!
             foreL.rotation.x = typingActive * (1.18 + typeL) + (1 - typingActive) * 0.82;
-            foreR.rotation.x = typingActive * (1.18 + typeR) + (1 - typingActive) * (0.82 - waveBlend * 0.55);
+            foreR.rotation.x = typingActive * (1.18 + typeR) + (1 - typingActive) * 0.36;
             foreL.rotation.z = typingActive * (0.26 + driftL) + (1 - typingActive) * 0.04;
-            foreR.rotation.z = typingActive * (-0.32 + driftR) + (1 - typingActive) * -0.04;
+            foreR.rotation.z = typingActive * (-0.32 + driftR) + (1 - typingActive) * (0.35 + waveSwing);
 
             // Animate individual sculpted fingers tapping the mechanical keys!
             if (armLPivot.userData.fingers) {
