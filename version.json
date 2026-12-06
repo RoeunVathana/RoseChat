@@ -3,6 +3,7 @@
   "released_at": "2026-12-06",
   "title": "RoseChatAI v1.2.3 — Supercharged AI Coder, Pure Khmer & 120fps Smooth Studio",
   "notes": [
+    "Autonomous AI Agent Engine v2: 14 sandboxed tools (new TypeScript, SQL & AST Code Diagnostics), parallel multi-tool execution (up to 3 concurrent tools/step), automatic LLM failover, live final_delta streaming reports, live milestone tracking, collapsible tool traces, verified metrics & in-place quick follow-up",
     "Coder Superpower Suite: live TypeScript & in-memory SQL sandboxes, HTML inline <script> JS syntax validation, 3-pass autonomous Auto-Fix with unified diff + 1-click Apply Fix & Gen Tests toolbar, deterministic AST/sandbox Code Diagnostics in chat, and 7-step Staff TDD Coder Agent",
     "Super-Strong AI Q&A Engine: deterministic Verified Math (quadratic/linear equations, mortgages, compound/simple interest, descriptive stats, combinatorics, primes, Fibonacci, base/unit conversions, calendar math), deep top-page Live Web reading + Wikipedia fallback, Smart Intent Auto-Routing, 2-Pass Think & Verify with Python/JS sandbox self-correction, streaming <think> stripper, and 16K Ollama context",
     "Pure Cambodian Khmer Engine (Zero-Thai Guarantee): pure-English LLM bridge, post-translation Thai/Lao scrubber, multi-turn Khmer conversation continuity, and Kantumruy Pro + Noto Sans Khmer typography",
@@ -15,8 +16,8 @@
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.3_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "95844584e6a274f3d7367f8c6aeb168f844b68fa318b253d49c14af2f2ab281c",
-    "index.html": "278e7dfa74810ca84fa017bed72b4aa62b82c1286232835451fa82ffeae946b4",
+    "main.py": "36122981387d156f78f1ccc471c766d1b78694608a543f6dda8a243a95c139a7",
+    "index.html": "c1eb083a1077154d0918d1a369c6510ca64c6412a9ebe31fa72b63179b0bdf02",
     "landing.html": "b0f54708397697788df23d12abef50adbac883b9a13c9f9b3cf72a12213d6d7e",
     "auth.html": "8dcddb27fb149988c16936a41b3677d6c96fcd5f1459bf9d611251924335ecb6",
     "admin.html": "e252df1aa2e2dccb616f84f3f1b991ecfafda70b5e5a555009564d6a7b8b1479",

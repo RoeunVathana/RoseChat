@@ -6083,6 +6083,176 @@
       justify-content: center;
       flex-shrink: 0;
       margin-top: 1px;
+      transition: all 0.22s ease;
+    }
+
+    .agent-plan-item {
+      transition: color 0.22s ease, opacity 0.22s ease;
+    }
+
+    .agent-plan-item.is-done {
+      color: #86EFAC;
+    }
+
+    .agent-plan-item.is-done .agent-plan-badge {
+      background: rgba(34, 197, 94, 0.24);
+      border-color: rgba(74, 222, 128, 0.65);
+      color: #BBF7D0;
+    }
+
+    .agent-plan-item.is-active {
+      color: #F5F3FF;
+      font-weight: 600;
+    }
+
+    .agent-plan-item.is-active .agent-plan-badge {
+      background: linear-gradient(135deg, #EC4899, #8B5CF6);
+      border-color: rgba(244, 114, 182, 0.7);
+      color: #FFFFFF;
+      box-shadow: 0 0 12px rgba(236, 72, 153, 0.45);
+    }
+
+    .agent-step-details {
+      margin-top: 9px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(8, 8, 16, 0.45);
+      overflow: hidden;
+    }
+
+    .agent-step-details summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 7px 12px;
+      font-size: 11.6px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+
+    .agent-step-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .agent-step-details summary::after {
+      content: '▾';
+      font-size: 11px;
+      opacity: 0.7;
+      transition: transform 0.18s ease;
+    }
+
+    .agent-step-details[open] summary::after {
+      transform: rotate(180deg);
+    }
+
+    .agent-step-details .agent-step-output {
+      margin-top: 0;
+      border: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 0;
+    }
+
+    .agent-parallel-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7DD3FC;
+    }
+
+    .agent-metrics-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .agent-metric-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.4px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-secondary);
+    }
+
+    .agent-metric-chip.ok {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(74, 222, 128, 0.35);
+      color: #86EFAC;
+    }
+
+    .agent-followup-bar {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .agent-followup-input {
+      flex: 1;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 10, 18, 0.65);
+      color: var(--text-primary);
+      padding: 0 14px;
+      font-size: 13.3px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .agent-followup-input:focus {
+      border-color: rgba(244, 114, 182, 0.55);
+      box-shadow: 0 0 0 3px rgba(244, 114, 182, 0.14);
+    }
+
+    html[data-theme="light"] .agent-step-details {
+      background: rgba(248, 250, 252, 0.9);
+      border-color: rgba(15, 23, 42, 0.1);
+    }
+
+    html[data-theme="light"] .agent-plan-item.is-done {
+      color: #15803D;
+    }
+
+    html[data-theme="light"] .agent-plan-item.is-active {
+      color: #7E22CE;
+    }
+
+    html[data-theme="light"] .agent-followup-input {
+      background: rgba(255, 255, 255, 0.94);
+      border-color: rgba(15, 23, 42, 0.14);
+      color: #0F172A;
+    }
+
+    html[data-theme="light"] .agent-metric-chip {
+      background: rgba(15, 23, 42, 0.04);
+      border-color: rgba(15, 23, 42, 0.1);
+      color: #334155;
+    }
+
+    html[data-theme="light"] .agent-metric-chip.ok {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(22, 163, 74, 0.35);
+      color: #15803D;
     }
 
     .agent-report-actions {
@@ -17198,6 +17368,9 @@ ${S_CLOSE}`;
       fetch_url: '🔗 URL Reader',
       run_python: '🐍 Python',
       run_javascript: '🟨 JavaScript',
+      run_typescript: '🔷 TypeScript',
+      run_sql: '🗄️ SQL Sandbox',
+      diagnose_code: '🩺 Code Diagnostics',
       search_notebooks: '📚 Notebooks',
       save_notebook: '📝 Save Note',
       workspace_files: '📁 Files',
@@ -17671,14 +17844,19 @@ ${S_CLOSE}`;
 
           timelineEl.innerHTML = (run.steps || []).filter((st) => st.type !== 'plan').map((st) => {
             if (st.type === 'tool') {
+              const outStr = String(st.output || '');
+              const openAttr = (!st.ok || outStr.length <= 280) ? 'open' : '';
               return `
                   <div class="agent-step-card ${st.ok ? 'tool-ok' : 'tool-err'}">
                     <div class="agent-step-head">
                       <span>Step ${st.step}: ${escapeHtml(AGENT_TOOL_LABELS[st.tool] || st.tool)}</span>
-                      <span style="font-size:11.5px;opacity:0.75;">${st.ok ? '✅' : '⚠️'} ${st.duration_ms || 0}ms</span>
+                      <span style="font-size:11.5px;opacity:0.75;">${st.ok ? '✅ Verified' : '⚠️ Notice'} • ${st.duration_ms || 0}ms</span>
                     </div>
                     <div class="agent-step-thought">${escapeHtml(st.thought || '')}</div>
-                    <pre class="agent-step-output">${escapeHtml(st.output || '')}</pre>
+                    <details class="agent-step-details" ${openAttr}>
+                      <summary>Tool Output (${outStr.length} chars)</summary>
+                      <pre class="agent-step-output">${escapeHtml(outStr)}</pre>
+                    </details>
                   </div>
                 `;
             }
@@ -17690,11 +17868,18 @@ ${S_CLOSE}`;
               `;
           }).join('');
 
+          const replayToolSteps = (run.steps || []).filter((st) => st.type === 'tool');
           renderAgentFinalReportCard(finalWrap, {
             content: run.final_answer || '',
             goal: run.goal || '',
             agentName: run.agent_name || 'AI Agent',
             sessionId: null,
+            metrics: {
+              tool_calls: replayToolSteps.length,
+              verified_tools: replayToolSteps.filter((st) => st.ok).length,
+              failed_tools: replayToolSteps.filter((st) => !st.ok).length,
+              duration_ms: run.duration_ms || 0,
+            },
           });
           traceWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
@@ -17716,36 +17901,88 @@ ${S_CLOSE}`;
       });
     }
 
-    function renderAgentPlanCard(planWrap, steps) {
+    function renderAgentPlanCard(planWrap, steps, opts = {}) {
       if (!planWrap || !Array.isArray(steps) || steps.length === 0) return;
+      const completedCount = Number.isFinite(opts.completedCount) ? opts.completedCount : 0;
+      const activeIndex = Number.isFinite(opts.activeIndex) ? opts.activeIndex : 0;
       planWrap.style.display = 'block';
+      planWrap.dataset.planTotal = String(steps.length);
       planWrap.innerHTML = `
           <div class="agent-plan-card">
-            <div class="agent-plan-title">&#128203; Autonomous Execution Plan (${steps.length} milestones)</div>
+            <div class="agent-plan-title">&#128203; Autonomous Execution Plan (<span data-plan-progress-label>${Math.min(completedCount, steps.length)}/${steps.length}</span> milestones)</div>
             <ul class="agent-plan-list">
-              ${steps.map((s, i) => `
-                <li class="agent-plan-item">
-                  <span class="agent-plan-badge">${i + 1}</span>
-                  <span>${escapeHtml(String(s))}</span>
-                </li>
-              `).join('')}
+              ${steps.map((s, i) => {
+                const isDone = i < completedCount;
+                const isActive = !isDone && i === activeIndex;
+                const cls = isDone ? 'is-done' : (isActive ? 'is-active' : '');
+                const badgeTxt = isDone ? '✓' : String(i + 1);
+                return `
+                  <li class="agent-plan-item ${cls}" data-plan-idx="${i}">
+                    <span class="agent-plan-badge">${badgeTxt}</span>
+                    <span>${escapeHtml(String(s))}</span>
+                  </li>
+                `;
+              }).join('')}
             </ul>
           </div>
         `;
     }
 
-    function renderAgentFinalReportCard(finalWrap, { content, goal, agentName, sessionId }) {
+    function updateAgentPlanProgress(planWrap, completedCount, activeIndex) {
+      if (!planWrap) return;
+      const items = planWrap.querySelectorAll('.agent-plan-item');
+      if (!items.length) return;
+      const doneN = Math.max(0, Math.min(items.length, Number(completedCount || 0)));
+      const labelEl = planWrap.querySelector('[data-plan-progress-label]');
+      if (labelEl) labelEl.textContent = `${doneN}/${items.length}`;
+      items.forEach((li, idx) => {
+        const isDone = idx < doneN;
+        const isActive = !isDone && idx === Number(activeIndex);
+        li.classList.toggle('is-done', isDone);
+        li.classList.toggle('is-active', isActive);
+        const badge = li.querySelector('.agent-plan-badge');
+        if (badge) badge.textContent = isDone ? '✓' : String(idx + 1);
+      });
+    }
+
+    function renderAgentFinalReportCard(finalWrap, { content, goal, agentName, sessionId, metrics }) {
       if (!finalWrap) return;
       finalWrap.style.display = 'block';
-      const bodyId = `agentReportBody_${Date.now()}`;
-      const copyId = `copyAgentReportBtn_${Date.now()}`;
-      const saveNbId = `saveAgentNbBtn_${Date.now()}`;
-      const rerunId = `rerunAgentBtn_${Date.now()}`;
-      const chatId = `openAgentChatBtn_${Date.now()}`;
+      const ts = Date.now();
+      const bodyId = `agentReportBody_${ts}`;
+      const copyId = `copyAgentReportBtn_${ts}`;
+      const saveNbId = `saveAgentNbBtn_${ts}`;
+      const rerunId = `rerunAgentBtn_${ts}`;
+      const chatId = `openAgentChatBtn_${ts}`;
+      const followInputId = `agentFollowupInput_${ts}`;
+      const followSendId = `agentFollowupSend_${ts}`;
+
+      const m = metrics || {};
+      const toolCalls = Number(m.tool_calls || 0);
+      const verifiedTools = Number(m.verified_tools || 0);
+      const parallelBatches = Number(m.parallel_batches || 0);
+      const durSec = m.duration_ms ? `${(Number(m.duration_ms) / 1000).toFixed(1)}s` : '';
+      const metricsChips = [];
+      if (toolCalls > 0) {
+        const pct = Math.round((verifiedTools / toolCalls) * 100);
+        metricsChips.push(`<span class="agent-metric-chip ok">✓ ${verifiedTools}/${toolCalls} tools verified (${pct}%)</span>`);
+      }
+      if (parallelBatches > 0) {
+        metricsChips.push(`<span class="agent-metric-chip">⚡ ${parallelBatches} parallel batch${parallelBatches > 1 ? 'es' : ''}</span>`);
+      }
+      if (m.code_diagnostics) {
+        metricsChips.push(`<span class="agent-metric-chip">🩺 Code AST checked</span>`);
+      }
+      if (durSec) {
+        metricsChips.push(`<span class="agent-metric-chip">⏱ ${durSec}</span>`);
+      }
+      if (m.model) {
+        metricsChips.push(`<span class="agent-metric-chip">🤖 ${escapeHtml(String(m.model))}</span>`);
+      }
 
       finalWrap.innerHTML = `
           <div class="agent-final-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;">
               <span style="font-size: 14px; font-weight: 700; color: var(--accent-light);">✅ Final Verified Agent Report</span>
               <div class="agent-report-actions">
                 <button id="${copyId}" type="button" class="msg-util-btn" style="height:28px;font-size:12px;">Copy Report</button>
@@ -17754,7 +17991,12 @@ ${S_CLOSE}`;
                 ${sessionId ? `<button id="${chatId}" type="button" class="msg-util-btn" style="height:28px;font-size:12px;border-color:rgba(168,85,247,0.45);color:var(--accent-light);">&#128172; Continue in Chat</button>` : ''}
               </div>
             </div>
+            ${metricsChips.length ? `<div class="agent-metrics-bar">${metricsChips.join('')}</div>` : ''}
             <div class="markdown-body" id="${bodyId}"></div>
+            <div class="agent-followup-bar">
+              <input id="${followInputId}" type="text" class="agent-followup-input" placeholder="Ask a follow-up question to refine, verify, or extend this report..." />
+              <button id="${followSendId}" type="button" class="btn-primary-small" style="height:40px;padding:0 16px;border-radius:12px;white-space:nowrap;">Send Follow-Up &#8594;</button>
+            </div>
           </div>
         `;
 
@@ -17795,6 +18037,25 @@ ${S_CLOSE}`;
           const goalBox = document.getElementById('agentGoalInput');
           if (goalBox && goal) goalBox.value = goal;
           runSelectedAgentMission();
+        });
+      }
+
+      const followInput = document.getElementById(followInputId);
+      const followSend = document.getElementById(followSendId);
+      const triggerFollowup = () => {
+        const nextQ = (followInput ? followInput.value : '').trim();
+        if (!nextQ) return;
+        const goalBox = document.getElementById('agentGoalInput');
+        if (goalBox) goalBox.value = nextQ;
+        runSelectedAgentMission();
+      };
+      if (followSend) followSend.addEventListener('click', triggerFollowup);
+      if (followInput) {
+        followInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            triggerFollowup();
+          }
         });
       }
 
@@ -17856,6 +18117,50 @@ ${S_CLOSE}`;
 
       const startedAt = performance.now();
       let activeAgentName = 'AI Agent';
+      let streamedReportText = '';
+      let liveStreamBodyEl = null;
+      let streamRafPending = false;
+      let lastStreamRenderAt = 0;
+
+      const ensureLiveStreamCard = () => {
+        if (liveStreamBodyEl) return liveStreamBodyEl;
+        finalWrap.style.display = 'block';
+        finalWrap.innerHTML = `
+            <div class="agent-final-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;">
+                <span style="font-size: 14px; font-weight: 700; color: var(--accent-light); display:inline-flex; align-items:center; gap:9px;">
+                  <span class="agent-spinner"></span>
+                  <span>Streaming Verified Agent Report...</span>
+                </span>
+              </div>
+              <div class="markdown-body" id="agentLiveStreamBody"></div>
+            </div>
+          `;
+        liveStreamBodyEl = document.getElementById('agentLiveStreamBody');
+        return liveStreamBodyEl;
+      };
+
+      const scheduleLiveStreamRender = () => {
+        if (streamRafPending) return;
+        streamRafPending = true;
+        requestAnimationFrame(() => {
+          streamRafPending = false;
+          const now = performance.now();
+          if (now - lastStreamRenderAt < 40) {
+            setTimeout(() => {
+              if (liveStreamBodyEl && streamedReportText) {
+                lastStreamRenderAt = performance.now();
+                renderMarkdownInto(liveStreamBodyEl, streamedReportText, true);
+              }
+            }, 40);
+            return;
+          }
+          lastStreamRenderAt = now;
+          const targetEl = ensureLiveStreamCard();
+          if (targetEl) renderMarkdownInto(targetEl, streamedReportText, true);
+        });
+      };
+
       const timerHandle = setInterval(() => {
         if (elapsedBadge) {
           elapsedBadge.textContent = `${((performance.now() - startedAt) / 1000).toFixed(1)}s`;
@@ -17909,11 +18214,13 @@ ${S_CLOSE}`;
 
             if (ev.type === 'run_start') {
               activeAgentName = ev.agent?.name || 'AI Agent';
-              metaEl.textContent = `${activeAgentName} • ${ev.model}${ev.bilingual_khmer ? ' • Khmer Bridge' : ''}`;
+              metaEl.textContent = `${activeAgentName} • ${ev.model}${ev.bilingual_khmer ? ' • Khmer Bridge' : ''}${ev.has_code_diagnostics ? ' • Code AST' : ''}`;
               if (progressLabel) progressLabel.textContent = `${activeAgentName} active — formulating plan...`;
               if (progressFill) progressFill.style.width = '14%';
             } else if (ev.type === 'plan') {
-              renderAgentPlanCard(planWrap, ev.steps || []);
+              renderAgentPlanCard(planWrap, ev.steps || [], { completedCount: 0, activeIndex: ev.active_index ?? 0 });
+            } else if (ev.type === 'plan_progress') {
+              updateAgentPlanProgress(planWrap, ev.completed_count ?? 0, ev.active_index ?? -1);
             } else if (ev.type === 'step_thinking') {
               removeThinking();
               thinkingCard = document.createElement('div');
@@ -17926,52 +18233,80 @@ ${S_CLOSE}`;
               if (progressFill) progressFill.style.width = `${Math.max(15, pct)}%`;
             } else if (ev.type === 'tool_call') {
               removeThinking();
+              const cardKey = String(ev.call_id || ev.step);
               const card = document.createElement('div');
               card.className = 'agent-step-card thinking';
-              card.id = `agentStep_${ev.step}`;
+              card.id = `agentStep_${cardKey}`;
+              const parallelTag = ev.parallel ? `<span class="agent-parallel-pill">⚡ Parallel ${ev.batch_size || 2}x</span>` : '';
+              const argsJson = JSON.stringify(ev.args || {}, null, 2);
               card.innerHTML = `
                   <div class="agent-step-head">
-                    <span style="display:inline-flex;align-items:center;gap:9px;"><span class="agent-spinner"></span><span>Step ${ev.step}: Running ${escapeHtml(AGENT_TOOL_LABELS[ev.tool] || ev.tool)}...</span></span>
+                    <span style="display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap;"><span class="agent-spinner"></span><span>Step ${ev.step}: Running ${escapeHtml(AGENT_TOOL_LABELS[ev.tool] || ev.tool)}...</span>${parallelTag}</span>
                     <span style="font-size:11.5px;opacity:0.75;">executing</span>
                   </div>
                   <div class="agent-step-thought">${escapeHtml(ev.thought || '')}</div>
-                  <pre class="agent-step-output">${escapeHtml(JSON.stringify(ev.args || {}, null, 2))}</pre>
+                  <details class="agent-step-details">
+                    <summary>Tool Arguments (${argsJson.length} chars)</summary>
+                    <pre class="agent-step-output">${escapeHtml(argsJson)}</pre>
+                  </details>
                 `;
               timelineEl.appendChild(card);
               statusLine.textContent = `Step ${ev.step}: Executing ${AGENT_TOOL_LABELS[ev.tool] || ev.tool}...`;
               if (progressLabel) progressLabel.textContent = statusLine.textContent;
             } else if (ev.type === 'tool_result') {
               removeThinking();
-              const card = document.getElementById(`agentStep_${ev.step}`) || document.createElement('div');
+              const cardKey = String(ev.call_id || ev.step);
+              const card = document.getElementById(`agentStep_${cardKey}`) || document.createElement('div');
               card.className = `agent-step-card ${ev.ok ? 'tool-ok' : 'tool-err'}`;
               if (!card.parentNode) timelineEl.appendChild(card);
               const headSpan = card.querySelector('.agent-step-head');
               if (headSpan) {
                 headSpan.innerHTML = `
                     <span>Step ${ev.step}: ${escapeHtml(AGENT_TOOL_LABELS[ev.tool] || ev.tool)}</span>
-                    <span style="font-size:11.5px;opacity:0.8;">${ev.ok ? '✅ Verified' : '⚠️ Notice'} • ${ev.duration_ms || 0}ms</span>
+                    <span style="font-size:11.5px;opacity:0.85;">${ev.ok ? '✅ Verified' : '⚠️ Notice'} • ${ev.duration_ms || 0}ms</span>
                   `;
               }
+              const outStr = String(ev.output || '');
+              const detailsEl = document.createElement('details');
+              detailsEl.className = 'agent-step-details';
+              if (!ev.ok || outStr.length <= 280) detailsEl.open = true;
+              const sumEl = document.createElement('summary');
+              sumEl.textContent = `Tool Output (${outStr.length} chars)`;
               const outPre = document.createElement('pre');
               outPre.className = 'agent-step-output';
-              outPre.textContent = ev.output || '';
-              card.appendChild(outPre);
+              outPre.textContent = outStr;
+              detailsEl.appendChild(sumEl);
+              detailsEl.appendChild(outPre);
+              card.appendChild(detailsEl);
+            } else if (ev.type === 'final_delta') {
+              removeThinking();
+              streamedReportText += String(ev.content || '');
+              if (progressLabel) progressLabel.textContent = 'Streaming verified final report...';
+              if (progressFill) progressFill.style.width = '95%';
+              scheduleLiveStreamRender();
             } else if (ev.type === 'final') {
               removeThinking();
               const durSec = (ev.duration_ms / 1000).toFixed(1);
               statusLine.textContent = `Mission complete in ${durSec}s!`;
-              metaEl.textContent = `Completed • ${(ev.steps || []).length} steps • ${durSec}s`;
+              const m = ev.metrics || {};
+              const verifiedNote = m.tool_calls ? ` • ${m.verified_tools}/${m.tool_calls} tools verified` : '';
+              metaEl.textContent = `Completed • ${(ev.steps || []).length} steps${verifiedNote} • ${durSec}s`;
               if (progressLabel) progressLabel.textContent = `Mission complete — verified across ${(ev.steps || []).length} trace steps`;
               if (progressFill) progressFill.style.width = '100%';
               if (elapsedBadge) elapsedBadge.textContent = `${durSec}s`;
-              if (Array.isArray(ev.plan) && ev.plan.length > 0 && planWrap && !planWrap.innerHTML) {
-                renderAgentPlanCard(planWrap, ev.plan);
+              if (Array.isArray(ev.plan) && ev.plan.length > 0 && planWrap) {
+                if (!planWrap.innerHTML) {
+                  renderAgentPlanCard(planWrap, ev.plan, { completedCount: ev.plan.length, activeIndex: -1 });
+                } else {
+                  updateAgentPlanProgress(planWrap, ev.plan.length, -1);
+                }
               }
               renderAgentFinalReportCard(finalWrap, {
                 content: ev.content || '',
                 goal,
                 agentName: activeAgentName,
                 sessionId: ev.session ? ev.session.id : null,
+                metrics: m,
               });
               agentConversationHistory.push(
                 { role: 'user', content: goal.slice(0, 1000) },
