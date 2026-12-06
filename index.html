@@ -12113,7 +12113,7 @@
 
         <div class="form-group">
           <label class="form-label" for="authPassword">Password</label>
-          <input id="authPassword" class="form-input" type="password" placeholder="Minimum 6 characters"
+          <input id="authPassword" class="form-input" type="password" placeholder="Minimum 12 characters"
             autocomplete="current-password" required />
         </div>
 
@@ -12753,6 +12753,7 @@
       const STORAGE_TOKEN_KEY = 'nebulachat_jwt_token';
       const STORAGE_PROMPT_HISTORY_KEY = 'nebulachat_prompt_history';
       const STORAGE_DRAFT_KEY = 'nebulachat_draft_text';
+      try { localStorage.removeItem(STORAGE_TOKEN_KEY); } catch { }
 
       const LANGUAGES = [
         'Auto',
@@ -13001,7 +13002,7 @@
       // Application State
       // ======================================================================
       const state = {
-        token: localStorage.getItem(STORAGE_TOKEN_KEY) || null,
+        token: null,
         user: null,
         usage: null,
         sessions: [],
@@ -13304,14 +13305,11 @@
 
       async function apiFetch(url, options = {}) {
         const headers = { ...(options.headers || {}) };
-        if (state.token) {
-          headers['Authorization'] = `Bearer ${state.token}`;
-        }
         if (options.body && !(options.body instanceof FormData) && !headers['Content-Type']) {
           headers['Content-Type'] = 'application/json';
         }
 
-        const response = await fetch(url, { ...options, headers });
+        const response = await fetch(url, { ...options, headers, credentials: 'same-origin' });
         if (response.status === 401 && url !== '/api/login' && url !== '/api/register') {
           clearAuth();
           openAuthModal('login');
@@ -13482,13 +13480,15 @@
       // Auth State & Modal
       // ======================================================================
       function saveAuth(token, user) {
-        state.token = token;
+        void token;
+        state.token = null;
         state.user = user;
-        localStorage.setItem(STORAGE_TOKEN_KEY, token);
+        try { localStorage.removeItem(STORAGE_TOKEN_KEY); } catch { }
         renderAuthUI();
       }
 
       function clearAuth() {
+        void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
         state.token = null;
         state.user = null;
         state.usage = null;
@@ -13784,7 +13784,7 @@
 
       async function handleAddFromUrl() {
         togglePlusMenu(false);
-        if (!state.token) {
+        if (!state.user) {
           window.location.href = '/auth/login?next=/app';
           return;
         }
@@ -13988,7 +13988,7 @@
       }
 
       async function loadUsage() {
-        if (!state.token) return;
+        if (!state.user) return;
         try {
           const data = await apiFetch('/api/usage');
           if (data && data.usage) updateUsageUI(data.usage);
@@ -14215,7 +14215,7 @@
       }
 
       async function openProtectedCheckout(targetType, targetKey) {
-        if (!state.token) {
+        if (!state.user) {
           openAuthModal('login');
           showToast('Please sign in to purchase a paid plan.', 'info');
           return;
@@ -14651,8 +14651,8 @@
                 <input id="secCurPass" class="form-input" type="password" autocomplete="current-password" required />
               </div>
               <div class="form-group">
-                <label class="form-label" for="secNewPass">New password (min 8 characters)</label>
-                <input id="secNewPass" class="form-input" type="password" minlength="8" autocomplete="new-password" required />
+                <label class="form-label" for="secNewPass">New password (min 12 characters)</label>
+                <input id="secNewPass" class="form-input" type="password" minlength="12" autocomplete="new-password" required />
               </div>
               <button type="submit" class="btn-primary-sm" style="height: 38px; padding: 0 20px;">Update password</button>
             </form>
@@ -14674,8 +14674,7 @@
                 body: JSON.stringify({ current_password, new_password }),
               });
               if (res && res.access_token) {
-                state.token = res.access_token;
-                localStorage.setItem(STORAGE_TOKEN_KEY, res.access_token);
+                state.token = null;
               }
               e.target.reset();
               showToast((res && res.message) || 'Password updated successfully.', 'success');
@@ -14690,8 +14689,7 @@
               try {
                 const res = await apiFetch('/api/account/logout-all', { method: 'POST' });
                 if (res && res.access_token) {
-                  state.token = res.access_token;
-                  localStorage.setItem(STORAGE_TOKEN_KEY, res.access_token);
+                  state.token = null;
                 }
                 showToast((res && res.message) || 'Signed out all other sessions.', 'success');
               } catch (err) {
@@ -14904,7 +14902,7 @@
           document.getElementById('exportAllDataBtn').addEventListener('click', async () => {
             try {
               const resp = await fetch('/api/account/export', {
-                headers: { Authorization: `Bearer ${state.token}` },
+                credentials: 'same-origin',
               });
               if (!resp.ok) throw new Error('Export failed.');
               const blob = await resp.blob();
@@ -15056,8 +15054,8 @@
           showAuthError(isRegister ? 'Please enter your email address.' : 'Please enter your email or username.');
           return;
         }
-        if (password.length < 6) {
-          showAuthError('Password must be at least 6 characters.');
+        if (password.length < 12) {
+          showAuthError('Password must be at least 12 characters.');
           return;
         }
 
@@ -15098,7 +15096,7 @@
       // Session Management (List, Search, Load, Rename, Delete)
       // ======================================================================
       async function loadSessions() {
-        if (!state.token) {
+        if (!state.user) {
           state.sessions = [];
           renderSessionList();
           return;
@@ -15320,8 +15318,8 @@
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${state.token}`,
             },
+            credentials: 'same-origin',
             body: JSON.stringify({
               project_name: projectTitle || 'rosechatai-project',
               files,
@@ -15475,7 +15473,7 @@
               : `Validate ${normRunLang.toUpperCase()} syntax & structure`;
             runBtn.innerHTML = btnIdleHtml;
             runBtn.addEventListener('click', async () => {
-              if (!state.token) {
+              if (!state.user) {
                 openAuthModal('login');
                 showToast('Sign in to run or verify code in the live sandbox.', 'info');
                 return;
@@ -16519,7 +16517,7 @@ ${S_CLOSE}`;
         }
 
         // 1. Interactive IDE Project Workspace (Tabbed Files + Live Preview + Download ZIP)
-        if (!renderedImageOnly && extractedFiles && extractedFiles.length > 0 && state.token) {
+        if (!renderedImageOnly && extractedFiles && extractedFiles.length > 0 && state.user) {
           const previewHtml = buildLivePreviewHtml(extractedFiles);
           const card = document.createElement('div');
           card.className = 'project-workspace-card';
@@ -16699,7 +16697,7 @@ ${S_CLOSE}`;
         saveNoteBtn.className = 'msg-util-btn';
         saveNoteBtn.innerHTML = '<span>&#128211; Save to Notebook</span>';
         saveNoteBtn.addEventListener('click', async () => {
-          if (!state.token) {
+          if (!state.user) {
             openAuthModal('login');
             showToast('Sign in to save answers to Notebooks.', 'info');
             return;
@@ -16875,7 +16873,7 @@ ${S_CLOSE}`;
         const text = (overrideText !== null ? overrideText : els.messageInput.value).trim();
         if (!text) return;
 
-        if (!state.token || !state.user) {
+        if (!state.user) {
           state.pendingPrompt = text;
           openAuthModal('login');
           showToast('Please sign in to send messages.', 'info');
@@ -17046,8 +17044,8 @@ ${S_CLOSE}`;
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${state.token}`,
             },
+            credentials: 'same-origin',
             body: JSON.stringify({
               session_id: state.activeSessionId,
               message: text,
@@ -17876,7 +17874,7 @@ ${S_CLOSE}`;
     }
 
     async function openLibraryModal(initialTab = 'all') {
-      if (!state.token) {
+      if (!state.user) {
         openAuthModal('login');
         showToast('Please sign in to view your Library.', 'info');
         return;
@@ -17945,7 +17943,7 @@ ${S_CLOSE}`;
     }
 
     async function loadNotebooks() {
-      if (!state.token) {
+      if (!state.user) {
         notebooksData = [];
         renderNotebookList();
         return;
@@ -17960,7 +17958,7 @@ ${S_CLOSE}`;
     }
 
     function openNotebookModal(nb = null) {
-      if (!state.token) {
+      if (!state.user) {
         openAuthModal('login');
         showToast('Please sign in to create and save Notebooks.', 'info');
         return;
@@ -18556,7 +18554,7 @@ ${S_CLOSE}`;
     async function renderLibraryHub() {
       showHubView('library', false);
       els.activeChatTitle.textContent = 'Library';
-      if (!state.token) {
+      if (!state.user) {
         studioHubView.innerHTML = `<div class="session-empty" style="padding: 60px 16px;">Please sign in to view your saved Documents and Media library.</div>`;
         return;
       }
@@ -18671,7 +18669,7 @@ ${S_CLOSE}`;
         ? 'Enabled RoseChatAI Skills:\n' + activeSkillObjs.map((s) => `- ${s.name}: ${s.instruction}`).join('\n')
         : '';
 
-      if (state.token && state.user) {
+      if (state.user) {
         try {
           const data = await apiFetch('/api/account', {
             method: 'PATCH',
@@ -18853,7 +18851,7 @@ ${S_CLOSE}`;
     }
 
     async function loadAgentsData() {
-      if (!state.token) return;
+      if (!state.user) return;
       try {
         const data = await apiFetch('/api/agents');
         if (data) agentsPayload = data;
@@ -19010,7 +19008,7 @@ ${S_CLOSE}`;
     async function renderAgentsHub() {
       showHubView('agents', false);
       els.activeChatTitle.textContent = 'AI Agents Studio';
-      if (state.token && getAllAgentsList().length === 0) {
+      if (state.user && getAllAgentsList().length === 0) {
         await loadAgentsData();
       }
       const allAgents = getAllAgentsList();
@@ -19496,7 +19494,7 @@ ${S_CLOSE}`;
     }
 
     async function runSelectedAgentMission() {
-      if (!state.user || !state.token) {
+        if (!state.user) {
         openAuthModal('login');
         showToast('Sign in to run Autonomous AI Agents.', 'info');
         return;
@@ -19603,8 +19601,8 @@ ${S_CLOSE}`;
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${state.token}`,
           },
+          credentials: 'same-origin',
           body: JSON.stringify({
             agent_id: selectedAgentId,
             goal,
@@ -19946,7 +19944,7 @@ ${S_CLOSE}`;
         event.preventDefault();
         const question = input.value.trim();
         if (!question || send.disabled) return;
-        if (!state.token) {
+        if (!state.user) {
           appendMessage('user', question);
           appendMessage('assistant', 'Please sign in first so I can securely help with your account and app questions.');
           state.pendingPrompt = question;
@@ -20029,7 +20027,7 @@ ${S_CLOSE}`;
     }
 
     async function applySafeUpdateNow() {
-      if (!state.token) {
+        if (!state.user) {
         closeUpdateModal();
         openAuthModal('login');
         showToast('Please sign in first to run the safe in-place updater.', 'info');
@@ -20075,7 +20073,7 @@ ${S_CLOSE}`;
       }
       const sessionId = params.get('session_id');
       if (paymentResult !== 'success' || !sessionId) return;
-      if (!state.token) {
+      if (!state.user) {
         showToast('Sign in again to verify your payment and activate the plan.', 'info');
         return;
       }
@@ -20102,9 +20100,7 @@ ${S_CLOSE}`;
         const googleSession = await fetch('/api/auth/google/session', { credentials: 'same-origin' });
         if (googleSession.ok) {
           const sessionData = await googleSession.json().catch(() => ({}));
-          if (sessionData.access_token) {
-            state.token = sessionData.access_token;
-            try { localStorage.setItem(STORAGE_TOKEN_KEY, sessionData.access_token); } catch { }
+          if (sessionData.access_token || sessionData.token_type) {
             signedInViaGoogle = true;
           }
         }
@@ -20136,9 +20132,11 @@ ${S_CLOSE}`;
         // ignore
       }
 
-      if (state.token) {
+      {
         try {
-          const me = await apiFetch('/api/me');
+          const meResponse = await fetch('/api/me', { credentials: 'same-origin' });
+          if (!meResponse.ok) throw new Error('No active session');
+          const me = await meResponse.json();
           state.user = me.user;
           if (me.model && els.modelNameLabel) {
             els.modelNameLabel.textContent = me.model;
@@ -20153,12 +20151,13 @@ ${S_CLOSE}`;
           }
           await Promise.all([loadSessions(), loadNotebooks()]);
         } catch {
-          // 401 handler clears auth
-        }
-      } else {
-        renderSessionList();
-        if (paramAuth === 'register' || paramAuth === 'login') {
-          openAuthModal(paramAuth);
+          state.user = null;
+          state.token = null;
+          renderAuthUI();
+          renderSessionList();
+          if (paramAuth === 'register' || paramAuth === 'login') {
+            openAuthModal(paramAuth);
+          }
         }
       }
 

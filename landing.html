@@ -9134,7 +9134,7 @@ py_out, sql_out = <span class="ck">await</span> asyncio.<span class="cf">gather<
             }
             throw new Error(msg);
           }
-          localStorage.setItem('nebulachat_jwt_token', data.access_token);
+          try { localStorage.removeItem('nebulachat_jwt_token'); } catch { }
           closeAcctModal();
           document.getElementById('landingRegisterForm').reset();
           showSmoothToast('Account created! You can now download or sign in to RoseChatAI.', 4400);
@@ -9260,20 +9260,20 @@ py_out, sql_out = <span class="ck">await</span> asyncio.<span class="cf">gather<
           send.disabled = true;
           const thinking = appendSupportMsg('assistant', 'Thinking...');
           try {
-            const jwt = localStorage.getItem('nebulachat_jwt_token') || '';
-            const endpoint = jwt ? '/api/support/ask' : '/api/support/public-ask';
+            const endpoint = '/api/support/ask';
             const headers = { 'Content-Type': 'application/json' };
-            if (jwt) headers.Authorization = `Bearer ${jwt}`;
             let resp = await fetch(endpoint, {
               method: 'POST',
               headers,
+              credentials: 'same-origin',
               body: JSON.stringify({ question, history: supportHistory.slice(-6) }),
             });
-            // If stored JWT expired, gracefully retry via public install support endpoint
-            if (resp.status === 401 && jwt) {
+            // Guests use the public, separately rate-limited support endpoint.
+            if (resp.status === 401) {
               resp = await fetch('/api/support/public-ask', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
                 body: JSON.stringify({ question, history: supportHistory.slice(-6) }),
               });
             }

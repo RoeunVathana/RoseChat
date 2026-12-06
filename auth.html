@@ -670,7 +670,7 @@
                 id="registerPasswordInput"
                 class="pill-input with-right-btn"
                 type="password"
-                placeholder="Password (min 6 characters)"
+                placeholder="Password (min 12 characters)"
                 autocomplete="new-password"
                 required
               />
@@ -849,7 +849,10 @@
       }
 
       function finishLogin(token) {
-        localStorage.setItem(STORAGE_TOKEN_KEY, token);
+        // Authentication is kept in the server-set HttpOnly cookie. Do not
+        // persist bearer tokens in browser storage where XSS could steal them.
+        void token;
+        localStorage.removeItem(STORAGE_TOKEN_KEY);
         window.location.href = nextUrl;
       }
 
@@ -954,8 +957,8 @@
           showError('Please enter your name or username (at least 2 characters).');
           return;
         }
-        if (password.length < 6) {
-          showError('Password must be at least 6 characters.');
+        if (password.length < 12) {
+          showError('Password must be at least 12 characters.');
           return;
         }
 

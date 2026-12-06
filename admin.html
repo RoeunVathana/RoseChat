@@ -1675,7 +1675,8 @@
       'use strict';
 
       const TOKEN_KEY = 'nebulachat_jwt_token';
-      let token = localStorage.getItem(TOKEN_KEY) || null;
+      try { localStorage.removeItem(TOKEN_KEY); } catch { }
+      let token = null;
       let currentTab = 'overview';
       let cachedPlans = [];
 
@@ -1734,9 +1735,8 @@
 
       async function api(url, opts = {}) {
         const headers = { ...(opts.headers || {}) };
-        if (token) headers.Authorization = `Bearer ${token}`;
         if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-        const res = await fetch(url, { ...opts, headers });
+        const res = await fetch(url, { ...opts, headers, credentials: 'same-origin' });
         if (res.status === 204) return null;
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -3333,6 +3333,7 @@
       document.getElementById('closeTranscriptBtn').addEventListener('click', () => transcriptModal.classList.remove('open'));
       transcriptModal.addEventListener('click', (e) => { if (e.target === transcriptModal) transcriptModal.classList.remove('open'); });
       document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+        void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
         localStorage.removeItem(TOKEN_KEY);
         token = null;
         showGate();
@@ -3351,8 +3352,7 @@
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.detail || 'Invalid credentials.');
-          token = data.access_token;
-          localStorage.setItem(TOKEN_KEY, token);
+          token = null;
           await initAdmin();
         } catch (err) {
           showGate(err.message);
@@ -3360,10 +3360,6 @@
       });
 
       async function initAdmin() {
-        if (!token) {
-          showGate();
-          return;
-        }
         try {
           const me = await api('/api/me');
           if (!me.user || !me.user.is_admin) {

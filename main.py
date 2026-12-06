@@ -36,18 +36,39 @@ import zipfile
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, AsyncGenerator, Dict, Generator, List, Mapping, Optional, Sequence
+from typing import (
+    Any,
+    AsyncGenerator,
+    Dict,
+    Generator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+)
 
 import bcrypt
 import jwt
 import psycopg2
+from defusedxml import ElementTree as safe_etree
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    RedirectResponse,
+    StreamingResponse,
+)
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from openai import APIError, APIConnectionError, AsyncOpenAI, AuthenticationError, RateLimitError
+from openai import (
+    APIConnectionError,
+    APIError,
+    AsyncOpenAI,
+    AuthenticationError,
+    RateLimitError,
+)
 from passlib.context import CryptContext
 from psycopg2 import errors as pg_errors
 from psycopg2 import pool
@@ -75,6 +96,71 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
 )
 logger = logging.getLogger("rosechatai")
+
+
+_SECRET_ENV_NAMES = (
+    "DATABASE_URL",
+    "DB_PASSWORD",
+    "JWT_SECRET_KEY",
+    "OPENAI_API_KEY",
+    "FALLBACK_OPENAI_API_KEY",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "BAKONG_API_TOKEN",
+    "TELEGRAM_BOT_TOKEN",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GOOGLE_CLIENT_SECRET",
+    "FAL_KEY",
+    "REPLICATE_API_TOKEN",
+    "HF_TOKEN",
+    "HUGGINGFACE_API_KEY",
+    "TOGETHER_API_KEY",
+    "POLLINATIONS_API_KEY",
+    "WINDOWS_CODESIGN_PFX_BASE64",
+    "WINDOWS_CODESIGN_PFX_PASSWORD",
+)
+_SECRET_PATTERN = re.compile(
+    r"(?:sk_(?:live|test)_|whsec_|ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9._-]+",
+    re.IGNORECASE,
+)
+
+
+def _redact_log_text(value: Any) -> Any:
+    """Prevent configured credentials from being copied into application logs."""
+    if not isinstance(value, str):
+        return value
+    redacted = _SECRET_PATTERN.sub("[REDACTED]", value)
+    for env_name in _SECRET_ENV_NAMES:
+        secret = os.getenv(env_name, "").strip()
+        if len(secret) >= 8:
+            redacted = redacted.replace(secret, "[REDACTED]")
+    return redacted
+
+
+def _redact_log_value(value: Any) -> Any:
+    if isinstance(value, str):
+        return _redact_log_text(value)
+    if isinstance(value, tuple):
+        return tuple(_redact_log_value(item) for item in value)
+    if isinstance(value, list):
+        return [_redact_log_value(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _redact_log_value(item) for key, item in value.items()}
+    return value
+
+
+class SecretRedactionFilter(logging.Filter):
+    """Redact known API/database credentials from formatted log records."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = _redact_log_value(record.msg)
+        record.args = _redact_log_value(record.args)
+        return True
+
+
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(SecretRedactionFilter())
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_HOST = os.getenv("DB_HOST", "localhost")
@@ -110,6 +196,7 @@ if APP_ENV == "production" and len(JWT_SECRET_KEY.encode("utf-8")) < 32:
 JWT_ISSUER = os.getenv("JWT_ISSUER", "rosechatai").strip() or "rosechatai"
 JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "rosechatai-web").strip() or "rosechatai-web"
 OAUTH_STATE_AUDIENCE = "rosechatai-oauth-state"
+AUTH_COOKIE_NAME = "rosechat_access"
 _configured_jwt_expire_minutes = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))
 if _configured_jwt_expire_minutes < 5:
     raise RuntimeError("JWT_EXPIRE_MINUTES must be at least 5 minutes.")
@@ -1616,9 +1703,16 @@ AGENT_LLM_TIMEOUT_SECONDS = max(15, min(120, int(os.getenv("AGENT_LLM_TIMEOUT_SE
 AGENT_TOOL_TIMEOUT_SECONDS = max(10, min(120, int(os.getenv("AGENT_TOOL_TIMEOUT_SECONDS", "45"))))
 AGENT_MAX_RUNTIME_SECONDS = max(60, min(600, int(os.getenv("AGENT_MAX_RUNTIME_SECONDS", "300"))))
 CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "").strip()
-if APP_ENV == "production" and (not CORS_ORIGINS_RAW or CORS_ORIGINS_RAW == "*"):
+if APP_ENV == "production" and not CORS_ORIGINS_RAW:
     CORS_ORIGINS_RAW = os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app")
 CORS_ORIGINS = [o.strip().rstrip("/") for o in CORS_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
+if APP_ENV == "production" and (not CORS_ORIGINS or "*" in CORS_ORIGINS):
+    raise RuntimeError("CORS_ORIGINS must contain explicit HTTPS origins in production.")
+if APP_ENV == "production" and any(
+    not re.match(r"^https://[^\s/]+(?::\d+)?$", origin, re.IGNORECASE)
+    for origin in CORS_ORIGINS
+):
+    raise RuntimeError("Production CORS_ORIGINS must contain only explicit HTTPS origins.")
 
 # Redis-backed rate limiting is shared across Railway replicas. Keep an in-memory
 # limiter for local development when Redis is intentionally not configured.
@@ -2227,6 +2321,23 @@ def create_access_token(user_id: str, username: str, min_iat_ms: Optional[int] =
         "exp": iat_ts + (JWT_EXPIRE_MINUTES * 60),
     }
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+
+
+def set_auth_cookie(response: Response, token: str) -> None:
+    """Store the access token in an HttpOnly cookie for the first-party web client."""
+    response.set_cookie(
+        key=AUTH_COOKIE_NAME,
+        value=token,
+        max_age=JWT_EXPIRE_MINUTES * 60,
+        httponly=True,
+        secure=APP_ENV == "production",
+        samesite="lax",
+        path="/",
+    )
+
+
+def clear_auth_cookie(response: Response) -> None:
+    response.delete_cookie(AUTH_COOKIE_NAME, path="/")
 
 
 def parse_uuid(value: str, field_name: str = "session_id") -> str:
@@ -2873,16 +2984,20 @@ def update_env_file_vars(updates: Dict[str, str]) -> None:
 
 
 def get_current_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ) -> Dict[str, Any]:
-    """FastAPI dependency that validates the Bearer JWT and loads the user from PostgreSQL."""
-    if credentials is None or credentials.scheme.lower() != "bearer":
+    """Validate a bearer JWT or the first-party HttpOnly session cookie."""
+    token = ""
+    if credentials is not None and credentials.scheme.lower() == "bearer":
+        token = credentials.credentials.strip()
+    if not token or token.lower() in {"null", "undefined"}:
+        token = (request.cookies.get(AUTH_COOKIE_NAME) or "").strip()
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required. Please sign in.",
         )
-
-    token = credentials.credentials
     try:
         payload = jwt.decode(
             token,
@@ -3364,7 +3479,7 @@ def _configured_allowed_hosts() -> List[str]:
     raw_values = [
         os.getenv("ALLOWED_HOSTS", ""),
         os.getenv("RAILWAY_PUBLIC_DOMAIN", ""),
-        os.getenv("PUBLIC_APP_URL", ""),
+        os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app"),
         os.getenv("APP_BASE_URL", ""),
     ]
     hosts: set[str] = {"localhost", "127.0.0.1"}
@@ -3383,7 +3498,12 @@ def _configured_allowed_hosts() -> List[str]:
                 hosts.add(candidate)
                 if candidate not in {"localhost", "127.0.0.1"}:
                     external_host_configured = True
-    return sorted(hosts) if external_host_configured else []
+    if not external_host_configured:
+        raise RuntimeError(
+            "Production host validation requires ALLOWED_HOSTS, PUBLIC_APP_URL, "
+            "RAILWAY_PUBLIC_DOMAIN, or APP_BASE_URL."
+        )
+    return sorted(hosts)
 
 
 async def _monthly_token_reset_scheduler() -> None:
@@ -3475,6 +3595,24 @@ _BASELINE_CSP = (
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next: Any) -> Response:
     """Attach OWASP security headers and disable caching on sensitive API responses."""
+    # Bearer tokens are not automatically sent by browsers, but the first-party
+    # HttpOnly cookie is. Reject cross-origin state changes when a cookie session
+    # is present. SameSite=Lax is the primary defense; this is an additional
+    # defense-in-depth check for browsers and same-site deployment edge cases.
+    csrf_response: Optional[Response] = None
+    if (
+        request.url.path.startswith("/api/")
+        and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}
+        and request.cookies.get(AUTH_COOKIE_NAME)
+    ):
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+        if (origin and CORS_ORIGINS != ["*"] and origin not in CORS_ORIGINS) or fetch_site == "cross-site":
+            csrf_response = JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={"detail": "Cross-origin state-changing requests are not allowed."},
+            )
+
     # Railway probes the service over its private network and sends an
     # internal Host header that is not the public Railway domain. Keep strict
     # host validation for every user-facing route, but normalize that header
@@ -3488,7 +3626,7 @@ async def security_headers_middleware(request: Request, call_next: Any) -> Respo
             for name, value in original_headers
         ]
     try:
-        response = await call_next(request)
+        response = csrf_response if csrf_response is not None else await call_next(request)
     finally:
         if healthcheck_host_normalized and original_headers is not None:
             request.scope["headers"] = original_headers
@@ -4871,7 +5009,7 @@ async def provider_sign_in(request: Request, payload: ProviderAuthRequest) -> Di
 
 @app.post("/api/register", status_code=status.HTTP_201_CREATED)
 @limiter.limit(AUTH_RATE_LIMIT)
-async def register_user(request: Request, payload: RegisterRequest) -> Dict[str, Any]:
+async def register_user(request: Request, response: Response, payload: RegisterRequest) -> Dict[str, Any]:
     admin_flags = get_admin_feature_flags()
     if not admin_flags.get("allow_registration", True):
         raise HTTPException(
@@ -4926,6 +5064,7 @@ async def register_user(request: Request, payload: RegisterRequest) -> Dict[str,
         )
 
     token = create_access_token(str(user["id"]), user["username"])
+    set_auth_cookie(response, token)
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -4935,7 +5074,7 @@ async def register_user(request: Request, payload: RegisterRequest) -> Dict[str,
 
 @app.post("/api/login")
 @limiter.limit(AUTH_RATE_LIMIT)
-async def login_user(request: Request, payload: LoginRequest) -> Dict[str, Any]:
+async def login_user(request: Request, response: Response, payload: LoginRequest) -> Dict[str, Any]:
     lock_ttl = await check_login_lockout(request, payload.identifier)
     if lock_ttl > 0:
         raise HTTPException(
@@ -4977,11 +5116,22 @@ async def login_user(request: Request, payload: LoginRequest) -> Dict[str, Any]:
 
     await clear_login_lockout(request, payload.identifier)
     token = create_access_token(str(user["id"]), user["username"])
+    set_auth_cookie(response, token)
     return {
         "access_token": token,
         "token_type": "bearer",
         "user": serialize_user(user),
     }
+
+
+@app.post("/api/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(AUTH_RATE_LIMIT)
+async def logout_user(request: Request, response: Response) -> Response:
+    """Clear the browser session cookie without requiring a still-valid token."""
+    _ = request
+    clear_auth_cookie(response)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
 
 
 @app.get("/api/me")
@@ -5081,6 +5231,7 @@ async def update_account(
 @limiter.limit(AUTH_RATE_LIMIT)
 async def change_password(
     request: Request,
+    response: Response,
     payload: ChangePasswordRequest,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
@@ -5115,6 +5266,7 @@ async def change_password(
         pw_ts = pw_ts.replace(tzinfo=timezone.utc)
     min_iat_ms = int(pw_ts.timestamp() * 1000) + 1
     fresh_token = create_access_token(current_user["id"], current_user["username"], min_iat_ms=min_iat_ms)
+    set_auth_cookie(response, fresh_token)
     return {
         "message": "Password updated successfully. All other sessions have been signed out.",
         "access_token": fresh_token,
@@ -5126,6 +5278,7 @@ async def change_password(
 @limiter.limit(AUTH_RATE_LIMIT)
 async def logout_all_sessions(
     request: Request,
+    response: Response,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Revoke all previously issued JWTs for this account and issue a fresh token for the current session."""
@@ -5146,6 +5299,7 @@ async def logout_all_sessions(
         pw_ts = pw_ts.replace(tzinfo=timezone.utc)
     min_iat_ms = int(pw_ts.timestamp() * 1000) + 1
     fresh_token = create_access_token(current_user["id"], current_user["username"], min_iat_ms=min_iat_ms)
+    set_auth_cookie(response, fresh_token)
     return {
         "message": "Signed out all other active sessions.",
         "access_token": fresh_token,
@@ -7149,6 +7303,11 @@ def _run_sandboxed_javascript(code: str) -> str:
             import resource as _res  # type: ignore[import-not-found]
             _res.setrlimit(_res.RLIMIT_CPU, (8, 8))
             _res.setrlimit(_res.RLIMIT_FSIZE, (0, 0))
+            _res.setrlimit(_res.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
+            if hasattr(_res, "RLIMIT_NPROC"):
+                _res.setrlimit(_res.RLIMIT_NPROC, (16, 16))
+            if hasattr(_res, "RLIMIT_NOFILE"):
+                _res.setrlimit(_res.RLIMIT_NOFILE, (32, 32))
         except Exception:
             pass
 
@@ -7166,7 +7325,14 @@ def _run_sandboxed_javascript(code: str) -> str:
             if os.name == "posix":
                 run_kwargs["preexec_fn"] = _apply_posix_limits
             proc = _sub.run(
-                [node_bin, "--disallow-code-generation-from-strings", "--max-old-space-size=128", str(script_file)],
+                [
+                    node_bin,
+                    "--no-addons",
+                    "--disable-proto=throw",
+                    "--disallow-code-generation-from-strings",
+                    "--max-old-space-size=128",
+                    str(script_file),
+                ],
                 **run_kwargs,
             )
         except _sub.TimeoutExpired:
@@ -7228,6 +7394,10 @@ def _run_sandboxed_typescript(code: str) -> str:
             _res.setrlimit(_res.RLIMIT_CPU, (8, 8))
             _res.setrlimit(_res.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024))
             _res.setrlimit(_res.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
+            if hasattr(_res, "RLIMIT_NPROC"):
+                _res.setrlimit(_res.RLIMIT_NPROC, (16, 16))
+            if hasattr(_res, "RLIMIT_NOFILE"):
+                _res.setrlimit(_res.RLIMIT_NOFILE, (32, 32))
         except Exception:
             pass
 
@@ -7245,7 +7415,15 @@ def _run_sandboxed_typescript(code: str) -> str:
             if os.name == "posix":
                 run_kwargs["preexec_fn"] = _apply_posix_limits
             proc = _sub.run(
-                [node_bin, "--experimental-strip-types", "--disallow-code-generation-from-strings", "--max-old-space-size=128", str(script_file)],
+                [
+                    node_bin,
+                    "--no-addons",
+                    "--disable-proto=throw",
+                    "--experimental-strip-types",
+                    "--disallow-code-generation-from-strings",
+                    "--max-old-space-size=128",
+                    str(script_file),
+                ],
                 **run_kwargs,
             )
         except _sub.TimeoutExpired:
@@ -7397,9 +7575,10 @@ def _validate_structured_code(code: str, lang: str) -> tuple[bool, str]:
                     pass
         return True, f"Valid HTML structure ({s_open} script block(s) syntax-checked, {st_open} style block(s)). Use Live Preview to render interactively."
     if lang == "xml":
-        import xml.etree.ElementTree as _ET
         try:
-            root = _ET.fromstring(code_str)
+            # defusedxml rejects entity expansion, external entities, and other
+            # XML parser attacks before untrusted input reaches the parser.
+            root = safe_etree.fromstring(code_str)
             return True, f"Valid XML (root tag <{root.tag}>, {len(list(root))} direct child element(s))."
         except Exception as exc:
             return False, f"XML ParseError: {exc}"
@@ -10550,6 +10729,10 @@ def _run_sandboxed_python(code: str) -> str:
             _res.setrlimit(_res.RLIMIT_CPU, (8, 8))
             _res.setrlimit(_res.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
             _res.setrlimit(_res.RLIMIT_FSIZE, (0, 0))
+            if hasattr(_res, "RLIMIT_NPROC"):
+                _res.setrlimit(_res.RLIMIT_NPROC, (16, 16))
+            if hasattr(_res, "RLIMIT_NOFILE"):
+                _res.setrlimit(_res.RLIMIT_NOFILE, (32, 32))
         except Exception:
             pass
 
@@ -12959,9 +13142,12 @@ def _mark_stripe_order_paid(order_uuid: str, session: Mapping[str, Any]) -> Opti
 
 
 @app.get("/api/payments/orders")
+@limiter.limit("60/minute")
 async def list_my_payment_orders(
+    request: Request,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    _ = request
     with get_db_cursor() as cur:
         ensure_payments_schema(cur)
         cur.execute(
@@ -12982,10 +13168,13 @@ async def list_my_payment_orders(
 
 
 @app.post("/api/payments/create-order", status_code=status.HTTP_201_CREATED)
+@limiter.limit("12/minute")
 async def create_payment_order(
+    request: Request,
     payload: CreatePaymentOrderRequest,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    _ = request
     method = payload.payment_method.strip().lower()
     if method not in {"khqr_bakong", "visa_card"}:
         raise HTTPException(status_code=400, detail="Payment method must be 'khqr_bakong' or 'visa_card'.")
@@ -13084,6 +13273,7 @@ async def create_payment_order(
 
 
 @app.post("/api/payments/stripe-checkout", status_code=status.HTTP_201_CREATED)
+@limiter.limit("12/minute")
 async def create_stripe_checkout(
     payload: CreateStripeCheckoutRequest,
     request: Request,
@@ -13195,10 +13385,13 @@ async def create_stripe_checkout(
 
 
 @app.get("/api/payments/stripe-session-status")
+@limiter.limit("30/minute")
 async def stripe_session_status(
+    request: Request,
     session_id: str = Query(..., min_length=8, max_length=255),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    _ = request
     """Confirm the return page without trusting the browser to mark an order paid."""
     session_id = session_id.strip()
     if not session_id.startswith("cs_"):
@@ -14027,6 +14220,7 @@ async def google_oauth_session(request: Request) -> JSONResponse:
     except Exception:
         return response
     response = JSONResponse({"access_token": token, "token_type": "bearer"})
+    set_auth_cookie(response, token)
     response.delete_cookie("google_auth_session", path="/")
     return response
 
