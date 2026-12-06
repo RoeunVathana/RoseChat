@@ -6641,8 +6641,9 @@
           monitorWebPortal.style.visibility = pPortal <= 0.005 ? 'hidden' : 'visible';
           monitorWebPortal.style.opacity = pPortal.toFixed(3);
           monitorWebPortal.style.transform = `translate3d(0, ${portalY.toFixed(1)}px, 0) scale(${portalScale.toFixed(3)})`;
-          const nowInteractive = pPortal > 0.88;
-          monitorWebPortal.classList.toggle('is-interactive', nowInteractive);
+          const portalVisibleNow = isMonitorInView();
+          const nowInteractive = pPortal > 0.88 && portalVisibleNow;
+          monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.88);
           if (nowInteractive && !mouseDemoUserStopped && !mouseDemoRunning && monitorIframeReady) {
             startMonitorMouseDemo();
           } else if (!nowInteractive && mouseDemoRunning) {
@@ -6675,6 +6676,18 @@
       const demoCursorPill = document.getElementById('demoCursorPill');
       const demoClickRipple = document.getElementById('demoClickRipple');
       const toggleMouseDemoBtn = document.getElementById('toggleMouseDemoBtn');
+
+      function isMonitorInView() {
+        if (!monitorWebPortal) return false;
+        const r = monitorWebPortal.getBoundingClientRect();
+        return r.bottom > 160 && r.top < window.innerHeight - 160;
+      }
+
+      window.addEventListener('scroll', () => {
+        if (mouseDemoRunning && !isMonitorInView()) {
+          stopMonitorMouseDemo(false);
+        }
+      }, { passive: true });
 
       function updateDemoBtnUI() {
         if (!toggleMouseDemoBtn) return;
@@ -6758,9 +6771,17 @@
           try { doc = monitorWebIframe.contentDocument; } catch { doc = null; }
           for (const st of steps) {
             if (!mouseDemoRunning || token !== mouseDemoRunToken) return;
+            if (!isMonitorInView()) {
+              stopMonitorMouseDemo(false);
+              return;
+            }
             const tgt = getIframeTargetCenter(doc, st.sel, st.fb);
             moveDemoCursor(tgt.x, tgt.y, st.label);
             if (!(await demoWait(860, token))) return;
+            if (!isMonitorInView()) {
+              stopMonitorMouseDemo(false);
+              return;
+            }
             if (st.click) {
               fireDemoClickFx(tgt.x, tgt.y);
               try {
