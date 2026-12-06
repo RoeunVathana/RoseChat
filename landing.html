@@ -1754,6 +1754,9 @@
       z-index: 0;
       pointer-events: none;
       opacity: 0.90;
+      transform: translateZ(0);
+      will-change: transform;
+      contain: strict;
       transition: opacity 400ms ease;
     }
 
@@ -8524,23 +8527,28 @@
 
         const bgClock = new THREE.Clock();
         let bgElapsed = 0;
-        // Native 60-120fps silky-smooth loop (lightweight geometry keeps GPU cost tiny on every device!)
+        let smoothPtrX = 0;
+        let smoothPtrY = 0;
+        // Native 60-120fps silky-smooth loop with damped spring pointer & scroll easing!
         function animateBg() {
           requestAnimationFrame(animateBg);
-          const dt = Math.min(bgClock.getDelta(), 0.05);
+          const dt = Math.min(bgClock.getDelta(), 0.033);
           if (document.hidden) return;
           bgElapsed += dt;
           const t = bgElapsed;
 
-          // Smooth damped scroll interpolation (zero forced scrollHeight reflow per frame!)
+          // Smooth damped scroll & pointer interpolation (zero jitter on mouse/trackpad/touch!)
           const rawScrollNorm = Math.min(1, Math.max(0, (window.scrollY || 0) / cachedMaxScroll));
-          const scrollEase = 1 - Math.exp(-7.5 * dt);
-          const camEase = 1 - Math.exp(-4.2 * dt);
+          const scrollEase = 1 - Math.exp(-6.5 * dt);
+          const ptrEase = 1 - Math.exp(-5.0 * dt);
+          const camEase = 1 - Math.exp(-4.0 * dt);
           smoothScrollNorm += (rawScrollNorm - smoothScrollNorm) * scrollEase;
+          smoothPtrX += (ptrX - smoothPtrX) * ptrEase;
+          smoothPtrY += (ptrY - smoothPtrY) * ptrEase;
           const scrollNorm = smoothScrollNorm;
 
-          starField.rotation.y = t * 0.03 + ptrX * 0.14;
-          starField.rotation.x = t * 0.015 + ptrY * 0.09;
+          starField.rotation.y = t * 0.028 + smoothPtrX * 0.14;
+          starField.rotation.x = t * 0.014 + smoothPtrY * 0.09;
 
           // Giant Dual-Layer TorusKnot
           knotOuter.rotation.x = t * 0.20 + scrollNorm * 2.8;
