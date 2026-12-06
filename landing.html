@@ -5208,18 +5208,21 @@
       }
 
       .hero-dive-track .hero-grid {
-        position: relative !important;
+        position: static !important;
         display: grid !important;
         grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr) !important;
         align-items: center !important;
         gap: clamp(24px, 3.2vw, 48px) !important;
         width: 100% !important;
-        pointer-events: auto !important;
+        pointer-events: none !important;
       }
 
       .hero-dive-track .hero-copy,
       html[data-theme="light"] .hero-dive-track .hero-copy {
         grid-column: 1;
+        position: relative;
+        z-index: 5;
+        pointer-events: auto !important;
         max-width: 100% !important;
         max-height: none !important;
         overflow: visible !important;
@@ -5234,19 +5237,20 @@
         box-shadow: none !important;
       }
 
+      /* Full-screen 100% 3D canvas: framed in right column on Slide 1, glides full-screen center on scroll! */
       .hero-dive-track .hero-stage {
-        grid-column: 2;
-        position: relative !important;
-        inset: auto !important;
+        position: absolute !important;
+        inset: 0 !important;
         width: 100% !important;
-        height: min(76vh, 620px) !important;
-        min-height: 440px !important;
-        z-index: 2;
+        height: 100% !important;
+        min-height: 100% !important;
+        z-index: 1;
+        pointer-events: auto !important;
       }
 
       .hero-dive-track .voxel-drag-hint {
-        right: 16px;
-        bottom: 12px;
+        right: 68px;
+        bottom: 18px;
       }
 
       .hero-dive-track .hero-copy .hero-release-pill {
@@ -7498,7 +7502,7 @@
         const camStartPos = new THREE.Vector3(4.8, 3.8, 7.6);
         const camMidPos = new THREE.Vector3(-2.35, 2.75, 2.55);
         const camEndPos = new THREE.Vector3(-0.74, 2.01, 0.08);
-        const lookStart = new THREE.Vector3(-1.45, 1.25, 0.05);
+        const lookStart = new THREE.Vector3(-2.05, 1.25, 0.05);
         const lookEnd = new THREE.Vector3(-0.84, 2.00, -1.06);
         const tmpCamPos = new THREE.Vector3();
         const tmpLook = new THREE.Vector3();
