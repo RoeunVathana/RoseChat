@@ -6632,9 +6632,22 @@
         ['Free desktop app for Windows, macOS & Linux', 'កម្មវិធីឥតគិតថ្លៃសម្រាប់ Windows, macOS និង Linux'],
         ['Create account', 'បង្កើតគណនី'],
         ['Download .exe', 'ទាញយក .exe'],
+        ['RoseChatAI v1.2.3 • Free Gold Plan • Windows x64 Installer', 'RoseChatAI v1.2.3 • គម្រោង Gold ឥតគិតថ្លៃ • កម្មវិធីដំឡើង Windows x64'],
+        ['Windows 10 / 11 + macOS + Linux', 'Windows 10 / 11 • macOS • Linux'],
+        ['Zero-Data-Loss Safe Upgrade', 'ធ្វើបច្ចុប្បន្នភាពដោយសុវត្ថិភាព ១០០%'],
+        ['Hours of chat lost between tools. Switching projects means starting from a blank prompt and explaining everything again.', 'ការសន្ទនាច្រើនម៉ោងត្រូវបានបាត់បង់ពេលប្តូរឧបករណ៍ ហើយត្រូវចាប់ផ្តើមពន្យល់ឡើងវិញពីដំបូង។'],
+        ['Every session, message, custom instruction, and quota stays stored in PostgreSQL and instantly searchable across devices.', 'រាល់ការសន្ទនា សារ និងការកំណត់ផ្ទាល់ខ្លួនត្រូវបានរក្សាទុកក្នុង PostgreSQL និងអាចស្វែងរកបានភ្លាមៗគ្រប់ឧបករណ៍។'],
+        ['Run 100% locally with Ollama (`qwen2.5-coder:7b`) on your own RTX GPU and local PostgreSQL — zero cloud dependency.', 'ដំណើរការ 100% លើម៉ាស៊ីនផ្ទាល់ដោយ Ollama (qwen2.5-coder:7b) លើ RTX GPU និង PostgreSQL ដោយមិនពឹងផ្អែកលើ Cloud។'],
+        ['Python, JS, TS, SQL, AST, Web & more', 'Python, JS, TS, SQL, AST, គេហទំព័រ និងច្រើនទៀត'],
+        ['Coder, Analyst, Researcher & Custom', 'សរសេរកូដ វិភាគទិន្នន័យ ស្រាវជ្រាវ និងបង្កើតផ្ទាល់'],
+        ['Pure Cambodian Khmer bridge', 'ស្ពានភាសាខ្មែរសុទ្ធ ១០០%'],
+        ['Local Ollama + Cloud multi-provider', 'Ollama ក្នុងម៉ាស៊ីន + Cloud ច្រើនម៉ូដែល'],
+        ['🤖 Autonomous AI & Coding', '🤖 AI ស្វ័យប្រវត្តិ និងសរសេរកូដ'],
+        ['🇰🇭 Pure Khmer & Verified Q&A', '🇰🇭 ភាសាខ្មែរសុទ្ធ និងសំណួរចម្លើយផ្ទៀងផ្ទាត់'],
+        ['🎨 Creative Studio & Security', '🎨 ស្ទូឌីយ៉ូរូបភាព វីដេអូ និងសុវត្ថិភាព'],
       ]);
 
-      // Language Toggle (Full Page English <-> Pure Cambodian Khmer)
+      // Language Toggle (Full Page English <-> Pure Cambodian Khmer with whitespace normalization!)
       const langBadge = document.getElementById('langBadge');
       function applyLang(lang) {
         currentLang = lang;
@@ -6650,17 +6663,19 @@
           const k = el.getAttribute('data-i18n-html');
           if (dict[k]) el.innerHTML = dict[k];
         });
-        // Translate all remaining headings, tabs, cards, FAQ, and floating dock cleanly
+        // Translate all remaining headings, tabs, cards, KPIs, pillars, FAQ, and floating dock cleanly
         const i18nNodes = document.querySelectorAll(
-          '.section-eyebrow, .section-title, .section-lead, .tour-item h3, .tour-item p, ' +
-          '.ai-kpi-label, .ai-pillar-card h3, .five-step-row h4, .faq-q span:first-child, ' +
-          '.sit-down-cta h2, .cta-download-row button span, .cta-download-row a, ' +
-          '.floating-bar-sub, #fbCreateAcctBtn, #fbDownloadBtn, .workflow-step h4, .five-steps-grid a.btn-outline-pill'
+          '.hero-release-pill span, .hero-spec-chip, .section-eyebrow, .section-title, .section-lead, ' +
+          '.tour-item h3, .tour-item p, .ai-kpi-label, .ai-kpi-sub, .ai-pillar-card h3, ' +
+          '.five-step-row h4, .faq-q span:first-child, .sit-down-cta h2, ' +
+          '.cta-download-row button span, .cta-download-row a, ' +
+          '.floating-bar-sub, #fbCreateAcctBtn, #fbDownloadBtn, ' +
+          '.workflow-step h4, .workflow-step p, .five-steps-grid a.btn-outline-pill'
         );
         i18nNodes.forEach((el) => {
           if (el.hasAttribute('data-i18n') || el.hasAttribute('data-i18n-html')) return;
           if (el.dataset.enOrig === undefined) {
-            el.dataset.enOrig = el.textContent.trim();
+            el.dataset.enOrig = el.textContent.replace(/\s+/g, ' ').trim();
           }
           const orig = el.dataset.enOrig;
           if (lang === 'km') {
