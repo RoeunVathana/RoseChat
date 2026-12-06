@@ -6492,21 +6492,41 @@
         // Large Extended Matte-Black Felt Desk Mat
         addBox(desk, 2.45, 0.014, 0.96, 0x111521, -0.05, 1.557, -0.26, { roughness: 0.92, metalness: 0.02 });
 
-        // Realistic Aluminum Mechanical Keyboard with Keycaps & Subtle RGB Glow
-        addBox(desk, 1.12, 0.045, 0.36, 0x1e2433, -0.1, 1.585, -0.14, { roughness: 0.38, metalness: 0.55 });
-        addBox(desk, 1.04, 0.022, 0.29, 0x0f131d, -0.1, 1.612, -0.14, { roughness: 0.55 });
-        // Keycap rows + subtle backlit indigo edge
+        // Realistic Aluminum Mechanical Keyboard with Responsive Keycaps & Subtle RGB Glow
+        const kbCenterX = -0.02;
+        const kbCenterZ = -0.05;
+        addBox(desk, 1.16, 0.045, 0.36, 0x1e2433, kbCenterX, 1.585, kbCenterZ, { roughness: 0.38, metalness: 0.55 });
+        addBox(desk, 1.08, 0.022, 0.29, 0x0f131d, kbCenterX, 1.612, kbCenterZ, { roughness: 0.55 });
+        // Interactive mechanical keycap clusters that depress & glow softly under the developer's typing fingers!
+        const kbKeyCaps = [];
         for (let row = 0; row < 4; row++) {
-          addBox(desk, 0.96, 0.018, 0.048, 0x2a3145, -0.1, 1.628, -0.24 + row * 0.064, { roughness: 0.5 });
+          for (let col = 0; col < 10; col++) {
+            const kx = kbCenterX - 0.45 + col * 0.10;
+            const kz = kbCenterZ - 0.10 + row * 0.066;
+            const kMat = new THREE.MeshStandardMaterial({
+              color: 0x2b3348,
+              roughness: 0.48,
+              metalness: 0.14,
+              emissive: 0x4f46e5,
+              emissiveIntensity: 0.04,
+            });
+            const kMesh = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.019, 0.050), kMat);
+            kMesh.position.set(kx, 1.628, kz);
+            kMesh.castShadow = true;
+            kMesh.receiveShadow = true;
+            kMesh.userData = { baseY: 1.628, side: col < 5 ? 'L' : 'R', idx: row * 10 + col };
+            desk.add(kMesh);
+            kbKeyCaps.push(kMesh);
+          }
         }
-        addBox(desk, 1.06, 0.012, 0.018, 0x818cf8, -0.1, 1.572, 0.042, {
+        addBox(desk, 1.10, 0.012, 0.018, 0x818cf8, kbCenterX, 1.572, kbCenterZ + 0.182, {
           emissive: 0x818cf8,
           emissiveIntensity: 1.15,
           castShadow: false,
         });
 
         // Sculpted Ergonomic Wireless Mouse
-        addSphere(desk, 0.11, 0x1e2433, 0.74, 1.58, -0.14, { scale: [0.85, 0.45, 1.38], roughness: 0.36, metalness: 0.3 });
+        addSphere(desk, 0.11, 0x1e2433, 0.78, 1.58, -0.05, { scale: [0.85, 0.45, 1.38], roughness: 0.36, metalness: 0.3 });
 
         // Studio Ceramic Espresso Mug + Animated Rising Steam Wisps
         addCyl(desk, 0.125, 0.11, 0.24, 0xf1f5f9, -1.58, 1.67, -0.24, { roughness: 0.28, metalness: 0.08 });
@@ -6880,34 +6900,34 @@
 
         // 4. Realistic Ergonomic Executive Mesh Chair (Curved Back, Headrest, Armrests, 5-Star Base)
         const chair = new THREE.Group();
-        chair.position.set(0, 0, 0.96);
+        chair.position.set(0, 0, 0.66);
         const chairMetal = { roughness: 0.30, metalness: 0.76 };
         const chairFabric = { roughness: 0.82, metalness: 0.05 };
         // Pneumatic cylinder + 5-star caster base
-        addCyl(chair, 0.06, 0.07, 0.68, 0x2a3142, 0, 0.42, 0, chairMetal);
+        addCyl(chair, 0.06, 0.07, 0.76, 0x2a3142, 0, 0.46, 0, chairMetal);
         for (let k = 0; k < 5; k++) {
           const ang = (k / 5) * Math.PI * 2;
           const spoke = addBox(chair, 0.06, 0.045, 0.48, 0x1e2433, Math.sin(ang) * 0.24, 0.10, Math.cos(ang) * 0.24, chairMetal);
           spoke.rotation.y = ang;
           addSphere(chair, 0.052, 0x0f131d, Math.sin(ang) * 0.46, 0.052, Math.cos(ang) * 0.46, { roughness: 0.5 });
         }
-        // Contoured ergonomic seat cushion
-        addBox(chair, 0.96, 0.12, 0.88, 0x1e2433, 0, 0.82, -0.02, chairFabric);
-        addCapsule(chair, 0.06, 0.84, 0x1e2433, 0, 0.82, -0.44, { ...chairFabric, rot: [0, 0, Math.PI / 2] });
+        // Contoured ergonomic seat cushion (flush beneath seated developer hips)
+        addBox(chair, 0.96, 0.12, 0.88, 0x1e2433, 0, 0.90, -0.02, chairFabric);
+        addCapsule(chair, 0.06, 0.84, 0x1e2433, 0, 0.90, -0.44, { ...chairFabric, rot: [0, 0, Math.PI / 2] });
         // Curved ergonomic mesh backrest + aluminum spine + headrest
-        addBox(chair, 0.10, 0.96, 0.07, 0x334155, 0, 1.38, 0.46, chairMetal);
-        addBox(chair, 0.88, 1.02, 0.08, 0x171c28, 0, 1.44, 0.39, { roughness: 0.72, metalness: 0.12 });
-        addCapsule(chair, 0.085, 0.46, 0x1e2433, 0, 2.08, 0.38, { ...chairFabric, rot: [0, 0, Math.PI / 2] });
+        addBox(chair, 0.10, 0.96, 0.07, 0x334155, 0, 1.46, 0.44, chairMetal);
+        addBox(chair, 0.88, 1.02, 0.08, 0x171c28, 0, 1.52, 0.37, { roughness: 0.72, metalness: 0.12 });
+        addCapsule(chair, 0.085, 0.46, 0x1e2433, 0, 2.16, 0.36, { ...chairFabric, rot: [0, 0, Math.PI / 2] });
         // Left & Right Ergonomic Armrests
         [-0.50, 0.50].forEach((ax) => {
-          addBox(chair, 0.055, 0.44, 0.06, 0x334155, ax, 1.04, 0.05, chairMetal);
-          addCapsule(chair, 0.042, 0.46, 0x181d2a, ax, 1.26, -0.02, { ...chairFabric, rot: [Math.PI / 2, 0, 0] });
+          addBox(chair, 0.055, 0.44, 0.06, 0x334155, ax, 1.12, 0.05, chairMetal);
+          addCapsule(chair, 0.042, 0.46, 0x181d2a, ax, 1.34, -0.02, { ...chairFabric, rot: [Math.PI / 2, 0, 0] });
         });
         world.add(chair);
 
-        // 5. Realistic Smooth-Sculpted Human Developer (Natural Proportions, Headphones, Articulated Arms & Hands!)
+        // 5. Realistic Smooth-Sculpted Human Developer (Natural Proportions, Headphones, Articulated Arms & Typing Hands!)
         const dev = new THREE.Group();
-        dev.position.set(0, 0.94, 0.80);
+        dev.position.set(0, 1.04, 0.58);
         world.add(dev);
 
         const skinTone = 0xe5b899;
@@ -7000,25 +7020,47 @@
         });
         dev.add(headGroup);
 
-        // Articulated Realistic Arms (Shoulders + Upper Arms + Elbows + Forearms + Sculpted Hands!)
+        // Articulated Realistic Arms (Shoulders + Upper Arms + Elbows + Forearms + Sculpted Hands & Typing Fingers!)
         function createArm(xOff) {
+          const isLeft = xOff < 0;
           const armPivot = new THREE.Group();
-          armPivot.position.set(xOff, 0.84, 0.0);
-          // Shoulder cap + upper arm
+          armPivot.position.set(xOff, 0.86, -0.02);
+          // Shoulder cap + upper arm (L1 = 0.36)
           addSphere(armPivot, 0.115, jacketColor, 0, 0, 0, jacketOpts);
-          addCapsule(armPivot, 0.092, 0.42, jacketColor, 0, -0.22, 0, jacketOpts);
-          // Forearm + wrist + hand reaching forward to keyboard
+          addCapsule(armPivot, 0.088, 0.34, jacketColor, 0, -0.18, 0, jacketOpts);
+          // Elbow joint + Forearm + Wrist + Sculpted Palm + Articulated Typing Fingers!
           const forearm = new THREE.Group();
-          forearm.position.set(0, -0.44, 0);
-          addCapsule(forearm, 0.078, 0.38, jacketColor, 0, -0.19, 0, jacketOpts);
-          addSphere(forearm, 0.074, skinTone, 0, -0.42, 0, { ...skinOpts, scale: [0.95, 1.15, 0.72] });
+          forearm.position.set(0, -0.36, 0);
+          addSphere(forearm, 0.078, jacketColor, 0, 0, 0, jacketOpts);
+          addCapsule(forearm, 0.072, 0.32, jacketColor, 0, -0.16, 0, jacketOpts);
+          // Shirt cuff accent & wrist
+          addCyl(forearm, 0.056, 0.052, 0.05, 0x312e81, 0, -0.33, 0, { roughness: 0.7 });
+          const handGroup = new THREE.Group();
+          handGroup.position.set(0, -0.37, 0);
+          // Sculpted palm resting level over keycaps
+          addSphere(handGroup, 0.062, skinTone, 0, -0.032, 0.004, { ...skinOpts, scale: [1.06, 0.96, 0.54] });
+          // 4 Articulated arched fingers that individually tap down onto the mechanical keycaps
+          const fingers = [];
+          for (let f = 0; f < 4; f++) {
+            const fPivot = new THREE.Group();
+            const fx = (f - 1.5) * 0.028;
+            fPivot.position.set(fx, -0.058, 0.008);
+            const fLen = (f === 1 || f === 2) ? 0.056 : 0.048;
+            addCapsule(fPivot, 0.0125, fLen, skinTone, 0, -fLen * 0.45, 0.016, { ...skinOpts, rot: [-0.46, 0, 0] });
+            handGroup.add(fPivot);
+            fingers.push(fPivot);
+          }
+          // Thumb resting naturally near the spacebar
+          const thumbX = isLeft ? 0.056 : -0.056;
+          addCapsule(handGroup, 0.014, 0.044, skinTone, thumbX, -0.036, 0.018, { ...skinOpts, rot: [-0.35, 0, isLeft ? 0.55 : -0.55] });
+          forearm.add(handGroup);
           armPivot.add(forearm);
-          armPivot.userData = { forearm };
+          armPivot.userData = { forearm, handGroup, fingers };
           dev.add(armPivot);
           return armPivot;
         }
-        const armLPivot = createArm(-0.44);
-        const armRPivot = createArm(0.44);
+        const armLPivot = createArm(-0.42);
+        const armRPivot = createArm(0.42);
 
         // 6. Two Sleek Glossy Pearl-Glass Floating AI Assistant Orbs (With Holographic Rings!)
         function createBot(accentHex) {
@@ -7179,36 +7221,85 @@
           const faceViewer = Math.max(faceViewerScroll, waveBlend);
           const typingActive = 1 - faceViewer;
 
-          // Chair swivels smoothly together with the active developer!
+          // Chair swivels smoothly & slides back gently while turning 180° so knees never clip desk!
           chair.rotation.y = faceViewer * Math.PI * 0.90;
+          chair.position.z = 0.66 + faceViewer * 0.30 + waveBlend * 0.10;
 
-          // Developer pose: smoothly swivels between facing viewer (Slide 1) -> typing at desk (Slide 2+)!
-          dev.position.y = 0.94 + waveBlend * 0.20;
-          dev.position.z = 0.80 + faceViewer * 0.12 + waveBlend * 0.24;
+          // Developer pose: tucked ergonomically at keyboard when typing -> glides back & faces viewer on Slide 1!
+          dev.position.y = 1.04 + waveBlend * 0.18;
+          dev.position.z = 0.58 + faceViewer * 0.30 + waveBlend * 0.18;
           dev.rotation.y = faceViewer * Math.PI * 0.92;
 
-          // Natural seated legs with bent knees -> straightens only when standing to wave
-          legL.rotation.x = (1 - waveBlend) * -1.48;
-          legR.rotation.x = (1 - waveBlend) * -1.48;
+          // Natural seated legs pointing FORWARD (+X rot moves -Y toward -Z) under desk -> straightens when waving
+          legL.rotation.x = (1 - waveBlend) * 1.48;
+          legR.rotation.x = (1 - waveBlend) * 1.48;
           if (legL.userData && legL.userData.shinGroup) {
-            legL.userData.shinGroup.rotation.x = (1 - waveBlend) * 1.48;
-            legR.userData.shinGroup.rotation.x = (1 - waveBlend) * 1.48;
+            legL.userData.shinGroup.rotation.x = (1 - waveBlend) * -1.48;
+            legR.userData.shinGroup.rotation.x = (1 - waveBlend) * -1.48;
           }
 
           // Subtle torso breathing
           torsoGroup.scale.y = 1 + Math.sin(t * 2.2) * 0.014;
 
-          // Arms: relaxed active posture when facing you -> actively typing on mechanical keyboard when rotated to desk!
-          const typeL = Math.sin(t * 15) * 0.065;
-          const typeR = Math.sin(t * 15 + 1.8) * 0.065;
-          const idleSway = Math.sin(t * 1.8) * 0.04;
-          armLPivot.rotation.x = typingActive * (-0.58 + typeL * 0.4) + (1 - typingActive) * (-0.18 + idleSway);
-          armRPivot.rotation.x = typingActive * (-0.58 + typeR * 0.4) + (1 - typingActive) * (-0.18 - idleSway);
-          armLPivot.rotation.z = typingActive * -0.12 + (1 - typingActive) * -0.08;
-          armRPivot.rotation.z = typingActive * 0.12 + waveBlend * (2.55 + Math.sin(t * 12) * 0.28) + (1 - typingActive) * (1 - waveBlend) * 0.08;
+          // Arms: POSITIVE rotation.x reaches FORWARD toward the keyboard (-Z) with sculpted fingertips touching keycaps!
+          const typeL = Math.sin(t * 14.5) * 0.048 + Math.sin(t * 23.0) * 0.022;
+          const typeR = Math.sin(t * 15.2 + 1.9) * 0.048 + Math.sin(t * 21.5 + 0.8) * 0.022;
+          const driftL = Math.sin(t * 3.1) * 0.06;
+          const driftR = Math.cos(t * 2.8 + 0.6) * 0.06;
+          const idleSway = Math.sin(t * 1.8) * 0.03;
+
+          // Upper arms: +0.56 rad forward when typing -> relaxed +0.16 on armrests when facing viewer
+          armLPivot.rotation.x = typingActive * (0.56 + typeL * 0.28) + (1 - typingActive) * (0.16 + idleSway);
+          armRPivot.rotation.x = typingActive * (0.56 + typeR * 0.28) + (1 - typingActive) * (0.16 - idleSway - waveBlend * 0.35);
+          armLPivot.rotation.y = typingActive * (-0.06 + driftL * 0.4);
+          armRPivot.rotation.y = typingActive * (0.06 + driftR * 0.4);
+          armLPivot.rotation.z = typingActive * -0.04 + (1 - typingActive) * -0.06;
+          armRPivot.rotation.z = typingActive * 0.04 + waveBlend * (2.55 + Math.sin(t * 12) * 0.28) + (1 - typingActive) * (1 - waveBlend) * 0.06;
+
           if (armLPivot.userData && armLPivot.userData.forearm) {
-            armLPivot.userData.forearm.rotation.x = typingActive * (-0.98 + typeL) + (1 - typingActive) * -0.42;
-            armRPivot.userData.forearm.rotation.x = typingActive * (-0.98 + typeR) + (1 - typingActive) * (-0.42 - waveBlend * 0.15);
+            const foreL = armLPivot.userData.forearm;
+            const foreR = armRPivot.userData.forearm;
+            // Forearms bend forward (+1.18 rad) & angle inward (+0.26 / -0.32) so BOTH hands land dead-center on home row keys!
+            foreL.rotation.x = typingActive * (1.18 + typeL) + (1 - typingActive) * 0.82;
+            foreR.rotation.x = typingActive * (1.18 + typeR) + (1 - typingActive) * (0.82 - waveBlend * 0.55);
+            foreL.rotation.z = typingActive * (0.26 + driftL) + (1 - typingActive) * 0.04;
+            foreR.rotation.z = typingActive * (-0.32 + driftR) + (1 - typingActive) * -0.04;
+
+            // Animate individual sculpted fingers tapping the mechanical keys!
+            if (armLPivot.userData.fingers) {
+              armLPivot.userData.fingers.forEach((fPivot, fi) => {
+                const press = Math.max(0, Math.sin(t * (13 + fi * 2.7) + fi * 1.6));
+                fPivot.rotation.x = typingActive * (-0.28 - press * 0.38);
+              });
+            }
+            if (armRPivot.userData.fingers) {
+              armRPivot.userData.fingers.forEach((fPivot, fi) => {
+                const press = Math.max(0, Math.sin(t * (14 + fi * 2.5) + fi * 1.9 + 1.1));
+                fPivot.rotation.x = typingActive * (-0.28 - press * 0.38);
+              });
+            }
+            if (armLPivot.userData.handGroup) {
+              armLPivot.userData.handGroup.rotation.x = typingActive * (-0.18 + typeL * 0.8);
+              armRPivot.userData.handGroup.rotation.x = typingActive * (-0.18 + typeR * 0.8);
+            }
+          }
+
+          // Responsive mechanical keycap presses + subtle RGB backlight pulse right beneath his typing fingers!
+          if (kbKeyCaps.length) {
+            const activeLIdx = Math.floor(t * 7.5) % 20;
+            const activeRIdx = Math.floor(t * 8.1 + 7) % 20;
+            let lCount = 0;
+            let rCount = 0;
+            for (let ki = 0; ki < kbKeyCaps.length; ki++) {
+              const km = kbKeyCaps[ki];
+              const isL = km.userData.side === 'L';
+              const slot = isL ? (lCount++) : (rCount++);
+              const hit = typingActive > 0.35 && ((isL && slot === activeLIdx) || (!isL && slot === activeRIdx));
+              const targetY = hit ? (km.userData.baseY - 0.011) : km.userData.baseY;
+              km.position.y += (targetY - km.position.y) * 0.35;
+              const targetGlow = hit ? 0.95 : 0.05;
+              km.material.emissiveIntensity += (targetGlow - km.material.emissiveIntensity) * 0.25;
+            }
           }
 
           // Active head movement: looks warmly at you on Slide 1, glances across both monitors while typing!
