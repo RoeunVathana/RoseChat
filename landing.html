@@ -7188,7 +7188,7 @@
         const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.46, metalness: 0.08 });
 
         const desk = new THREE.Group();
-        const deskTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.95), woodMat);
+        const deskTop = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.14, 1.95), woodMat);
         deskTop.position.set(0, 1.48, -0.72);
         deskTop.castShadow = true;
         deskTop.receiveShadow = true;
@@ -7652,55 +7652,67 @@
         vertTex.minFilter = THREE.LinearFilter;
         vertTex.magFilter = THREE.LinearFilter;
 
-        // Sleek Apple Studio Display Monitor Builder (Landscape)
-        function buildMonitor(x, z, rotY, screenTexture) {
+        // Sleek Pro Studio Display Monitor Builder (Ultra-thin bezel + ambient bias backlight + camera dot)
+        function buildMonitor(x, z, rotY, screenTexture, glowHex = 0x6366f1) {
           const mg = new THREE.Group();
           mg.position.set(x, 1.55, z);
           mg.rotation.y = rotY;
-          const aluOpts = { roughness: 0.26, metalness: 0.78 };
-          // Machined aluminum L-stand + weighted base
-          addBox(mg, 0.56, 0.032, 0.40, 0x94a3b8, 0, 0.016, 0.04, aluOpts);
-          addBox(mg, 0.14, 0.46, 0.032, 0x94a3b8, 0, 0.24, -0.04, { ...aluOpts, rot: [-0.12, 0, 0] });
-          // Ultra-slim brushed aluminum rear housing + matte black glass bezel
-          addBox(mg, 1.62, 1.02, 0.055, 0x94a3b8, 0, 0.80, -0.01, aluOpts);
-          addBox(mg, 1.58, 0.98, 0.025, 0x0b0e16, 0, 0.80, 0.024, { roughness: 0.18, metalness: 0.2 });
+          const aluOpts = { roughness: 0.22, metalness: 0.84 };
+          // Sleek tapered anodized aluminum stand + weighted base
+          addBox(mg, 0.52, 0.026, 0.36, 0x94a3b8, 0, 0.013, 0.03, aluOpts);
+          addBox(mg, 0.11, 0.46, 0.026, 0x94a3b8, 0, 0.24, -0.04, { ...aluOpts, rot: [-0.10, 0, 0] });
+          // Ultra-slim space-gray aluminum rear shell + razor-thin obsidian glass bezel
+          addBox(mg, 1.62, 1.00, 0.042, 0x64748b, 0, 0.80, -0.012, aluOpts);
+          addBox(mg, 1.59, 0.97, 0.020, 0x090c14, 0, 0.80, 0.018, { roughness: 0.14, metalness: 0.28 });
+          // Subtle glowing ambient bias-light LED strip behind monitor
+          addBox(mg, 1.46, 0.022, 0.016, glowHex, 0, 1.24, -0.036, { emissive: glowHex, emissiveIntensity: 1.45, castShadow: false });
+          addBox(mg, 1.46, 0.018, 0.016, glowHex, 0, 0.34, -0.036, { emissive: glowHex, emissiveIntensity: 1.15, castShadow: false });
+          // Tiny webcam lens dot + power LED
+          addSphere(mg, 0.011, 0x38bdf8, 0, 1.268, 0.030, { emissive: 0x38bdf8, emissiveIntensity: 0.9, castShadow: false });
+          addSphere(mg, 0.008, 0x4ade80, 0.72, 0.332, 0.030, { emissive: 0x4ade80, emissiveIntensity: 1.2, castShadow: false });
           // Crisp Glowing IPS Retina Display Plane
           const screen = new THREE.Mesh(
-            new THREE.PlaneGeometry(1.50, 0.90),
+            new THREE.PlaneGeometry(1.52, 0.90),
             new THREE.MeshBasicMaterial({ map: screenTexture })
           );
-          screen.position.set(0, 0.80, 0.04);
+          screen.position.set(0, 0.80, 0.032);
           mg.add(screen);
           world.add(mg);
           return mg;
         }
 
-        // Sleek Vertical Portrait Developer Monitor Builder (Monitor ឈរ)
-        function buildVerticalMonitor(x, z, rotY, screenTexture) {
+        // Sleek Vertical Portrait Pro Monitor Builder (Monitor ឈរ + ambient bias backlight)
+        function buildVerticalMonitor(x, z, rotY, screenTexture, glowHex = 0xf43f5e) {
           const mg = new THREE.Group();
           mg.position.set(x, 1.55, z);
           mg.rotation.y = rotY;
-          const aluOpts = { roughness: 0.26, metalness: 0.78 };
+          const aluOpts = { roughness: 0.22, metalness: 0.84 };
           // Compact machined aluminum stand + weighted base
-          addBox(mg, 0.44, 0.032, 0.36, 0x94a3b8, 0, 0.016, 0.03, aluOpts);
-          addBox(mg, 0.12, 0.58, 0.032, 0x94a3b8, 0, 0.30, -0.04, { ...aluOpts, rot: [-0.10, 0, 0] });
-          // Tall portrait brushed aluminum body + matte black glass bezel
-          addBox(mg, 0.80, 1.26, 0.052, 0x94a3b8, 0, 0.84, -0.01, aluOpts);
-          addBox(mg, 0.76, 1.22, 0.024, 0x0b0e16, 0, 0.84, 0.022, { roughness: 0.18, metalness: 0.2 });
+          addBox(mg, 0.42, 0.026, 0.34, 0x94a3b8, 0, 0.013, 0.03, aluOpts);
+          addBox(mg, 0.10, 0.58, 0.026, 0x94a3b8, 0, 0.30, -0.04, { ...aluOpts, rot: [-0.08, 0, 0] });
+          // Tall portrait space-gray aluminum shell + razor-thin obsidian glass bezel
+          addBox(mg, 0.78, 1.24, 0.040, 0x64748b, 0, 0.84, -0.012, aluOpts);
+          addBox(mg, 0.75, 1.21, 0.020, 0x090c14, 0, 0.84, 0.018, { roughness: 0.14, metalness: 0.28 });
+          // Ambient bias-light LED glow strip behind vertical monitor
+          addBox(mg, 0.020, 1.10, 0.016, glowHex, 0.36, 0.84, -0.034, { emissive: glowHex, emissiveIntensity: 1.4, castShadow: false });
+          addBox(mg, 0.66, 0.018, 0.016, 0x38bdf8, 0, 1.42, -0.034, { emissive: 0x38bdf8, emissiveIntensity: 1.25, castShadow: false });
+          // Tiny status LED
+          addSphere(mg, 0.008, 0x4ade80, 0.32, 0.255, 0.030, { emissive: 0x4ade80, emissiveIntensity: 1.2, castShadow: false });
           // Crisp Portrait Display Plane
           const screen = new THREE.Mesh(
             new THREE.PlaneGeometry(0.70, 1.14),
             new THREE.MeshBasicMaterial({ map: screenTexture })
           );
-          screen.position.set(0, 0.84, 0.038);
+          screen.position.set(0, 0.84, 0.032);
           mg.add(screen);
           world.add(mg);
           return mg;
         }
 
-        buildMonitor(-0.84, -1.10, 0.16, studioTex);
-        buildMonitor(0.84, -1.10, -0.16, codeTex);
-        buildVerticalMonitor(1.94, -0.92, -0.22, vertTex);
+        // Balanced Triple-Monitor Pro Setup (ZERO overlap between monitors!)
+        buildMonitor(-0.92, -1.10, 0.14, studioTex, 0x6366f1);
+        buildMonitor(0.76, -1.10, -0.10, codeTex, 0x38bdf8);
+        buildVerticalMonitor(2.04, -0.82, -0.28, vertTex, 0xf43f5e);
 
         // 4. Unified Swivel Rig (Ergonomic Executive Chair + Human Developer locked together as ONE solid unit!)
         const swivelRig = new THREE.Group();
