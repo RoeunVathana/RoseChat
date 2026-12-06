@@ -12010,46 +12010,6 @@
     </main>
   </div>
 
-  <!-- Dynamic RoseChatAI Logo AI Support + Telegram Admin Contact -->
-  <div id="supportWidget" class="support-widget" hidden>
-    <section id="supportPanel" class="support-panel" hidden aria-label="RoseChatAI support assistant">
-      <div class="support-head">
-        <div class="support-title">
-          <span class="support-title-icon" aria-hidden="true">
-            <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" class="support-logo-img" />
-            <span class="support-head-dot"></span>
-          </span>
-          <div class="support-title-stack">
-            <span class="support-title-name">RoseChatAI Support</span>
-            <span class="support-live-status"><span class="support-live-dot"></span>Online &bull; AI &amp; Khmer Help</span>
-          </div>
-        </div>
-        <button id="supportCloseBtn" class="support-close" type="button" aria-label="Close support">&times;</button>
-      </div>
-      <div id="supportSubtitle" class="support-subtitle">Quick topics or ask anything below</div>
-      <div id="supportArticles" class="support-articles" aria-label="Support topics"></div>
-      <div id="supportMessages" class="support-messages" aria-live="polite"></div>
-      <form id="supportForm" class="support-form">
-        <textarea id="supportInput" class="support-input" rows="1" maxlength="4000"
-          placeholder="Ask in English or Khmer..."></textarea>
-        <button id="supportSendBtn" class="support-send" type="submit" aria-label="Ask support">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
-        </button>
-      </form>
-      <a id="supportTelegramLink" class="support-telegram" href="https://t.me/RoeunVathana" target="_blank"
-        rel="noopener noreferrer">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.94 4.66c.29-1.22-.44-1.7-1.24-1.4L2.95 10.1c-1.21.48-1.19 1.16-.21 1.46l4.54 1.42 10.55-6.65c.5-.3.95-.13.58.2l-8.54 7.71-.32 4.71c.47 0 .68-.22.94-.48l2.26-2.2 4.7 3.47c.87.48 1.49.23 1.71-.8l3.08-14.28z"/></svg>
-        <span id="supportTelegramLabel">Telegram Admin Support @RoeunVathana</span>
-      </a>
-    </section>
-    <button id="supportToggleBtn" class="support-toggle" type="button" aria-expanded="false"
-      aria-controls="supportPanel" aria-label="Open RoseChatAI AI support" title="Ask RoseChatAI Support">
-      <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI Support" class="support-toggle-logo" />
-      <span class="support-toggle-online" aria-hidden="true"></span>
-      <span class="support-toggle-badge" aria-hidden="true">?</span>
-    </button>
-  </div>
-
   <!-- Login / Register Modal -->
   <div id="authModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card">
@@ -19862,123 +19822,6 @@ ${S_CLOSE}`;
     });
 
     // ======================================================================
-    // Dynamic AI Support Widget + Telegram Admin Contact
-    // ======================================================================
-    async function initSupportWidget() {
-      const widget = document.getElementById('supportWidget');
-      const panel = document.getElementById('supportPanel');
-      const toggle = document.getElementById('supportToggleBtn');
-      const close = document.getElementById('supportCloseBtn');
-      const subtitle = document.getElementById('supportSubtitle');
-      const articlesEl = document.getElementById('supportArticles');
-      const messagesEl = document.getElementById('supportMessages');
-      const form = document.getElementById('supportForm');
-      const input = document.getElementById('supportInput');
-      const send = document.getElementById('supportSendBtn');
-      const telegram = document.getElementById('supportTelegramLink');
-      const telegramLabel = document.getElementById('supportTelegramLabel');
-      if (!widget || !panel || !toggle || !form || !input) return;
-
-      let config;
-      try {
-        const response = await fetch('/api/support/config');
-        if (!response.ok) throw new Error('Support configuration unavailable.');
-        config = await response.json();
-      } catch {
-        config = {
-          enabled: true,
-          welcome_message: 'Ask any question about RoseChatAI, or contact the Telegram administrator.',
-          telegram: { username: '@RoeunVathana', label: 'Telegram Admin Support', url: 'https://t.me/RoeunVathana' },
-          articles: [],
-        };
-      }
-      if (!config.enabled) return;
-
-      widget.hidden = false;
-      const welcomeTxt = config.welcome_message || 'Ask any question about RoseChatAI, or contact our Telegram admin.';
-      if (subtitle) subtitle.textContent = 'Quick topics or ask anything below';
-      const telegramInfo = config.telegram || {};
-      telegram.href = telegramInfo.url || 'https://t.me/RoeunVathana';
-      telegramLabel.textContent = `${telegramInfo.label || 'Telegram Admin Support'} ${telegramInfo.username || '@RoeunVathana'}`;
-      const supportHistory = [];
-
-      const autoResizeSupportInput = () => {
-        input.style.height = '42px';
-        const next = Math.min(112, Math.max(42, input.scrollHeight));
-        input.style.height = `${next}px`;
-        input.style.overflowY = input.scrollHeight > 112 ? 'auto' : 'hidden';
-      };
-      input.addEventListener('input', autoResizeSupportInput);
-
-      const appendMessage = (role, text) => {
-        const el = document.createElement('div');
-        el.className = `support-message ${role}`;
-        el.textContent = text;
-        messagesEl.appendChild(el);
-        messagesEl.scrollTop = messagesEl.scrollHeight;
-        return el;
-      };
-      appendMessage('assistant', welcomeTxt);
-
-      (config.articles || []).slice(0, 5).forEach((article) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'support-quick';
-        button.textContent = article.title || 'Ask about RoseChatAI';
-        button.addEventListener('click', () => {
-          input.value = article.title || '';
-          input.focus();
-        });
-        articlesEl.appendChild(button);
-      });
-
-      const setOpen = (open) => {
-        panel.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
-        if (open) input.focus();
-      };
-      toggle.addEventListener('click', () => setOpen(panel.hidden));
-      close.addEventListener('click', () => setOpen(false));
-
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const question = input.value.trim();
-        if (!question || send.disabled) return;
-        if (!state.user) {
-          appendMessage('user', question);
-          appendMessage('assistant', 'Please sign in first so I can securely help with your account and app questions.');
-          state.pendingPrompt = question;
-          openAuthModal('login');
-          return;
-        }
-        appendMessage('user', question);
-        input.value = '';
-        autoResizeSupportInput();
-        send.disabled = true;
-        const thinking = appendMessage('assistant', 'Thinking...');
-        try {
-          const result = await apiFetch('/api/support/ask', {
-            method: 'POST',
-            body: JSON.stringify({ question, history: supportHistory.slice(-8) }),
-          });
-          thinking.textContent = result.answer || 'I could not generate an answer right now.';
-          supportHistory.push({ role: 'user', content: question }, { role: 'assistant', content: thinking.textContent });
-        } catch (error) {
-          thinking.textContent = error.message || 'Support is temporarily unavailable. Please use Telegram Admin Support.';
-        } finally {
-          send.disabled = false;
-          input.focus();
-        }
-      });
-      input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
-          event.preventDefault();
-          form.requestSubmit();
-        }
-      });
-    }
-
-    // ======================================================================
     // Live Zero-Data-Loss Update Alert & Safe In-Place Updater
     // ======================================================================
     let appVersionInfo = { current_version: '1.2.3', latest_version: '1.2.3', update_available: false, release_notes: [] };
@@ -20093,7 +19936,6 @@ ${S_CLOSE}`;
     }
 
     async function bootstrap() {
-      initSupportWidget();
       const params = new URLSearchParams(window.location.search);
       let signedInViaGoogle = false;
       try {
