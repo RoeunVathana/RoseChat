@@ -5199,17 +5199,22 @@
        ====================================================================== */
     @media (min-width: 901px) {
       .hero-dive-track > .hero {
-        align-items: center !important;
-        padding: 72px 0 24px !important;
+        top: 68px !important;
+        height: calc(100vh - 68px) !important;
+        min-height: calc(100vh - 68px) !important;
+        align-items: flex-start !important;
+        padding: 14px 0 20px !important;
+        margin-top: 0 !important;
       }
 
       .hero-dive-track .hero-copy {
-        max-width: 456px !important;
-        max-height: calc(100vh - 110px);
+        max-width: 452px !important;
+        max-height: calc(100vh - 104px);
         overflow: hidden;
-        padding: 26px 28px 22px !important;
+        margin-top: 6px !important;
+        padding: 22px 24px 18px !important;
         border-radius: 24px !important;
-        margin-left: clamp(0px, 2vw, 28px);
+        margin-left: clamp(0px, 1.5vw, 24px);
       }
 
       .hero-dive-track .hero-copy .hero-release-pill {
@@ -7648,7 +7653,7 @@
           const desiredX = (targetPitch + hoverY) * freeOrbit;
           world.rotation.y += (desiredY - world.rotation.y) * rotEase;
           world.rotation.x += (desiredX - world.rotation.x) * rotEase;
-          world.position.y = -0.35 + Math.sin(t * 0.9) * 0.04 * freeOrbit;
+          world.position.y = -0.14 + Math.sin(t * 0.9) * 0.04 * freeOrbit;
 
           renderer.render(scene, camera);
 
