@@ -1708,7 +1708,7 @@
     }
 
     html[data-theme="light"] #bg3dCanvas {
-      opacity: 0.62;
+      opacity: 0.78;
     }
 
     .aurora-layer {
@@ -3687,13 +3687,7 @@
       50% { transform: scale(1.4); opacity: 0.55; }
     }
 
-    /* Clean whisper-subtle cosmic backdrop (keeps 3D desk & portal ultra-crisp) */
-    #bg3dCanvas {
-      opacity: 0.42;
-      transition: opacity 280ms ease;
-    }
-
-    /* Clean Obsidian Glass Card around 3D Voxel Desk (melts away cleanly during dive!) */
+    /* Clean Obsidian Glass Card around 3D Developer Workstation (melts away cleanly during dive!) */
     html[data-theme="dark"] .voxel-scene-wrap {
       background: radial-gradient(circle at 50% 42%, rgba(99, 102, 241, 0.14) 0%, rgba(10, 13, 22, 0.86) 72%) !important;
       border: 1px solid rgba(255, 255, 255, 0.09) !important;
@@ -4936,7 +4930,6 @@
           if (voxelScene) voxelScene.classList.remove('is-diving');
           if (monitorPortalBloom) monitorPortalBloom.style.opacity = '0';
           if (monitorWebPortal) { monitorWebPortal.style.opacity = '0'; monitorWebPortal.style.visibility = 'hidden'; monitorWebPortal.classList.remove('is-interactive'); }
-          if (bg3dCanvasEl) bg3dCanvasEl.style.opacity = '0.42';
           return;
         }
 
@@ -4971,10 +4964,6 @@
         if (monitorPortalBloom) {
           monitorPortalBloom.style.opacity = (pBloom * 0.85).toFixed(3);
           monitorPortalBloom.style.transform = `scale(${(0.8 + pBloom * 0.35).toFixed(3)}) translateZ(0)`;
-        }
-        if (bg3dCanvasEl) {
-          const bgAlpha = 0.42 - smoothstep(0.06, 0.52, blend) * 0.34;
-          bg3dCanvasEl.style.opacity = bgAlpha.toFixed(3);
         }
         if (diveScrollCue) {
           const cueAlpha = 1 - smoothstep(0.34, 0.48, blend);
@@ -6039,62 +6028,62 @@
         starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
         starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
         const starMat = new THREE.PointsMaterial({
-          size: 0.56,
+          size: 0.88,
           vertexColors: true,
           transparent: true,
-          opacity: 0.50,
+          opacity: 0.82,
           depthWrite: false,
         });
         const starField = new THREE.Points(starGeo, starMat);
         cosmosGroup.add(starField);
 
-        // 2. Subtle Sapphire & Indigo Architectural 3D TorusKnot (Right)
+        // 2. Luminous Sapphire & Indigo 3D TorusKnot Sculpture (Right)
         const knotGroup = new THREE.Group();
         knotGroup.position.set(27, 6, -14);
         const knotOuter = new THREE.Mesh(
           new THREE.TorusKnotGeometry(14.5, 3.5, 112, 18),
-          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.11 })
+          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.28 })
         );
         const knotInner = new THREE.Mesh(
           new THREE.TorusKnotGeometry(9.6, 2.1, 80, 14),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.09 })
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.24 })
         );
         knotGroup.add(knotOuter, knotInner);
         cosmosGroup.add(knotGroup);
 
-        // 3. Subtle Violet & Sky 3D Orbital Ring System (Left)
+        // 3. Vivid Violet & Sky 3D Orbital Ring System (Left)
         const planetGroup = new THREE.Group();
         planetGroup.position.set(-28, -4, -16);
         const icoMesh = new THREE.Mesh(
           new THREE.IcosahedronGeometry(11.8, 1),
-          new THREE.MeshBasicMaterial({ color: 0x818cf8, wireframe: true, transparent: true, opacity: 0.11 })
+          new THREE.MeshBasicMaterial({ color: 0x7c3aed, wireframe: true, transparent: true, opacity: 0.30 })
         );
         const ringA = new THREE.Mesh(
           new THREE.TorusGeometry(17.5, 0.34, 12, 84),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.14 })
+          new THREE.MeshBasicMaterial({ color: 0x0ea5e9, wireframe: true, transparent: true, opacity: 0.36 })
         );
         ringA.rotation.x = Math.PI * 0.36;
         const ringB = new THREE.Mesh(
           new THREE.TorusGeometry(21.2, 0.24, 10, 96),
-          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.12 })
+          new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.32 })
         );
         ringB.rotation.x = -Math.PI * 0.32;
         ringB.rotation.y = Math.PI * 0.22;
         planetGroup.add(icoMesh, ringA, ringB);
         cosmosGroup.add(planetGroup);
 
-        // 4. Subtle Cyan Crystal (Lower Center)
+        // 4. Crisp Cyan Crystal (Lower Center)
         const dodecaMesh = new THREE.Mesh(
           new THREE.DodecahedronGeometry(9.2, 0),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.10 })
+          new THREE.MeshBasicMaterial({ color: 0x06b6d4, wireframe: true, transparent: true, opacity: 0.26 })
         );
         dodecaMesh.position.set(2, -23, -20);
         cosmosGroup.add(dodecaMesh);
 
-        // 5. Whisper-Soft Floating Orbs
+        // 5. Glowing Indigo & Sky Orbital Helix
         const helixGroup = new THREE.Group();
-        helixGroup.position.set(0, 0, -28);
-        const orbGeo = new THREE.SphereGeometry(0.45, 10, 10);
+        helixGroup.position.set(0, 0, -26);
+        const orbGeo = new THREE.SphereGeometry(0.56, 10, 10);
         const helixOrbs = [];
         for (let i = 0; i < 36; i++) {
           const strand = i % 2;
@@ -6102,9 +6091,9 @@
           const orb = new THREE.Mesh(
             orbGeo,
             new THREE.MeshBasicMaterial({
-              color: strand === 0 ? 0x818cf8 : 0x38bdf8,
+              color: strand === 0 ? 0x6366f1 : 0x0ea5e9,
               transparent: true,
-              opacity: 0.20,
+              opacity: 0.48,
             })
           );
           orb.userData = { step, strand };
@@ -6113,18 +6102,18 @@
         }
         cosmosGroup.add(helixGroup);
 
-        // 6. Subtle Orbiting Glass Shards
+        // 6. Orbiting Indigo & Cyan Gem Shards
         const miniCrystals = [];
-        const octGeo = new THREE.OctahedronGeometry(0.95, 0);
-        const tetGeo = new THREE.TetrahedronGeometry(1.0, 0);
+        const octGeo = new THREE.OctahedronGeometry(1.1, 0);
+        const tetGeo = new THREE.TetrahedronGeometry(1.15, 0);
         for (let i = 0; i < 24; i++) {
           const c = new THREE.Mesh(
             i % 2 === 0 ? octGeo : tetGeo,
             new THREE.MeshBasicMaterial({
-              color: i % 2 === 0 ? 0x6366f1 : 0x38bdf8,
+              color: i % 2 === 0 ? 0x6366f1 : 0x0ea5e9,
               wireframe: true,
               transparent: true,
-              opacity: 0.15,
+              opacity: 0.38,
             })
           );
           const angle = (Math.PI * 2 * i) / 24;
