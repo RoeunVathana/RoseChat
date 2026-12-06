@@ -11277,6 +11277,70 @@
         display: none !important;
       }
     }
+
+    /* Language Picker Frosted Glass & Prestigious Gold Badge Polish */
+    .language-picker {
+      background: linear-gradient(155deg, rgba(20, 25, 44, 0.64) 0%, rgba(12, 16, 29, 0.54) 100%) !important;
+      backdrop-filter: blur(20px) saturate(145%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      border-radius: 18px !important;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .lang-chip {
+      background: rgba(255, 255, 255, 0.045) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      color: #CBD5E1 !important;
+      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease !important;
+    }
+
+    .lang-chip:hover {
+      background: rgba(99, 102, 241, 0.16) !important;
+      border-color: rgba(165, 180, 252, 0.42) !important;
+      color: #FFFFFF !important;
+      transform: translateY(-1px);
+    }
+
+    .lang-chip.active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.30) 0%, rgba(124, 58, 237, 0.26) 100%) !important;
+      border-color: rgba(165, 180, 252, 0.62) !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28) !important;
+    }
+
+    .topbar-right .btn-upgrade-pill,
+    .topbar-right #planBadgeBtn {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(124, 58, 237, 0.18) 100%) !important;
+      border-color: rgba(251, 191, 36, 0.38) !important;
+      color: #FDE68A !important;
+      font-weight: 600 !important;
+    }
+
+    html[data-theme="light"] .language-picker {
+      background: rgba(255, 255, 255, 0.86) !important;
+      border-color: rgba(15, 23, 42, 0.09) !important;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05) !important;
+    }
+
+    html[data-theme="light"] .lang-chip {
+      background: rgba(15, 23, 42, 0.04) !important;
+      border-color: rgba(15, 23, 42, 0.10) !important;
+      color: #334155 !important;
+    }
+
+    html[data-theme="light"] .lang-chip.active {
+      background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%) !important;
+      border-color: transparent !important;
+      color: #FFFFFF !important;
+    }
+
+    html[data-theme="light"] .topbar-right .btn-upgrade-pill,
+    html[data-theme="light"] .topbar-right #planBadgeBtn {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(99, 102, 241, 0.10) 100%) !important;
+      border-color: rgba(217, 119, 6, 0.34) !important;
+      color: #B45309 !important;
+    }
   </style>
   <script>
     if (window.location.search.indexOf('embed=1') !== -1) {
