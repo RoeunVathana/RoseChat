@@ -7506,7 +7506,7 @@
           tmpLook.lerpVectors(lookStart, lookEnd, camPhase);
           camera.position.copy(tmpCamPos);
           camera.lookAt(tmpLook);
-          const nextFov = 34 + camPhase * 12;
+          const nextFov = 43 + camPhase * 3;
           if (Math.abs(camera.fov - nextFov) > 0.05) {
             camera.fov = nextFov;
             camera.updateProjectionMatrix();
