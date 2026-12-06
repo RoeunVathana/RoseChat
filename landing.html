@@ -5202,18 +5202,24 @@
         top: 68px !important;
         height: calc(100vh - 68px) !important;
         min-height: calc(100vh - 68px) !important;
-        align-items: flex-start !important;
-        padding: 14px 0 20px !important;
+        align-items: center !important;
+        padding: 0 0 24px !important;
         margin-top: 0 !important;
       }
 
-      .hero-dive-track .hero-copy {
-        max-width: 452px !important;
-        max-height: calc(100vh - 104px);
-        overflow: hidden;
-        margin-top: 6px !important;
-        padding: 22px 24px 18px !important;
-        border-radius: 24px !important;
+      .hero-dive-track .hero-copy,
+      html[data-theme="light"] .hero-dive-track .hero-copy {
+        max-width: 520px !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin-top: 0 !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border: none !important;
+        box-shadow: none !important;
         margin-left: clamp(0px, 1.5vw, 24px);
       }
 
@@ -5274,33 +5280,16 @@
 
       .hero-dive-track .hero-copy .hero-meta {
         margin-top: 14px !important;
-        padding-top: 12px;
-        border-top: 1px solid rgba(148, 163, 184, 0.16);
-        font-size: 11.8px !important;
-      }
-
-      /* Light mode: soft porcelain glass card with gentle shadow (no harsh white slab) */
-      html[data-theme="light"] .hero-dive-track .hero-copy {
-        background:
-          radial-gradient(300px 160px at 10% 0%, rgba(244, 63, 94, 0.07) 0%, rgba(124, 58, 237, 0.06) 50%, transparent 100%),
-          rgba(255, 255, 255, 0.72) !important;
-        backdrop-filter: blur(20px) saturate(150%) !important;
-        -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
-        border: 1px solid rgba(255, 255, 255, 0.9) !important;
-        box-shadow:
-          0 24px 60px rgba(30, 41, 59, 0.10),
-          0 2px 8px rgba(30, 41, 59, 0.04),
-          inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+        padding-top: 0 !important;
+        border-top: none !important;
+        font-size: 12px !important;
+        gap: 8px !important;
       }
 
       html[data-theme="light"] .hero-dive-track .hero-copy .hero-spec-chip {
         background: rgba(255, 255, 255, 0.85) !important;
-        border-color: rgba(15, 23, 42, 0.08) !important;
+        border-color: rgba(15, 23, 42, 0.10) !important;
         color: #475569 !important;
-      }
-
-      html[data-theme="light"] .hero-dive-track .hero-copy .hero-meta {
-        border-top-color: rgba(15, 23, 42, 0.08);
       }
     }
 
