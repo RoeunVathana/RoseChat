@@ -4041,7 +4041,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "open \"$APP_URL\"\n"
         "LAUNCHER\n"
         "chmod +x \"$APP_DIR/Contents/MacOS/RoseChatAI\"\n"
-        "xattr -dr com.apple.quarantine \"$APP_DIR\" 2>/dev/null || true\n"
+        "# Keep macOS Gatekeeper quarantine intact so downloaded builds are verified before launch.\n"
         "echo '[3/3] RoseChatAI installed successfully to '\"$APP_DIR\"\n"
         "open -a \"$APP_DIR\" || open \"$CLOUD_URL\"\n"
     )
