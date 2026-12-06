@@ -4038,6 +4038,85 @@
       flex: 1;
       min-height: 0;
       background: #060811;
+      overflow: hidden;
+    }
+
+    /* Animated Live Testing Demo Mouse Cursor + Click Ripple Inside Studio Display */
+    .demo-mouse-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 280ms ease;
+    }
+
+    .demo-mouse-layer.active {
+      opacity: 1;
+    }
+
+    .demo-cursor-wrap {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate3d(50%, 50%, 0);
+      transition: transform 780ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .demo-cursor-svg {
+      width: 24px;
+      height: 24px;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 12px rgba(99, 102, 241, 0.65));
+      transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 3px 3px;
+    }
+
+    .demo-cursor-wrap.clicking .demo-cursor-svg {
+      transform: scale(0.82);
+    }
+
+    .demo-cursor-pill {
+      margin-top: 16px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.94) 0%, rgba(124, 58, 237, 0.94) 100%);
+      border: 1px solid rgba(224, 231, 255, 0.45);
+      color: #FFFFFF;
+      font-size: 11.4px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(79, 70, 229, 0.48);
+      letter-spacing: 0.01em;
+    }
+
+    .demo-click-ripple {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 34px;
+      height: 34px;
+      margin-left: -17px;
+      margin-top: -17px;
+      border-radius: 50%;
+      border: 2.5px solid #38BDF8;
+      background: rgba(99, 102, 241, 0.28);
+      opacity: 0;
+      transform: translate3d(-100px, -100px, 0) scale(0.2);
+      pointer-events: none;
+    }
+
+    .demo-click-ripple.pop {
+      animation: demoRipplePop 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes demoRipplePop {
+      0% { opacity: 0.95; transform: translate3d(var(--rx), var(--ry), 0) scale(0.25); }
+      100% { opacity: 0; transform: translate3d(var(--rx), var(--ry), 0) scale(1.9); }
     }
 
     .monitor-portal-iframe {
@@ -4740,6 +4819,7 @@
               </div>
             </div>
             <div class="monitor-portal-actions">
+              <button id="toggleMouseDemoBtn" type="button" class="monitor-portal-btn" title="Play or pause animated interactive mouse walkthrough">&#9654; Auto Mouse Demo</button>
               <button id="exitMonitorPortalBtn" type="button" class="monitor-portal-btn">&#8593; Back to 3D Desk</button>
               <a href="/" class="monitor-portal-btn primary">Open Fullscreen &#8599;</a>
             </div>
@@ -4749,7 +4829,17 @@
               <img src="/nebuladesk-icon.png?v=2" alt="RoseChatAI" style="width:40px;height:40px;border-radius:12px;box-shadow:0 8px 28px rgba(99,102,241,0.45);" />
               <span>Opening RoseChatAI Web Studio...</span>
             </div>
-            <iframe id="monitorWebIframe" class="monitor-portal-iframe" data-src="/" title="RoseChatAI Live Web Application"></iframe>
+            <!-- Live Animated Testing Mouse Cursor Walkthrough Layer -->
+            <div id="demoMouseLayer" class="demo-mouse-layer" aria-hidden="true">
+              <div id="demoClickRipple" class="demo-click-ripple"></div>
+              <div id="demoCursorWrap" class="demo-cursor-wrap">
+                <svg class="demo-cursor-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M4.5 2.8L19.4 11.4L12.6 13.4L9.8 20.1L4.5 2.8Z" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.8" stroke-linejoin="round" />
+                </svg>
+                <span id="demoCursorPill" class="demo-cursor-pill">Live Auto Demo</span>
+              </div>
+            </div>
+            <iframe id="monitorWebIframe" class="monitor-portal-iframe" data-src="/?embed=1" title="RoseChatAI Live Web Application"></iframe>
           </div>
           <div class="monitor-portal-foot">
             <span><strong style="color:#4ADE80;">&#9679;</strong> Real Interactive RoseChatAI Web App inside your Studio Display</span>
@@ -5493,7 +5583,13 @@
           monitorWebPortal.style.visibility = pPortal <= 0.005 ? 'hidden' : 'visible';
           monitorWebPortal.style.opacity = pPortal.toFixed(3);
           monitorWebPortal.style.transform = `translate3d(0, ${portalY.toFixed(1)}px, 0) scale(${portalScale.toFixed(3)})`;
-          monitorWebPortal.classList.toggle('is-interactive', pPortal > 0.88);
+          const nowInteractive = pPortal > 0.88;
+          monitorWebPortal.classList.toggle('is-interactive', nowInteractive);
+          if (nowInteractive && !mouseDemoUserStopped && !mouseDemoRunning && monitorIframeReady) {
+            startMonitorMouseDemo();
+          } else if (!nowInteractive && mouseDemoRunning) {
+            stopMonitorMouseDemo(false);
+          }
         }
         if (diveStageDotBtns.length === 3) {
           const activeIdx = blend < 0.22 ? 0 : (blend < 0.66 ? 1 : 2);
@@ -5511,13 +5607,156 @@
         });
       });
 
+      let monitorIframeReady = false;
+      let mouseDemoRunning = false;
+      let mouseDemoUserStopped = false;
+      let mouseDemoRunToken = 0;
+
+      const demoMouseLayer = document.getElementById('demoMouseLayer');
+      const demoCursorWrap = document.getElementById('demoCursorWrap');
+      const demoCursorPill = document.getElementById('demoCursorPill');
+      const demoClickRipple = document.getElementById('demoClickRipple');
+      const toggleMouseDemoBtn = document.getElementById('toggleMouseDemoBtn');
+
+      function updateDemoBtnUI() {
+        if (!toggleMouseDemoBtn) return;
+        toggleMouseDemoBtn.innerHTML = mouseDemoRunning ? '&#9208; Pause Mouse Demo' : '&#9654; Auto Mouse Demo';
+      }
+
+      function stopMonitorMouseDemo(byUser = false) {
+        mouseDemoRunning = false;
+        mouseDemoRunToken += 1;
+        if (byUser) mouseDemoUserStopped = true;
+        if (demoMouseLayer) demoMouseLayer.classList.remove('active');
+        updateDemoBtnUI();
+      }
+
+      function demoWait(ms, token) {
+        return new Promise((resolve) => {
+          setTimeout(() => resolve(token === mouseDemoRunToken && mouseDemoRunning), ms);
+        });
+      }
+
+      function moveDemoCursor(x, y, label) {
+        if (demoCursorWrap) {
+          demoCursorWrap.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        }
+        if (demoCursorPill && label) {
+          demoCursorPill.textContent = label;
+        }
+      }
+
+      function fireDemoClickFx(x, y) {
+        if (demoCursorWrap) {
+          demoCursorWrap.classList.add('clicking');
+          setTimeout(() => demoCursorWrap.classList.remove('clicking'), 180);
+        }
+        if (demoClickRipple) {
+          demoClickRipple.style.setProperty('--rx', `${x.toFixed(1)}px`);
+          demoClickRipple.style.setProperty('--ry', `${y.toFixed(1)}px`);
+          demoClickRipple.classList.remove('pop');
+          void demoClickRipple.offsetWidth;
+          demoClickRipple.classList.add('pop');
+        }
+      }
+
+      function getIframeTargetCenter(doc, selector, fallbackFrac) {
+        const frameW = (monitorWebIframe && monitorWebIframe.clientWidth) || 960;
+        const frameH = (monitorWebIframe && monitorWebIframe.clientHeight) || 560;
+        try {
+          const el = doc && doc.querySelector(selector);
+          if (el) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 4 && r.height > 4) {
+              return { el, x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
+            }
+          }
+        } catch {
+          // ignore cross-origin or layout fallback
+        }
+        return { el: null, x: frameW * fallbackFrac[0], y: frameH * fallbackFrac[1] };
+      }
+
+      async function startMonitorMouseDemo() {
+        if (mouseDemoRunning || !monitorWebIframe) return;
+        mouseDemoRunning = true;
+        mouseDemoUserStopped = false;
+        const token = ++mouseDemoRunToken;
+        if (demoMouseLayer) demoMouseLayer.classList.add('active');
+        updateDemoBtnUI();
+
+        const demoPrompt = 'Build a modern analytics dashboard & verify with Python tests';
+        const steps = [
+          { sel: '#newChatBtn', fb: [0.10, 0.25], label: '1. Start New Chat', click: true, hold: 950 },
+          { sel: '.mode-pill-btn[data-mode="project"]', fb: [0.54, 0.34], label: '2. Switch to Build Project', click: true, hold: 1100 },
+          { sel: '#messageInput', fb: [0.56, 0.88], label: '3. Type prompt live...', click: true, typeText: demoPrompt, hold: 1200 },
+          { sel: '#navAgentsBtn', fb: [0.10, 0.31], label: '4. Open Autonomous AI Agents', click: true, hold: 1850 },
+          { sel: '#navImagesBtn', fb: [0.10, 0.45], label: '5. Preview FLUX.1 HD Images', click: true, hold: 1850 },
+          { sel: '#navVideosBtn', fb: [0.10, 0.50], label: '6. Preview 60fps AI Videos', click: true, hold: 1850 },
+        ];
+
+        while (mouseDemoRunning && token === mouseDemoRunToken) {
+          let doc = null;
+          try { doc = monitorWebIframe.contentDocument; } catch { doc = null; }
+          for (const st of steps) {
+            if (!mouseDemoRunning || token !== mouseDemoRunToken) return;
+            const tgt = getIframeTargetCenter(doc, st.sel, st.fb);
+            moveDemoCursor(tgt.x, tgt.y, st.label);
+            if (!(await demoWait(860, token))) return;
+            if (st.click) {
+              fireDemoClickFx(tgt.x, tgt.y);
+              try {
+                if (tgt.el) tgt.el.click();
+              } catch { /* ignore */ }
+            }
+            if (st.typeText && tgt.el) {
+              try {
+                tgt.el.value = '';
+                tgt.el.dispatchEvent(new Event('input', { bubbles: true }));
+                for (let ci = 1; ci <= st.typeText.length; ci++) {
+                  if (!mouseDemoRunning || token !== mouseDemoRunToken) return;
+                  tgt.el.value = st.typeText.slice(0, ci);
+                  tgt.el.dispatchEvent(new Event('input', { bubbles: true }));
+                  if (!(await demoWait(38, token))) return;
+                }
+              } catch { /* ignore */ }
+            }
+            if (!(await demoWait(st.hold || 1200, token))) return;
+          }
+        }
+      }
+
+      if (toggleMouseDemoBtn) {
+        toggleMouseDemoBtn.addEventListener('click', () => {
+          if (mouseDemoRunning) {
+            stopMonitorMouseDemo(true);
+          } else {
+            ensureMonitorIframeLoaded();
+            startMonitorMouseDemo();
+          }
+        });
+      }
+
       function ensureMonitorIframeLoaded() {
         if (monitorIframeLoaded || !monitorWebIframe) return;
         const targetSrc = monitorWebIframe.getAttribute('data-src');
         if (!targetSrc) return;
         monitorIframeLoaded = true;
         monitorWebIframe.addEventListener('load', () => {
+          monitorIframeReady = true;
           if (monitorPortalLoader) monitorPortalLoader.classList.add('hidden');
+          // Pause auto mouse demo immediately if real user clicks inside the live studio!
+          try {
+            const idoc = monitorWebIframe.contentDocument;
+            if (idoc) {
+              idoc.addEventListener('pointerdown', (ev) => {
+                if (ev.isTrusted && mouseDemoRunning) stopMonitorMouseDemo(true);
+              }, { passive: true });
+            }
+          } catch { /* ignore */ }
+          if (monitorWebPortal && monitorWebPortal.classList.contains('is-interactive') && !mouseDemoUserStopped) {
+            startMonitorMouseDemo();
+          }
         }, { once: true });
         monitorWebIframe.src = targetSrc;
       }

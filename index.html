@@ -10212,11 +10212,21 @@
       background: #0F172A !important;
     }
 
+    html.is-embedded-preview #supportWidget,
+    html.is-embedded-preview .support-widget {
+      display: none !important;
+    }
+
     html[data-theme="light"] .markdown-body a,
     html[data-theme="light"] .markdown-body li::marker {
       color: #4F46E5 !important;
     }
   </style>
+  <script>
+    if (window.location.search.indexOf('embed=1') !== -1) {
+      document.documentElement.classList.add('is-embedded-preview');
+    }
+  </script>
 </head>
 
 <body>
