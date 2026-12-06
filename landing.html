@@ -4773,17 +4773,27 @@
     }
 
     .tour-code-box {
-      padding: 12px 13px;
-      border-radius: 12px;
-      background: rgba(15, 20, 34, 0.92);
-      border: 1px solid rgba(129, 140, 248, 0.24);
+      padding: 13px 15px;
+      border-radius: 13px;
+      background: #0A0E1B;
+      border: 1px solid rgba(129, 140, 248, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
       font-family: 'JetBrains Mono', Consolas, monospace;
       font-size: 11.4px;
-      line-height: 1.55;
+      line-height: 1.68;
       color: #E2E8F0;
-      white-space: pre-wrap;
+      white-space: pre;
       overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(129, 140, 248, 0.28) transparent;
     }
+
+    .tour-code-box .ck { color: #C084FC; font-weight: 600; }
+    .tour-code-box .cf { color: #60A5FA; }
+    .tour-code-box .cs { color: #4ADE80; }
+    .tour-code-box .cn { color: #FBBF24; }
+    .tour-code-box .cd { color: #F87171; }
+    .tour-code-box .cm { color: #64748B; font-style: italic; }
 
     .tour-term-row {
       padding: 8px 10px;
@@ -8870,10 +8880,11 @@
               <div style="font-size:12.6px;opacity:0.82;line-height:1.55;margin-bottom:12px;">
                 Smart Universal &amp; Staff TDD Coder agents plan milestones, run up to 3 sandboxed tools concurrently via <code>asyncio.gather</code>, and stream verified Markdown reports live via <code>final_delta</code>.
               </div>
-              <div class="tour-code-box">plan = ["Diagnose bug", "Run Python &amp; SQL tests", "Stream report"]
-py_out, sql_out = await asyncio.gather(
-    run_python("assert calc_discount(100, 15) == 85.0"),
-    run_sql("SELECT COUNT(*) FROM orders WHERE discount > 0;")
+              <div class="tour-code-box"><span class="cm"># Parallel sandbox verification</span>
+plan = [<span class="cs">"Diagnose"</span>, <span class="cs">"Py + SQL"</span>, <span class="cs">"Report"</span>]
+py_out, sql_out = <span class="ck">await</span> asyncio.<span class="cf">gather</span>(
+  <span class="cf">run_python</span>(<span class="cs">"assert discount(100, 15) == 85"</span>),
+  <span class="cf">run_sql</span>(<span class="cs">"SELECT COUNT(*) FROM orders;"</span>)
 )</div>
             </div>
             <div class="tour-footer-row">
@@ -8899,11 +8910,11 @@ py_out, sql_out = await asyncio.gather(
               <div style="font-size:12.6px;opacity:0.82;line-height:1.55;margin-bottom:12px;">
                 Paste buggy Python, JavaScript, TypeScript, SQL, or HTML — RoseChatAI runs deterministic AST &amp; live sandbox checks, heals errors across 3 passes, and generates unit tests in 1 click.
               </div>
-              <div class="tour-code-box">- def greet(name)
-+ def greet(name: str) -> str:
-      return f"Hello, {name}!"
+              <div class="tour-code-box"><span class="cd">- def greet(name)</span>
+<span class="cs">+ def greet(name: str) -&gt; str:</span>
+    <span class="ck">return</span> <span class="cs">f"Hello, {name}!"</span>
 
-assert greet("RoseChatAI") == "Hello, RoseChatAI!"</div>
+<span class="ck">assert</span> <span class="cf">greet</span>(<span class="cs">"RoseChatAI"</span>) == <span class="cs">"Hello, RoseChatAI!"</span></div>
             </div>
             <div class="tour-footer-row">
               <span>✓ Apply Fix • 🧪 Gen Tests • ZIP Export</span>
@@ -8928,9 +8939,10 @@ assert greet("RoseChatAI") == "Hello, RoseChatAI!"</div>
               <div style="font-size:12.6px;opacity:0.82;line-height:1.7;margin-bottom:12px;">
                 Ask naturally in Khmer or mixed Khmer/English. RoseChatAI reasons cleanly in English, verifies facts/code, and translates back into natural Cambodian Khmer with zero Thai script leakage.
               </div>
-              <div class="tour-code-box">User: តើ FastAPI ជាអ្វី? សូមពន្យល់ខ្លីៗ។
-AI:   FastAPI គឺជា Framework ទំនើប និងលឿនសម្រាប់បង្កើត API
-      ដោយប្រើភាសា Python ជាមួយប្រព័ន្ធ Type Hints ស្វ័យប្រវត្តិ។</div>
+              <div class="tour-code-box"><span class="cf">User:</span> តើ FastAPI ជាអ្វី? សូមពន្យល់ខ្លីៗ។
+<span class="cs">AI:</span>   FastAPI គឺជា Framework ទំនើប និងលឿន
+      សម្រាប់បង្កើត API ដោយប្រើ Python
+      ជាមួយ Type Hints ស្វ័យប្រវត្តិ។</div>
             </div>
             <div class="tour-footer-row">
               <span>Kantumruy Pro • Multi-Turn Khmer Memory</span>
@@ -8955,9 +8967,9 @@ AI:   FastAPI គឺជា Framework ទំនើប និងលឿនសម្
               <div style="font-size:12.6px;opacity:0.82;line-height:1.55;margin-bottom:12px;">
                 Equations, mortgages, compound interest, descriptive stats, combinatorics, primes, and calendar math are computed deterministically in Python before answering — paired with deep live web reading.
               </div>
-              <div class="tour-code-box">Prompt: Monthly payment on $250,000 mortgage at 6.5% (30 yr)?
-Verified Exact Result: $1,580.17 / month
-Total Interest: $318,861.22  (anchored directly to LLM)</div>
+              <div class="tour-code-box"><span class="cf">Prompt:</span>  $250,000 mortgage @ <span class="cn">6.5%</span> (30 yr)?
+<span class="cs">Exact:</span>   <span class="cn">$1,580.17</span> / month  <span class="cm"># Python verified</span>
+<span class="ck">Total:</span>   <span class="cn">$318,861.22</span> interest</div>
             </div>
             <div class="tour-footer-row">
               <span>2-Pass Think &amp; Verify • 16K Local Context</span>
@@ -8982,9 +8994,9 @@ Total Interest: $318,861.22  (anchored directly to LLM)</div>
               <div style="font-size:12.6px;opacity:0.82;line-height:1.55;margin-bottom:12px;">
                 Generate photorealistic, anime, 3D, or architectural artwork with up to 4x variations &amp; negative prompts, or direct 60fps multi-scene AI Cinema videos with volumetric FX &amp; color grading.
               </div>
-              <div class="tour-code-box">Image Studio:  Ratio 16:9 HD • Photorealistic • 4x Variations
-Video Studio:  60fps Cinema • 6 Scenes (~20s) • Neon Rain FX
-Export:        10 Mbps WebM / MP4 + Permanent Library Gallery</div>
+              <div class="tour-code-box"><span class="cf">Image:</span>  <span class="cn">16:9 HD</span> • Photorealistic • <span class="cs">4x Variations</span>
+<span class="ck">Video:</span>  <span class="cn">60fps</span> Cinema • 6 Scenes • Neon Rain FX
+<span class="cs">Export:</span> <span class="cn">10 Mbps</span> WebM/MP4 + Library Gallery</div>
             </div>
             <div class="tour-footer-row">
               <span>English or Khmer Prompts • Built-In Library</span>
@@ -9009,9 +9021,9 @@ Export:        10 Mbps WebM / MP4 + Permanent Library Gallery</div>
               <div style="font-size:12.6px;opacity:0.82;line-height:1.55;margin-bottom:12px;">
                 Every chat, notebook, and agent mission stays organized in PostgreSQL with cross-chat memory search, instant JWT session revocation, SSRF protection, and 120fps Obsidian Pearl &amp; Light themes.
               </div>
-              <div class="tour-code-box">Session:   PostgreSQL persistent + cross-chat memory
-Security:  bcrypt/JWT + OWASP headers + SSRF redirect guard
-Desktop:   RoseChatAI_1.2.3_x64-setup.exe (3-sec install)</div>
+              <div class="tour-code-box"><span class="cf">Session:</span>  PostgreSQL + cross-chat memory
+<span class="ck">Security:</span> bcrypt/JWT + OWASP + SSRF guard
+<span class="cs">Desktop:</span>  RoseChatAI_1.2.3 (<span class="cn">3-sec</span> install)</div>
             </div>
             <div class="tour-footer-row">
               <span>Zero-Data-Loss Upgrades • Local or Cloud</span>
