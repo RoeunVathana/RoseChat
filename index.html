@@ -10303,17 +10303,12 @@
         </div>
 
         <div class="topbar-right">
-          <span id="activeModeBadge" class="mode-badge">Project Builder • Auto</span>
           <button id="openPlansTopBtn" class="btn-upgrade-pill" title="View plans & manage usage">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
             </svg>
             <span id="topbarPlanLabel">Plus</span>
           </button>
-          <div class="model-pill" title="Active AI Model">
-            <span class="model-dot"></span>
-            <span id="modelNameLabel">AI Ready</span>
-          </div>
           <button id="openDesktopInstallTopBtn" type="button" class="btn-desktop-pill"
             title="Install RoseChatAI Desktop App for Windows">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
@@ -12065,11 +12060,13 @@
       function syncModeAndLanguageUI() {
         const meta = MODE_META[state.mode] || MODE_META.chat;
 
-        // Topbar mode pill
-        els.activeModeBadge.textContent =
-          state.language !== 'Auto' && state.mode !== 'chat'
-            ? `${meta.label} • ${state.language}`
-            : meta.label;
+        // Topbar mode pill (if present)
+        if (els.activeModeBadge) {
+          els.activeModeBadge.textContent =
+            state.language !== 'Auto' && state.mode !== 'chat'
+              ? `${meta.label} • ${state.language}`
+              : meta.label;
+        }
 
         // Welcome tabs & composer mini buttons
         document.querySelectorAll('.mode-pill-btn').forEach((btn) => {
@@ -12250,7 +12247,7 @@
           const data = await fetch('/api/models').then((r) => r.json());
           if (data && Array.isArray(data.profiles)) {
             state.modelCatalog = data;
-            if (data.active_model) {
+            if (data.active_model && els.modelNameLabel) {
               els.modelNameLabel.textContent = data.active_model;
             }
             syncThinkingEffortUI();
@@ -18777,7 +18774,7 @@ ${S_CLOSE}`;
 
       try {
         const health = await fetch('/api/health').then((r) => r.json());
-        if (health.model) {
+        if (health.model && els.modelNameLabel) {
           els.modelNameLabel.textContent = health.model;
         }
       } catch {
@@ -18788,7 +18785,7 @@ ${S_CLOSE}`;
         try {
           const me = await apiFetch('/api/me');
           state.user = me.user;
-          if (me.model) {
+          if (me.model && els.modelNameLabel) {
             els.modelNameLabel.textContent = me.model;
           }
           if (me.usage) {
