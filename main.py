@@ -1158,10 +1158,10 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
         except Exception:
             pass
 
-    fact_m = re.search(r"(?:factorial\s+(?:of\s+)?(\d{1,3})|\b(\d{1,2})!)", low)
+    fact_m = re.search(r"(?:factorial\s+(?:of\s+)?(\d{1,3})|\b(\d{1,3})\s+factorial\b|\b(\d{1,2})!)", low)
     if fact_m:
         try:
-            fv = int(fact_m.group(1) or fact_m.group(2))
+            fv = int(fact_m.group(1) or fact_m.group(2) or fact_m.group(3))
             if 0 <= fv <= 100:
                 _add(f"{fv}! = {math.factorial(fv):,}")
         except Exception:
@@ -1170,7 +1170,7 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
     gcd_m = re.search(r"\b(gcd|lcm)\s*(?:of\s*)?\(?\s*(\d{1,12})\s*(?:,|and)\s*(\d{1,12})\s*\)?", low)
     if gcd_m:
         try:
-            op_g, ga, gb = gcd_m.group(1), int(gcd_m.group(2)), int(gcd_m.group(3))
+            ga, gb = int(gcd_m.group(2)), int(gcd_m.group(3))
             if ga > 0 and gb > 0:
                 g_val = math.gcd(ga, gb)
                 l_val = math.lcm(ga, gb)
@@ -1237,6 +1237,10 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
     for m in expr_pattern.finditer(text):
         raw_expr = m.group(1).strip()
         if len(raw_expr) < 3 or re.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}", raw_expr):
+            continue
+        # Do not extract arithmetic fragments from an already-solved equation.
+        # For example, `2*x^2 + 3*x + 1 = 0` must not also produce `2 + 3 = 5`.
+        if "=" in text and re.search(r"\bx\b", text, re.IGNORECASE):
             continue
         val = _safe_eval_math_ast(raw_expr)
         if val is not None:
