@@ -10221,6 +10221,275 @@
     html[data-theme="light"] .markdown-body li::marker {
       color: #4F46E5 !important;
     }
+
+    /* ======================================================================
+       COMPREHENSIVE MULTI-DEVICE RESPONSIVE SYSTEM (Laptop, Tablet, Mobile)
+       ====================================================================== */
+    html,
+    body {
+      overflow-x: clip;
+      max-width: 100%;
+    }
+
+    .app-shell {
+      height: 100vh;
+      height: 100dvh;
+      max-width: 100vw;
+    }
+
+    .media-hero-glow,
+    .studio-composer-box,
+    .agent-final-card,
+    .agent-step-card,
+    .code-block-wrapper {
+      max-width: 100%;
+    }
+
+    /* Compact Laptop & Tablet Landscape (<= 1120px) */
+    @media (max-width: 1120px) {
+      .media-hero-glow {
+        padding: 16px 14px 20px;
+      }
+
+      .studio-selectors-row.cols-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .image-templates-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .img-tpl-card {
+        height: 148px;
+      }
+    }
+
+    /* Tablet Portrait & iPad (<= 860px) */
+    @media (max-width: 860px) {
+      .topbar {
+        height: 54px !important;
+        padding: 0 12px !important;
+        gap: 8px !important;
+      }
+
+      .topbar-right {
+        gap: 6px !important;
+      }
+
+      .studio-selectors-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .video-templates-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .agent-tool-toggle-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .agent-final-card {
+        padding: 20px 18px;
+        border-radius: 18px;
+      }
+
+      .code-block-header {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
+      }
+    }
+
+    /* Mobile Phones (<= 640px) */
+    @media (max-width: 640px) {
+      .topbar {
+        height: 52px !important;
+        padding: 0 10px !important;
+      }
+
+      .topbar-title {
+        font-size: 14px;
+        max-width: 130px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .topbar-right .btn-desktop-pill span {
+        display: none;
+      }
+
+      .topbar-right .btn-upgrade-pill,
+      .topbar-right .btn-desktop-pill {
+        padding: 0 9px !important;
+        height: 30px !important;
+        font-size: 11.5px !important;
+      }
+
+      /* Prevent iOS Safari input auto-zoom */
+      #messageInput,
+      .studio-composer-box textarea,
+      .studio-neg-input,
+      .agent-followup-input,
+      #agentGoalInput {
+        font-size: 16px !important;
+      }
+
+      .composer-pill {
+        border-radius: 18px !important;
+        padding: 10px 12px !important;
+      }
+
+      .media-hero-glow {
+        padding: 10px 4px 18px;
+      }
+
+      .hub-center-title.studio-gradient-title {
+        font-size: 24px;
+      }
+
+      .hub-center-sub {
+        font-size: 13px;
+        padding: 0 6px;
+      }
+
+      .studio-composer-box {
+        padding: 14px 14px 12px;
+        border-radius: 18px;
+        margin-bottom: 18px;
+      }
+
+      .studio-composer-row {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .studio-selectors-row,
+      .studio-selectors-row.cols-4 {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .studio-section-caption {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+      }
+
+      .image-templates-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .img-tpl-card {
+        height: 128px;
+        border-radius: 14px;
+        padding: 10px;
+      }
+
+      .video-filter-bar {
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .video-filter-bar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .video-filter-pill {
+        flex-shrink: 0;
+        height: 32px;
+        padding: 0 13px;
+        font-size: 12.2px;
+      }
+
+      .video-templates-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .vid-tpl-card {
+        height: 118px;
+        border-radius: 14px;
+        padding: 10px 11px;
+      }
+
+      /* AI Agent Studio Mobile Polish */
+      .agent-step-card {
+        padding: 12px 14px;
+        border-radius: 14px;
+      }
+
+      .agent-step-head {
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 12.5px;
+      }
+
+      .agent-final-card {
+        padding: 16px 14px;
+        border-radius: 16px;
+      }
+
+      .agent-report-actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .agent-followup-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .agent-followup-bar .btn-primary-small {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .message-row.user .message-bubble,
+      .message-row.assistant .message-bubble {
+        max-width: 100% !important;
+        padding: 12px 14px !important;
+      }
+
+      .modal-card {
+        width: calc(100vw - 20px) !important;
+        max-height: 90dvh !important;
+        border-radius: 18px !important;
+      }
+    }
+
+    /* Extra-Compact Phones (<= 400px) */
+    @media (max-width: 400px) {
+      .video-templates-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar-right .btn-upgrade-pill {
+        display: none !important;
+      }
+
+      .topbar-title {
+        max-width: 100px;
+      }
+    }
+
+    /* Touch-friendly tap target comfort on touch screens */
+    @media (pointer: coarse) {
+      .sidebar-nav-item,
+      .studio-select,
+      .video-filter-pill,
+      .mode-pill-btn {
+        min-height: 40px;
+      }
+    }
   </style>
   <script>
     if (window.location.search.indexOf('embed=1') !== -1) {

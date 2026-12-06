@@ -4504,6 +4504,278 @@
       flex-shrink: 0;
     }
 
+    /* ======================================================================
+       COMPLETE RESPONSIVE POLISH (Small Laptops, Tablets, Phones & Touch)
+       ====================================================================== */
+    html,
+    body {
+      overflow-x: clip;
+      max-width: 100%;
+    }
+
+    img,
+    svg,
+    canvas,
+    iframe {
+      max-width: 100%;
+    }
+
+    /* Compact Laptops (901px - 1220px): prevent Hero Copy / Monitor chrome crowding */
+    @media (min-width: 901px) and (max-width: 1220px) {
+      .hero-dive-track .hero-copy {
+        max-width: 430px;
+        padding: 20px 22px;
+      }
+
+      .hero-title {
+        font-size: clamp(34px, 4vw, 46px);
+      }
+
+      .monitor-web-portal {
+        inset: 64px 22px 12px;
+      }
+
+      .monitor-hw-chassis {
+        padding: 10px 10px 12px;
+        border-radius: 20px;
+      }
+
+      .monitor-portal-url {
+        max-width: 190px;
+      }
+    }
+
+    /* Tablet & Mobile (<= 900px): Clean stacked hero, touch-scrollable 3D desk, zero overflow */
+    @media (max-width: 900px) {
+      .hero-dive-track {
+        min-height: auto !important;
+      }
+
+      .hero-dive-track > .hero {
+        position: relative !important;
+        height: auto !important;
+        min-height: auto !important;
+        padding: 28px 0 42px !important;
+        overflow: visible !important;
+      }
+
+      .hero-grid {
+        grid-template-columns: 1fr !important;
+        gap: 24px !important;
+      }
+
+      .hero-copy {
+        max-width: 100% !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        pointer-events: auto !important;
+      }
+
+      .hero-stage {
+        position: relative !important;
+        min-height: auto !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+      }
+
+      .voxel-scene-wrap {
+        max-width: 100% !important;
+        border-radius: 20px !important;
+        overflow: hidden !important;
+      }
+
+      .voxel-3d-canvas {
+        width: 100% !important;
+        height: clamp(270px, 56vw, 410px) !important;
+        touch-action: pan-y;
+      }
+
+      /* Tablet 2-col feature tour tabs */
+      .tour-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .tour-item {
+        padding: 12px 14px;
+      }
+
+      .tour-win-grid {
+        grid-template-columns: 1fr !important;
+        min-height: auto !important;
+      }
+
+      .tour-win-side {
+        display: none !important;
+      }
+
+      .tour-win-main {
+        border-right: none !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .five-steps-grid,
+      .split-showcase {
+        grid-template-columns: 1fr !important;
+        gap: 24px !important;
+      }
+    }
+
+    /* Mobile Phones (<= 640px): Crisp single-column rhythm & touch-first sizing */
+    @media (max-width: 640px) {
+      .container {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+      }
+
+      .hero-title {
+        font-size: clamp(30px, 8.6vw, 40px) !important;
+        line-height: 1.1 !important;
+      }
+
+      .hero-subtitle {
+        font-size: 14.5px !important;
+        margin-bottom: 20px !important;
+      }
+
+      .hero-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .hero-actions .btn-blue-pill,
+      .hero-actions .btn-outline-pill {
+        width: 100%;
+        justify-content: center;
+        height: 46px !important;
+      }
+
+      .hero-install-specs {
+        gap: 6px;
+      }
+
+      .hero-spec-chip {
+        font-size: 11px;
+        padding: 4px 9px;
+      }
+
+      .section-title {
+        font-size: clamp(24px, 7vw, 32px) !important;
+      }
+
+      .section-lead {
+        font-size: 14.5px !important;
+      }
+
+      /* Compact horizontal scrollable Tour Tabs on phones so the live preview stays right in view! */
+      .tour-list {
+        display: flex !important;
+        flex-direction: row !important;
+        overflow-x: auto;
+        gap: 10px;
+        padding-bottom: 6px;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .tour-list::-webkit-scrollbar {
+        display: none;
+      }
+
+      .tour-item {
+        flex: 0 0 82%;
+        scroll-snap-align: start;
+        padding: 13px 14px;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+      }
+
+      .tour-win-bar {
+        height: auto;
+        min-height: 40px;
+        padding: 8px 12px;
+        flex-wrap: wrap;
+        font-size: 11.2px;
+      }
+
+      .tour-win-main,
+      .tour-win-term {
+        padding: 14px 13px;
+      }
+
+      .tour-code-box {
+        font-size: 10.6px;
+        padding: 10px;
+      }
+
+      .tp-pill-row {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        justify-content: flex-start !important;
+        scrollbar-width: none;
+      }
+
+      .tp-pill-row::-webkit-scrollbar {
+        display: none;
+      }
+
+      .tp-theme-btn {
+        flex-shrink: 0;
+      }
+
+      .ai-specs-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        margin: 22px 0 16px !important;
+      }
+
+      .ai-kpi-card {
+        padding: 14px 13px !important;
+      }
+
+      .ai-pillar-card {
+        padding: 16px 15px !important;
+      }
+
+      .cta-download-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .cta-download-row .btn-blue-pill,
+      .cta-download-row .btn-outline-pill {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .floating-bottom-bar {
+        left: 10px !important;
+        right: 74px !important;
+        transform: translateY(120px) !important;
+        width: auto !important;
+        padding: 8px 10px !important;
+        gap: 8px !important;
+      }
+
+      .floating-bottom-bar.visible {
+        transform: translateY(0) !important;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .ai-specs-kpis {
+        grid-template-columns: 1fr !important;
+      }
+
+      .tour-item {
+        flex: 0 0 88%;
+      }
+    }
+
     /* Respect OS Reduced Motion smoothly */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
