@@ -10820,6 +10820,329 @@
         min-height: 40px;
       }
     }
+
+    /* ======================================================================
+       FLAGSHIP STUDIO UI POLISH — SEAMLESS AURORA, FROSTED GLASS & LUXURY CARDS
+       ====================================================================== */
+    /* 1. Translucent Frosted Topbar & Sidebar (Aurora breathes seamlessly edge-to-edge) */
+    .topbar {
+      background: rgba(9, 11, 20, 0.48) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.065) !important;
+      backdrop-filter: blur(22px) saturate(150%) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+    }
+
+    .sidebar {
+      background: rgba(10, 13, 24, 0.68) !important;
+      backdrop-filter: blur(28px) saturate(155%) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(155%) !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+
+    /* Fix BETA / PRO badge clipping & crisp pill alignment */
+    .sidebar-mode-tab {
+      height: 34px !important;
+      line-height: 1 !important;
+      padding: 0 10px !important;
+      overflow: visible !important;
+    }
+
+    .beta-badge {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      line-height: 1 !important;
+      padding: 3px 6px !important;
+      font-size: 9px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.05em !important;
+      border-radius: 6px !important;
+      background: rgba(129, 140, 248, 0.16) !important;
+      border: 1px solid rgba(165, 180, 252, 0.26) !important;
+      color: #C7D2FE !important;
+      flex-shrink: 0 !important;
+    }
+
+    .btn-auth-sidebar {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(124, 58, 237, 0.14) 100%) !important;
+      border: 1px solid rgba(165, 180, 252, 0.30) !important;
+      box-shadow: 0 6px 20px rgba(79, 70, 229, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+    }
+
+    .btn-auth-sidebar:hover {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.28) 0%, rgba(124, 58, 237, 0.26) 100%) !important;
+      border-color: rgba(196, 181, 253, 0.55) !important;
+      box-shadow: 0 10px 26px rgba(99, 102, 241, 0.30) !important;
+      transform: translateY(-1px);
+    }
+
+    /* 2. Hero Welcome Medallion, Pearlescent Title & Glass Mode Switcher */
+    .welcome-logo {
+      width: 60px !important;
+      height: 60px !important;
+      border-radius: 18px !important;
+      overflow: hidden !important;
+      border: 1px solid rgba(255, 255, 255, 0.18) !important;
+      box-shadow:
+        0 14px 36px rgba(99, 102, 241, 0.34),
+        0 0 42px rgba(244, 63, 94, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    }
+
+    .welcome-title {
+      font-size: clamp(26px, 2.75vw, 35px) !important;
+      font-weight: 800 !important;
+      letter-spacing: -0.036em !important;
+      line-height: 1.15 !important;
+      background: linear-gradient(180deg, #FFFFFF 0%, #D9E2F8 100%) !important;
+      -webkit-background-clip: text !important;
+      background-clip: text !important;
+      -webkit-text-fill-color: transparent !important;
+    }
+
+    .welcome-subtitle {
+      color: #A8B5CD !important;
+      font-size: 14px !important;
+      line-height: 1.55 !important;
+      max-width: 540px !important;
+    }
+
+    .mode-switcher {
+      background: rgba(15, 19, 34, 0.64) !important;
+      backdrop-filter: blur(20px) saturate(145%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      border-radius: 16px !important;
+      padding: 4px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .mode-pill-btn {
+      color: #B4C0D6 !important;
+      border-radius: 12px !important;
+      padding: 8px 15px !important;
+    }
+
+    .mode-pill-btn:hover:not(.active) {
+      color: #FFFFFF !important;
+      background: rgba(255, 255, 255, 0.06) !important;
+    }
+
+    .mode-pill-btn.active {
+      background: linear-gradient(180deg, #FFFFFF 0%, #EEF2FF 100%) !important;
+      color: #0B1020 !important;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.30), 0 0 16px rgba(255, 255, 255, 0.14) !important;
+    }
+
+    /* 3. Flagship Frosted Obsidian Glass Starter Cards (Harmonized Indigo-Violet Accents) */
+    .starter-card {
+      background: linear-gradient(155deg, rgba(22, 27, 46, 0.66) 0%, rgba(13, 17, 30, 0.56) 100%) !important;
+      backdrop-filter: blur(20px) saturate(145%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.095) !important;
+      border-radius: 18px !important;
+      padding: 18px 20px !important;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .starter-card:hover {
+      background: linear-gradient(155deg, rgba(28, 35, 60, 0.78) 0%, rgba(17, 22, 40, 0.68) 100%) !important;
+      border-color: rgba(165, 180, 252, 0.44) !important;
+      transform: translate3d(0, -3px, 0) !important;
+      box-shadow:
+        0 20px 42px rgba(0, 0, 0, 0.40),
+        0 0 26px rgba(99, 102, 241, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+    }
+
+    .starter-card-icon {
+      width: 34px !important;
+      height: 34px !important;
+      border-radius: 10px !important;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.20) 0%, rgba(168, 85, 247, 0.14) 100%) !important;
+      border: 1px solid rgba(165, 180, 252, 0.28) !important;
+      color: #C7D2FE !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    }
+
+    .starter-card:hover .starter-card-icon {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.34) 0%, rgba(168, 85, 247, 0.26) 100%) !important;
+      border-color: rgba(196, 181, 253, 0.55) !important;
+      color: #FFFFFF !important;
+    }
+
+    .starter-card-tag {
+      background: rgba(99, 102, 241, 0.16) !important;
+      border: 1px solid rgba(129, 140, 248, 0.30) !important;
+      color: #C7D2FE !important;
+      font-weight: 600 !important;
+      padding: 3px 9px !important;
+    }
+
+    .starter-card-title {
+      font-size: 14.5px !important;
+      font-weight: 700 !important;
+      color: #F8FAFC !important;
+      letter-spacing: -0.015em !important;
+    }
+
+    .starter-card-desc {
+      font-size: 13px !important;
+      color: #A8B5CD !important;
+      line-height: 1.5 !important;
+    }
+
+    /* 4. Seamless Feathered Composer Dock (Removes Hard Solid Black Bottom Bar!) */
+    .composer-dock {
+      background: linear-gradient(180deg, rgba(9, 11, 18, 0) 0%, rgba(9, 11, 18, 0.56) 36%, rgba(9, 11, 18, 0.90) 100%) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border-top: none !important;
+      padding-top: 16px !important;
+    }
+
+    .quick-action-chip {
+      height: 32px !important;
+      padding: 0 12px !important;
+      border-radius: 999px !important;
+      background: rgba(17, 21, 36, 0.68) !important;
+      backdrop-filter: blur(16px) !important;
+      -webkit-backdrop-filter: blur(16px) !important;
+      border: 1px solid rgba(255, 255, 255, 0.095) !important;
+      color: #CBD5E1 !important;
+      font-size: 12.2px !important;
+      font-weight: 500 !important;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease !important;
+    }
+
+    .quick-action-chip:hover {
+      background: rgba(99, 102, 241, 0.18) !important;
+      border-color: rgba(165, 180, 252, 0.44) !important;
+      color: #FFFFFF !important;
+      transform: translateY(-1.5px) !important;
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.24) !important;
+    }
+
+    .quick-action-chip.agent-shortcut {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.22) 0%, rgba(168, 85, 247, 0.20) 100%) !important;
+      border-color: rgba(167, 139, 250, 0.42) !important;
+      color: #E0E7FF !important;
+      font-weight: 600 !important;
+    }
+
+    .composer-pill {
+      background: linear-gradient(180deg, rgba(20, 25, 42, 0.84) 0%, rgba(13, 17, 30, 0.88) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.13) !important;
+      border-radius: 24px !important;
+      backdrop-filter: blur(26px) saturate(155%) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(155%) !important;
+      box-shadow:
+        0 20px 52px rgba(0, 0, 0, 0.48),
+        0 0 0 1px rgba(129, 140, 248, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    }
+
+    .composer-pill:focus-within {
+      border-color: rgba(165, 180, 252, 0.56) !important;
+      box-shadow:
+        0 24px 58px rgba(0, 0, 0, 0.54),
+        0 0 0 3px rgba(99, 102, 241, 0.20),
+        0 0 32px rgba(124, 58, 237, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    }
+
+    /* 5. Snow Porcelain Light Mode Full Parity */
+    html[data-theme="light"] .topbar {
+      background: rgba(248, 250, 252, 0.68) !important;
+      border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+    }
+
+    html[data-theme="light"] .beta-badge {
+      background: rgba(79, 70, 229, 0.10) !important;
+      border-color: rgba(79, 70, 229, 0.22) !important;
+      color: #4338CA !important;
+    }
+
+    html[data-theme="light"] .welcome-subtitle {
+      color: #475569 !important;
+    }
+
+    html[data-theme="light"] .mode-switcher {
+      background: rgba(255, 255, 255, 0.80) !important;
+      border-color: rgba(15, 23, 42, 0.09) !important;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06) !important;
+    }
+
+    html[data-theme="light"] .mode-pill-btn {
+      color: #475569 !important;
+    }
+
+    html[data-theme="light"] .mode-pill-btn:hover:not(.active) {
+      color: #0F172A !important;
+      background: rgba(15, 23, 42, 0.05) !important;
+    }
+
+    html[data-theme="light"] .mode-pill-btn.active {
+      background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%) !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.26) !important;
+    }
+
+    html[data-theme="light"] .starter-card {
+      background: rgba(255, 255, 255, 0.82) !important;
+      border-color: rgba(15, 23, 42, 0.09) !important;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    }
+
+    html[data-theme="light"] .starter-card:hover {
+      background: #FFFFFF !important;
+      border-color: rgba(79, 70, 229, 0.34) !important;
+      box-shadow: 0 16px 36px rgba(79, 70, 229, 0.12) !important;
+    }
+
+    html[data-theme="light"] .starter-card-icon {
+      background: #EEF2FF !important;
+      border-color: rgba(79, 70, 229, 0.22) !important;
+      color: #4F46E5 !important;
+    }
+
+    html[data-theme="light"] .starter-card-tag {
+      background: #EEF2FF !important;
+      border-color: rgba(79, 70, 229, 0.20) !important;
+      color: #4338CA !important;
+    }
+
+    html[data-theme="light"] .starter-card-title {
+      color: #0F172A !important;
+    }
+
+    html[data-theme="light"] .starter-card-desc {
+      color: #475569 !important;
+    }
+
+    html[data-theme="light"] .composer-dock {
+      background: linear-gradient(180deg, rgba(246, 248, 252, 0) 0%, rgba(246, 248, 252, 0.72) 40%, rgba(246, 248, 252, 0.96) 100%) !important;
+    }
+
+    html[data-theme="light"] .quick-action-chip {
+      background: rgba(255, 255, 255, 0.86) !important;
+      border-color: rgba(15, 23, 42, 0.10) !important;
+      color: #334155 !important;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05) !important;
+    }
+
+    html[data-theme="light"] .quick-action-chip:hover {
+      background: #EEF2FF !important;
+      border-color: rgba(79, 70, 229, 0.34) !important;
+      color: #312E81 !important;
+    }
+
+    html[data-theme="light"] .composer-pill {
+      background: rgba(255, 255, 255, 0.92) !important;
+      border-color: rgba(15, 23, 42, 0.12) !important;
+      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    }
   </style>
   <script>
     if (window.location.search.indexOf('embed=1') !== -1) {
