@@ -19856,7 +19856,7 @@ ${S_CLOSE}`;
 
       try {
         const health = await fetch('/api/health').then((r) => r.json());
-        if (health.model) {
+        if (health.model && els.modelNameLabel) {
           els.modelNameLabel.textContent = health.model;
         }
       } catch {
@@ -19867,7 +19867,7 @@ ${S_CLOSE}`;
         try {
           const me = await apiFetch('/api/me');
           state.user = me.user;
-          if (me.model) {
+          if (me.model && els.modelNameLabel) {
             els.modelNameLabel.textContent = me.model;
           }
           if (me.usage) {
