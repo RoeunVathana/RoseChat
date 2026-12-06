@@ -6663,8 +6663,22 @@
         const world = new THREE.Group();
         scene.add(world);
 
-        const mat = (color, opts = {}) =>
-          new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.08, ...opts });
+        const mat = (color, opts = {}) => {
+          // Geometry/mesh options are shared with the material helpers, but Three.js
+          // warns when those custom keys are passed into a Material constructor.
+          const materialOpts = { ...opts };
+          delete materialOpts.rot;
+          delete materialOpts.castShadow;
+          delete materialOpts.receiveShadow;
+          delete materialOpts.segs;
+          delete materialOpts.scale;
+          return new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.62,
+            metalness: 0.08,
+            ...materialOpts,
+          });
+        };
 
         function addBox(parent, w, h, d, color, x, y, z, opts = {}) {
           const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
