@@ -11341,6 +11341,72 @@
       border-color: rgba(217, 119, 6, 0.34) !important;
       color: #B45309 !important;
     }
+
+    /* ======================================================================
+       60-120FPS GPU PERFORMANCE BOOST (Phones, iPads & Integrated-GPU Laptops)
+       ====================================================================== */
+    .starter-card,
+    .message-row,
+    .agent-card {
+      contain: layout style;
+    }
+
+    /* Lighter blur radius on laptops to keep integrated GPUs locked at 60fps+ */
+    @media (max-width: 1440px) {
+      .sidebar,
+      .topbar,
+      .mode-switcher,
+      .starter-card,
+      .language-picker,
+      .composer-pill,
+      .quick-action-chip,
+      .support-panel,
+      .studio-composer-box {
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+      }
+    }
+
+    /* Mobile Phones & iPads: stop continuous 84px orb re-blurring & stacked backdrop-filter lag */
+    @media (max-width: 1024px), (pointer: coarse) {
+      .studio-bg-orb {
+        animation: none !important;
+        filter: blur(44px) !important;
+        will-change: auto !important;
+      }
+
+      .studio-bg-stars {
+        display: none !important;
+      }
+
+      .starter-card,
+      .quick-action-chip,
+      .mode-switcher,
+      .language-picker {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+
+      .starter-card {
+        background: rgba(18, 22, 38, 0.90) !important;
+      }
+
+      .quick-action-chip {
+        background: rgba(18, 22, 38, 0.92) !important;
+      }
+
+      .mode-switcher,
+      .language-picker {
+        background: rgba(15, 19, 34, 0.92) !important;
+      }
+
+      html[data-theme="light"] .starter-card,
+      html[data-theme="light"] .quick-action-chip,
+      html[data-theme="light"] .mode-switcher,
+      html[data-theme="light"] .language-picker {
+        background: #FFFFFF !important;
+      }
+    }
   </style>
   <script>
     if (window.location.search.indexOf('embed=1') !== -1) {

@@ -5560,6 +5560,67 @@
       border: 1px solid rgba(255, 255, 255, 0.28) !important;
       box-shadow: 0 8px 24px rgba(99, 102, 241, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
     }
+
+    /* ======================================================================
+       60-120FPS GPU PERFORMANCE BOOST (Phones, iPads & Integrated-GPU Laptops)
+       ====================================================================== */
+    section.band {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 680px;
+    }
+
+    .tour-item,
+    .ai-kpi-card,
+    .ai-pillar-card {
+      contain: layout style paint;
+    }
+
+    /* Trim heavy blur radius on laptops & disable stacked backdrop-filter on phones/tablets */
+    @media (max-width: 1440px) {
+      .navbar,
+      .support-panel,
+      .tour-item,
+      .ai-kpi-card,
+      .ai-pillar-card {
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+      }
+    }
+
+    @media (max-width: 1024px), (pointer: coarse) {
+      .aurora-orb {
+        animation: none !important;
+        filter: blur(44px) !important;
+        opacity: 0.28 !important;
+      }
+
+      .tour-item,
+      .ai-kpi-card,
+      .ai-pillar-card,
+      .voxel-scene-wrap,
+      .floating-bar {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+
+      .tour-item {
+        background: rgba(16, 20, 34, 0.90) !important;
+      }
+
+      html[data-theme="light"] .tour-item {
+        background: rgba(255, 255, 255, 0.96) !important;
+      }
+
+      .ai-kpi-card,
+      .ai-pillar-card {
+        background: rgba(14, 18, 30, 0.92) !important;
+      }
+
+      html[data-theme="light"] .ai-kpi-card,
+      html[data-theme="light"] .ai-pillar-card {
+        background: #FFFFFF !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -6882,8 +6943,9 @@
           return;
         }
 
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.shadowMap.enabled = true;
+        const isCompactGPU = window.innerWidth <= 1024 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        renderer.setPixelRatio(isCompactGPU ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.shadowMap.enabled = !isCompactGPU;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         const scene = new THREE.Scene();
@@ -7864,8 +7926,9 @@
           const camPhase = smoothstep(0.03, 0.60, diveBlend);
           applyDiveVisuals(diveBlend);
 
-          // Throttle 2D canvas -> WebGL texture upload to ~15fps (massive GPU savings, same smooth look)
-          if (t - lastScreenDraw >= 0.066) {
+          // Throttle 2D canvas -> WebGL texture upload (4fps mobile/iPad, 8fps desktop/laptop = huge GPU savings)
+          const screenRefreshInterval = isCompactGPU ? 0.25 : 0.125;
+          if (t - lastScreenDraw >= screenRefreshInterval) {
             lastScreenDraw = t;
             redrawScreens(t, camPhase);
           }
@@ -8131,8 +8194,9 @@
         const bgCanvas = document.getElementById('bg3dCanvas');
         if (!bgCanvas || typeof window.THREE === 'undefined') return;
 
-        const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-        bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+        const isCompactBg = window.innerWidth <= 1024 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, alpha: true, antialias: !isCompactBg, powerPreference: 'high-performance' });
+        bgRenderer.setPixelRatio(isCompactBg ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
         bgRenderer.setSize(window.innerWidth, window.innerHeight, false);
 
         const bgScene = new THREE.Scene();
