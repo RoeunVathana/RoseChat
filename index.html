@@ -11143,6 +11143,140 @@
       border-color: rgba(15, 23, 42, 0.12) !important;
       box-shadow: 0 18px 46px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
     }
+
+    /* ======================================================================
+       ALL-DEVICE RESPONSIVE MEDIA SYSTEM (4K / Desktop / Laptop / Tablet / Phone)
+       ====================================================================== */
+    /* 1. Ultrawide & 4K Monitors (>= 1600px) */
+    @media (min-width: 1600px) {
+      .chat-container,
+      .composer-inner {
+        max-width: 960px;
+      }
+    }
+
+    /* 2. Laptops (1280x720, 1366x768, 1440x900): entire welcome screen fits cleanly on 1 viewport */
+    @media (max-width: 1440px), (max-height: 820px) {
+      .welcome-screen {
+        padding-top: 14px !important;
+        padding-bottom: 14px !important;
+        gap: 12px !important;
+      }
+
+      .welcome-logo {
+        width: 50px !important;
+        height: 50px !important;
+        border-radius: 15px !important;
+      }
+
+      .welcome-title {
+        font-size: clamp(22px, 2.3vw, 29px) !important;
+      }
+
+      .welcome-subtitle {
+        font-size: 13.2px !important;
+      }
+
+      .starter-grid {
+        gap: 10px !important;
+      }
+
+      .starter-card {
+        padding: 13px 15px !important;
+        gap: 6px !important;
+      }
+
+      .composer-dock {
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+    }
+
+    /* 3. Tablets & Small Laptops (<= 1024px) */
+    @media (max-width: 1024px) {
+      .chat-container,
+      .composer-inner {
+        max-width: 100% !important;
+      }
+
+      .composer-quick-bar {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        justify-content: flex-start !important;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .composer-quick-bar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .quick-action-chip {
+        flex-shrink: 0 !important;
+      }
+    }
+
+    /* 4. Mobile Phones (<= 640px) */
+    @media (max-width: 640px) {
+      .app-shell {
+        height: 100dvh !important;
+        min-height: 100dvh !important;
+      }
+
+      .topbar {
+        height: 52px !important;
+        padding: 0 10px !important;
+      }
+
+      .topbar-right .btn-desktop-pill {
+        display: none !important;
+      }
+
+      .mode-switcher {
+        width: 100% !important;
+        overflow-x: auto !important;
+        justify-content: flex-start !important;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .mode-switcher::-webkit-scrollbar {
+        display: none;
+      }
+
+      .mode-pill-btn {
+        flex-shrink: 0 !important;
+        padding: 7px 12px !important;
+        font-size: 12.5px !important;
+      }
+
+      .starter-grid {
+        grid-template-columns: 1fr !important;
+        gap: 9px !important;
+      }
+
+      .starter-card {
+        padding: 13px 14px !important;
+      }
+
+      .composer-pill {
+        border-radius: 20px !important;
+        padding: 6px 8px !important;
+      }
+
+      #messageInput,
+      .support-input,
+      input,
+      textarea,
+      select {
+        font-size: 16px !important;
+      }
+
+      .composer-hint {
+        display: none !important;
+      }
+    }
   </style>
   <script>
     if (window.location.search.indexOf('embed=1') !== -1) {
