@@ -7025,8 +7025,8 @@
         }
 
         const isCompactGPU = window.innerWidth <= 1024 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-        renderer.setPixelRatio(isCompactGPU ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
-        renderer.shadowMap.enabled = !isCompactGPU;
+        renderer.setPixelRatio(isCompactGPU ? 1 : Math.min(window.devicePixelRatio || 1, 1.35));
+        renderer.shadowMap.enabled = window.innerWidth > 1440 && !isCompactGPU;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         const scene = new THREE.Scene();
@@ -7292,22 +7292,22 @@
 
         world.add(desk);
 
-        // 3. Realistic Dual Apple Studio Displays with REAL Live Syntax-Highlighted Code + RoseChatAI Preview!
-        // Left Main Monitor = Ultra-Crisp 1536x960 3-Column RoseChatAI Studio UI (like Rex Desk showcase!)
-        // Right Monitor = Real Live-Typing Python/Async Code Editor + Sandbox Terminal!
+        // 3. Realistic Dual Apple Studio Displays (Half-res 2D backing + 0.5x scale = 4x faster GPU texture uploads!)
         const studioCanvas = document.createElement('canvas');
-        studioCanvas.width = 1536;
-        studioCanvas.height = 960;
+        studioCanvas.width = 768;
+        studioCanvas.height = 480;
         const sctx = studioCanvas.getContext('2d');
+        sctx.scale(0.5, 0.5);
         const studioTex = new THREE.CanvasTexture(studioCanvas);
-        studioTex.anisotropy = 8;
+        studioTex.anisotropy = 4;
 
         const codeCanvas = document.createElement('canvas');
-        codeCanvas.width = 1024;
-        codeCanvas.height = 640;
+        codeCanvas.width = 512;
+        codeCanvas.height = 320;
         const cctx = codeCanvas.getContext('2d');
+        cctx.scale(0.5, 0.5);
         const codeTex = new THREE.CanvasTexture(codeCanvas);
-        codeTex.anisotropy = 8;
+        codeTex.anisotropy = 4;
 
         const REAL_CODE_LINES = [
           [{ c: '#64748B', s: '# RoseChatAI Autonomous Agent Engine v2' }],
@@ -7642,11 +7642,12 @@
           }
         }
 
-        // Dedicated Vertical Portrait Monitor CanvasTexture (512x820)
+        // Dedicated Vertical Portrait Monitor CanvasTexture (256x410 backed + 0.5x scale = 4x faster GPU upload!)
         const vertCanvas = document.createElement('canvas');
-        vertCanvas.width = 512;
-        vertCanvas.height = 820;
+        vertCanvas.width = 256;
+        vertCanvas.height = 410;
         const vctx = vertCanvas.getContext('2d');
+        vctx.scale(0.5, 0.5);
         const vertTex = new THREE.CanvasTexture(vertCanvas);
         vertTex.minFilter = THREE.LinearFilter;
         vertTex.magFilter = THREE.LinearFilter;
@@ -8486,10 +8487,16 @@
 
         const bgClock = new THREE.Clock();
         let bgElapsed = 0;
+        let bgFrameAccum = 0;
+        const bgFrameStep = isCompactBg ? 0.05 : 0.032; // 20fps mobile/iPad, ~30fps laptop/desktop = zero GPU thrash!
         function animateBg() {
           requestAnimationFrame(animateBg);
-          const dt = Math.min(bgClock.getDelta(), 0.05);
+          const rawDt = Math.min(bgClock.getDelta(), 0.05);
           if (document.hidden) return;
+          bgFrameAccum += rawDt;
+          if (bgFrameAccum < bgFrameStep) return;
+          const dt = Math.min(bgFrameAccum, 0.08);
+          bgFrameAccum = 0;
           bgElapsed += dt;
           const t = bgElapsed;
 

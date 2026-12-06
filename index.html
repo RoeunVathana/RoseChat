@@ -11351,19 +11351,28 @@
       contain: layout style;
     }
 
-    /* Lighter blur radius on laptops to keep integrated GPUs locked at 60fps+ */
+    /* Lighter blur radius & zero-repaint static aurora on laptops/tablets/phones for locked 60-120fps */
+    .studio-bg-orb {
+      animation: none !important;
+      will-change: auto !important;
+    }
+
     @media (max-width: 1440px) {
       .sidebar,
       .topbar,
-      .mode-switcher,
-      .starter-card,
-      .language-picker,
       .composer-pill,
-      .quick-action-chip,
       .support-panel,
       .studio-composer-box {
-        backdrop-filter: blur(10px) !important;
-        -webkit-backdrop-filter: blur(10px) !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+      }
+
+      .starter-card,
+      .quick-action-chip,
+      .mode-switcher,
+      .language-picker {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
       }
     }
 
