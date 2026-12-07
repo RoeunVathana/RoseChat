@@ -5816,6 +5816,113 @@
       border-color: rgba(15, 23, 42, 0.11) !important;
       box-shadow: 0 18px 46px rgba(15, 23, 42, 0.12), inset 0 1px 0 #FFFFFF !important;
     }
+
+    /* Prismatic Top Specular Rim on KPI, Pillar & Tour Window Cards */
+    .ai-kpi-card,
+    .ai-pillar-card,
+    .tour-window {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ai-kpi-card::before,
+    .ai-pillar-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 16px;
+      right: 16px;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent 0%, rgba(244, 63, 94, 0.55) 28%, rgba(168, 85, 247, 0.72) 55%, rgba(56, 189, 248, 0.55) 82%, transparent 100%);
+      opacity: 0.55;
+      transition: opacity 220ms ease;
+      pointer-events: none;
+    }
+
+    .ai-kpi-card:hover::before,
+    .ai-pillar-card:hover::before {
+      opacity: 1;
+    }
+
+    /* Active Scroll-Spy Navbar Link Accent */
+    .nav-links a {
+      position: relative;
+      padding-bottom: 4px;
+    }
+
+    .nav-links a.nav-active {
+      color: var(--text) !important;
+      font-weight: 600;
+    }
+
+    .nav-links a.nav-active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #F43F5E 0%, #A855F7 55%, #38BDF8 100%);
+    }
+
+    /* 1-Click Copyable macOS / Linux Terminal Install Command Bar */
+    .cta-curl-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin: 18px auto 0;
+      padding: 7px 8px 7px 14px;
+      max-width: 100%;
+      border-radius: 13px;
+      background: rgba(10, 14, 26, 0.86);
+      border: 1px solid rgba(167, 139, 250, 0.30);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 12px;
+      color: #E2E8F0;
+    }
+
+    html[data-theme="light"] .cta-curl-bar {
+      background: #0F172A;
+      border-color: rgba(79, 70, 229, 0.32);
+      color: #F8FAFC;
+    }
+
+    .cta-curl-cmd {
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .cta-curl-cmd::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cta-curl-copy {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(165, 180, 252, 0.35);
+      background: rgba(99, 102, 241, 0.24);
+      color: #E0E7FF;
+      font-family: 'Inter', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+    }
+
+    .cta-curl-copy:hover {
+      background: rgba(99, 102, 241, 0.42);
+      color: #FFFFFF;
+    }
+
+    .cta-curl-copy.copied {
+      background: rgba(34, 197, 94, 0.24);
+      border-color: rgba(74, 222, 128, 0.55);
+      color: #86EFAC;
+    }
   </style>
 </head>
 <body>
@@ -6584,7 +6691,12 @@
             <a href="/app" class="btn-outline-pill">Open Live Studio &rarr;</a>
           </div>
           <div class="cta-other-downloads">
-            Other downloads: <a href="/api/download-installer?os=linux" style="color: var(--purple); font-weight: 600; text-decoration: underline;">Linux (.zip)</a> &bull; Free Gold Plan included
+            Other downloads: <a href="/api/download-installer?os=linux" style="color: var(--purple); font-weight: 600; text-decoration: underline;">Linux (.zip)</a> &bull; Universal macOS (Intel &amp; M1&ndash;M4) &bull; Free Gold Plan included
+          </div>
+          <div class="cta-curl-bar" aria-label="One-line macOS and Linux terminal installer">
+            <span style="color:#4ADE80;font-weight:700;">$</span>
+            <span id="ctaCurlCmdText" class="cta-curl-cmd">curl -fsSL https://rosechat-production.up.railway.app/install.sh | bash</span>
+            <button id="ctaCurlCopyBtn" type="button" class="cta-curl-copy">Copy</button>
           </div>
         </div>
       </div>
@@ -8461,7 +8573,21 @@
         }
       }
 
-      ['navDownloadBtn', 'heroDownloadBtn', 'ctaDownloadWinBtn', 'fbDownloadBtn'].forEach((id) => {
+      const detectedOS = (() => {
+        const ua = (navigator.userAgent || '').toLowerCase();
+        if (ua.includes('mac os') || ua.includes('macintosh')) return 'mac';
+        if (ua.includes('linux') && !ua.includes('android')) return 'linux';
+        return 'windows';
+      })();
+
+      if (detectedOS === 'mac') {
+        const heroDlSpan = document.querySelector('#heroDownloadBtn span[data-i18n="hero_download"]');
+        if (heroDlSpan) heroDlSpan.textContent = 'Download RoseChatAI (macOS)';
+        const fbDlBtn = document.getElementById('fbDownloadBtn');
+        if (fbDlBtn) fbDlBtn.textContent = 'Download macOS';
+      }
+
+      ['navDownloadBtn', 'heroDownloadBtn', 'fbDownloadBtn'].forEach((id) => {
         const btn = document.getElementById(id);
         if (btn) {
           btn.addEventListener('click', (e) => {
@@ -8469,10 +8595,18 @@
             const cx = e.clientX || rect.left + rect.width / 2;
             const cy = e.clientY || rect.top + rect.height / 2;
             spawnSparkleBurst(cx, cy);
-            triggerDownloadWithWave('windows');
+            triggerDownloadWithWave(detectedOS);
           });
         }
       });
+      const winBtnEl = document.getElementById('ctaDownloadWinBtn');
+      if (winBtnEl) {
+        winBtnEl.addEventListener('click', (e) => {
+          const rect = winBtnEl.getBoundingClientRect();
+          spawnSparkleBurst(e.clientX || rect.left + rect.width / 2, e.clientY || rect.top + rect.height / 2);
+          triggerDownloadWithWave('windows');
+        });
+      }
       const macBtnEl = document.getElementById('ctaDownloadMacBtn');
       if (macBtnEl) {
         macBtnEl.addEventListener('click', (e) => {
@@ -8480,6 +8614,50 @@
           spawnSparkleBurst(e.clientX || rect.left + rect.width / 2, e.clientY || rect.top + rect.height / 2);
           triggerDownloadWithWave('mac');
         });
+      }
+
+      // 1-Click Copy Terminal Install Command
+      const ctaCurlCopyBtn = document.getElementById('ctaCurlCopyBtn');
+      const ctaCurlCmdText = document.getElementById('ctaCurlCmdText');
+      if (ctaCurlCopyBtn && ctaCurlCmdText) {
+        ctaCurlCopyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(ctaCurlCmdText.textContent.trim());
+            ctaCurlCopyBtn.textContent = 'Copied ✓';
+            ctaCurlCopyBtn.classList.add('copied');
+            setTimeout(() => {
+              ctaCurlCopyBtn.textContent = 'Copy';
+              ctaCurlCopyBtn.classList.remove('copied');
+            }, 2000);
+          } catch {
+            showSmoothToast('Command ready to copy from the terminal box.', 2600);
+          }
+        });
+      }
+
+      // Smooth Scroll-Spy Active Indicator for Top Navbar Links
+      const spyNavLinks = Array.from(document.querySelectorAll('.nav-links a[href^="#"]'));
+      if (spyNavLinks.length && 'IntersectionObserver' in window) {
+        const spyMap = new Map();
+        spyNavLinks.forEach((a) => {
+          const target = document.querySelector(a.getAttribute('href'));
+          if (target) spyMap.set(target, a);
+        });
+        const navSpy = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                const activeLink = spyMap.get(entry.target);
+                if (activeLink) {
+                  spyNavLinks.forEach((l) => l.classList.remove('nav-active'));
+                  activeLink.classList.add('nav-active');
+                }
+              }
+            });
+          },
+          { rootMargin: '-32% 0px -55% 0px', threshold: 0.01 }
+        );
+        spyMap.forEach((_link, section) => navSpy.observe(section));
       }
 
       // ======================================================================
