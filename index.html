@@ -11191,6 +11191,64 @@
       }
     }
 
+    /* Compact Embedded Monitor Preview & Short Laptops (<= 740px height): zero overlap with composer dock */
+    @media (max-height: 740px) {
+      .welcome-screen {
+        padding-top: 8px !important;
+        padding-bottom: 8px !important;
+        gap: 8px !important;
+      }
+
+      .welcome-logo {
+        width: 40px !important;
+        height: 40px !important;
+        border-radius: 12px !important;
+      }
+
+      .welcome-title {
+        font-size: clamp(20px, 2vw, 25px) !important;
+        line-height: 1.12 !important;
+      }
+
+      .welcome-subtitle {
+        font-size: 12.2px !important;
+        line-height: 1.4 !important;
+      }
+
+      .language-picker {
+        padding: 10px 12px !important;
+        gap: 8px !important;
+      }
+
+      .lang-chips {
+        gap: 6px !important;
+      }
+
+      .lang-chip {
+        padding: 4px 10px !important;
+        font-size: 11.5px !important;
+      }
+
+      .composer-quick-bar {
+        margin-bottom: 6px !important;
+      }
+
+      .composer-dock {
+        padding: 8px 14px 10px !important;
+      }
+    }
+
+    html.is-embedded-preview .welcome-screen {
+      justify-content: flex-start !important;
+      padding-top: 10px !important;
+      padding-bottom: 10px !important;
+      gap: 9px !important;
+    }
+
+    html.is-embedded-preview .composer-hint {
+      display: none !important;
+    }
+
     /* 3. Tablets & Small Laptops (<= 1024px) */
     @media (max-width: 1024px) {
       .chat-container,
