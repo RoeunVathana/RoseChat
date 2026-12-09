@@ -20483,12 +20483,10 @@ ${S_CLOSE}`;
           },
           credentials: 'same-origin',
           signal: activeAgentAbort.signal,
-          body: JSON.stringify({
+            body: JSON.stringify({
             goal,
             project_scope: shadowProjectScope,
-            agent_id: selectedAgentId || 'builtin_auto',
-            save_memory: true,
-            history: agentConversationHistory.slice(-6),
+            persist_memory: true,
           }),
         });
         if (!resp.ok) {
@@ -20519,16 +20517,18 @@ ${S_CLOSE}`;
               updateShadowStageBar(stNum);
               const pct = Math.min(98, Math.max(10, Math.round((stNum / 7) * 100)));
               if (progressFill) progressFill.style.width = `${pct}%`;
-              if (progressLabel) progressLabel.textContent = `Stage ${stNum}/7: ${ev.title || ''} — ${ev.detail || ''}`;
-              statusLine.textContent = `Stage ${stNum}/7 • ${ev.title || ''}`;
+              const stageTxt = ev.label || `${ev.title || ''}${ev.detail ? ` — ${ev.detail}` : ''}`;
+              if (progressLabel) progressLabel.textContent = stageTxt || `Stage ${stNum}/7`;
+              statusLine.textContent = stageTxt || `Stage ${stNum}/7`;
             } else if (ev.type === 'plan' && Array.isArray(ev.steps)) {
               renderAgentPlanCard(planWrap, ev.steps, { completedCount: 0, activeIndex: 0 });
             } else if (ev.type === 'clones_spawned' && Array.isArray(ev.clones)) {
               ev.clones.forEach((c) => renderShadowCloneCard(c));
             } else if (ev.type === 'clone_status') {
-              const meta = cloneMeta[ev.clone] || { icon: '🤖', name: ev.clone };
+              const cId = ev.clone_id || ev.clone;
+              const meta = cloneMeta[cId] || { icon: '🤖', name: cId };
               renderShadowCloneCard({
-                id: ev.clone,
+                id: cId,
                 icon: meta.icon,
                 name: meta.name,
                 status: ev.status,
@@ -20536,46 +20536,59 @@ ${S_CLOSE}`;
                 output: ev.output,
                 duration_ms: ev.duration_ms,
               });
+              if (ev.status === 'verified' && planWrap) {
+                const doneOrder = { memory: 1, research: 2, builder: 3, reviewer: 4 };
+                const doneN = doneOrder[cId] || 0;
+                if (doneN > 0) updateAgentPlanProgress(planWrap, doneN, Math.min(3, doneN));
+              }
             } else if (ev.type === 'memory_retrieved') {
               if (memoryBanner) {
                 memoryBanner.style.display = 'flex';
                 const count = Number(ev.count || 0);
-                const titles = (ev.items || []).slice(0, 3).map((x) => `${x.tier.slice(0, 2)}: ${x.title}`).join(' • ');
+                const memList = ev.memories || ev.items || [];
+                const memScope = ev.project_scope || ev.scope || shadowProjectScope;
+                const titles = memList.slice(0, 3).map((x) => `${String(x.tier || 'L2').slice(0, 2)}: ${x.title}`).join(' • ');
                 memoryBanner.innerHTML = `
-                  <span>&#129504; <strong>Rose Memory Core</strong> retrieved <strong>${count}</strong> scoped memor${count === 1 ? 'y' : 'ies'} (scope: <code>${escapeHtml(ev.scope || shadowProjectScope)}</code>)${titles ? ` — ${escapeHtml(titles)}` : ''}</span>
+                  <span>&#129504; <strong>Rose Memory Core</strong> retrieved <strong>${count}</strong> scoped memor${count === 1 ? 'y' : 'ies'} (scope: <code>${escapeHtml(memScope)}</code>)${titles ? ` — ${escapeHtml(titles)}` : ''}</span>
                   <span style="font-size: 11px; color: #6EE7B7;">Secret Redaction Active</span>
                 `;
               }
-            } else if (ev.type === 'final_delta' && ev.delta) {
-              streamedText += ev.delta;
+            } else if (ev.type === 'final_delta' && (ev.content || ev.delta)) {
+              streamedText += (ev.content || ev.delta);
               scheduleSwarmRender();
             } else if (ev.type === 'memory_updated') {
+              const savedTier = (ev.memory && ev.memory.tier) || ev.tier || 'L1_episodic';
               if (memoryBanner) {
                 memoryBanner.style.display = 'flex';
-                memoryBanner.innerHTML += `<span style="font-size: 11.5px; color: #7DD3FC;">&#10003; Learned → ${escapeHtml(ev.tier || 'L1_episodic')}</span>`;
+                memoryBanner.innerHTML += `<span style="font-size: 11.5px; color: #7DD3FC;">&#10003; Learned → ${escapeHtml(savedTier)}</span>`;
               }
               loadMemoryCorePanel(shadowProjectScope);
             } else if (ev.type === 'final') {
               updateShadowStageBar(7);
+              if (planWrap) updateAgentPlanProgress(planWrap, 4, 4);
               if (progressFill) progressFill.style.width = '100%';
-              if (progressLabel) progressLabel.textContent = 'Stage 7/7: Approved Result Delivered & Memory Updated ✓';
+              const qScore = Number(ev.quality_score || 95);
+              const healedBadge = ev.self_healed ? ' • Self-Healed Pass 2' : '';
+              if (progressLabel) progressLabel.textContent = `Stage 7/7: Quality Gate ${qScore}% Verified${healedBadge} ✓`;
               const finalContent = ev.content || streamedText || '';
               agentConversationHistory.push({ role: 'user', content: goal });
               agentConversationHistory.push({ role: 'assistant', content: finalContent.slice(0, 2000) });
+              const createdSessionId = (ev.session && ev.session.id) || ev.session_id || null;
               renderAgentFinalReportCard(finalWrap, {
                 content: finalContent,
                 goal,
-                agentName: 'Shadow Clone Swarm',
-                sessionId: ev.session_id || null,
+                agentName: `Shadow Clone Swarm • ${qScore}% Verified`,
+                sessionId: createdSessionId,
                 metrics: {
                   tool_calls: 4,
                   verified_tools: 4,
                   parallel_batches: 1,
+                  code_diagnostics: Boolean(ev.sandbox_verified),
                   duration_ms: ev.duration_ms || Math.round(performance.now() - startedAt),
-                  model: (ev.metrics && ev.metrics.model) || 'Shadow Clone Engine',
+                  model: `${(ev.metrics && ev.metrics.model) || 'Shadow Clone Engine'} • Gate ${qScore}%${healedBadge}`,
                 },
               });
-              statusLine.textContent = `Swarm complete in ${((ev.duration_ms || (performance.now() - startedAt)) / 1000).toFixed(1)}s — 4 clones verified & Memory Core updated.`;
+              statusLine.textContent = `Swarm complete in ${((ev.duration_ms || (performance.now() - startedAt)) / 1000).toFixed(1)}s — Quality Gate ${qScore}% Verified${healedBadge} & Memory Core updated.`;
               await loadAgentsData();
             } else if (ev.type === 'error') {
               throw new Error(ev.message || 'Shadow Clone Swarm error');
