@@ -1,7 +1,7 @@
 {
   "version": "1.2.3",
   "released_at": "2026-12-06",
-  "title": "RoseChatAI v1.2.3 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Supercharged AI Coder, Pure Khmer & 120fps Smooth Studio",
+  "title": "RoseChatAI v1.2.3 — Shadow Clone Swarm, 4-Tier Memory Core & 120fps Studio",
   "notes": [
     "Autonomous AI Agent Engine v2: 14 sandboxed tools (new TypeScript, SQL & AST Code Diagnostics), parallel multi-tool execution (up to 3 concurrent tools/step), automatic LLM failover, live final_delta streaming reports, live milestone tracking, collapsible tool traces, verified metrics & in-place quick follow-up",
     "Coder Superpower Suite: live TypeScript & in-memory SQL sandboxes, HTML inline <script> JS syntax validation, 3-pass autonomous Auto-Fix with unified diff + 1-click Apply Fix & Gen Tests toolbar, deterministic AST/sandbox Code Diagnostics in chat, and 7-step Staff TDD Coder Agent",
@@ -16,12 +16,12 @@
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.3_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "10f6f96da3dcb44128160ba990e13147a79ceb2be7ba00755053c52c81670e50",
-    "index.html": "5c838d05cca752b582824f2e3ff4705df98151483945ee1b30f101037760e0bf",
+    "main.py": "2a5cba6c50f73d2eab18ea16d0a7720c8b87cbf159c11a6c85edfda61a074be6",
+    "index.html": "50516e131379a33d2b62b4561761ae4a9173318596992ec5e67e9a3fe571bca4",
     "landing.html": "781c14373d38afb2a2ee8339af24917bc32e6eb74b13d915e3cf0b80d359e9bb",
     "auth.html": "672fd5d3e5b67d20e6b2729b03f11c07666a098d0a1a677f161bd83b7f19c759",
     "admin.html": "3af52274b867983edd636f7848e774e6a7077c90b1fc20382b5698ddb57d24db",
-    "schema.sql": "5ee6f295a863a601513034dca5e797531a07d81fee9960a93d70cbd8375eb933",
+    "schema.sql": "2b98e737a5ddc01745a818a0f86d5024b880dbdcfbf3667736f97034ff3eb6fb",
     "requirements.txt": "f249a8fdc218b73bd1d398f082d2ca77ffc94688ac8c41a6fdadc76e67dd1ae2",
     "assets/nebuladesk-icon.png": "a64ee29db2ee0934c5b3e5088bd6f46c05857e1a1de4a103ab607f92708568b4",
     "assets/rosechatai-mark.png": "f86057243ad39750bc5512f010f1d87a3e3c3002f77060fd461dd33398359fb5",

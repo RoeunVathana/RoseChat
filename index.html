@@ -6354,6 +6354,355 @@
       box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
     }
 
+    /* ── Shadow Clone Swarm (7-Stage Pipeline + 4 Clones) & Rose Memory Core (L0–L3) ── */
+    .shadow-swarm-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: linear-gradient(135deg, #0EA5E9 0%, #6366F1 52%, #A855F7 100%);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.25);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+
+    .shadow-swarm-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(99, 102, 241, 0.38);
+    }
+
+    .shadow-swarm-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .shadow-scope-input {
+      height: 34px;
+      width: 138px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(15, 23, 42, 0.55);
+      color: var(--text-primary);
+      font-size: 12.2px;
+      font-family: 'JetBrains Mono', monospace;
+      outline: none;
+    }
+
+    .shadow-scope-input:focus {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .shadow-stage-bar {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      margin: 12px 0 14px;
+    }
+
+    .shadow-stage-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 6px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(15, 23, 42, 0.55);
+      color: var(--text-secondary);
+      font-size: 11px;
+      text-align: center;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .shadow-stage-pill strong {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .shadow-stage-pill.is-active {
+      border-color: rgba(56, 189, 248, 0.65);
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.22), rgba(99, 102, 241, 0.18));
+      color: #E0F2FE;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(14, 165, 233, 0.22);
+    }
+
+    .shadow-stage-pill.is-done {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6EE7B7;
+    }
+
+    .shadow-memory-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.26);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.10), rgba(168, 85, 247, 0.10));
+      font-size: 12.2px;
+      color: var(--text-primary);
+    }
+
+    .shadow-clones-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .shadow-clone-card {
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(15, 23, 42, 0.62);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .shadow-clone-card.is-running {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.18), 0 8px 20px rgba(14, 165, 233, 0.14);
+    }
+
+    .shadow-clone-card.is-verified {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: linear-gradient(155deg, rgba(16, 185, 129, 0.08), rgba(15, 23, 42, 0.66));
+    }
+
+    .shadow-clone-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .shadow-clone-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .shadow-clone-status {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .shadow-clone-card.is-running .shadow-clone-status {
+      background: rgba(56, 189, 248, 0.20);
+      color: #7DD3FC;
+    }
+
+    .shadow-clone-card.is-verified .shadow-clone-status {
+      background: rgba(16, 185, 129, 0.20);
+      color: #6EE7B7;
+    }
+
+    .shadow-clone-detail {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .memory-core-panel {
+      margin: 18px 0 20px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      background: linear-gradient(150deg, rgba(14, 165, 233, 0.07) 0%, rgba(15, 23, 42, 0.72) 55%, rgba(168, 85, 247, 0.08) 100%);
+    }
+
+    .memory-core-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .memory-tiers-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .memory-tier-chip {
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .memory-tier-chip .tier-code {
+      font-size: 11px;
+      font-weight: 700;
+      color: #7DD3FC;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .memory-tier-chip .tier-name {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .memory-tier-chip .tier-count {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .memory-add-form {
+      display: grid;
+      grid-template-columns: 150px 1fr 2fr auto;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .memory-add-input {
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .memory-add-input:focus {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .memory-items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .memory-item-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(15, 23, 42, 0.50);
+    }
+
+    .memory-item-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7DD3FC;
+      margin-right: 6px;
+    }
+
+    @media (max-width: 820px) {
+      .shadow-stage-bar {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .shadow-clones-grid,
+      .memory-tiers-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .memory-add-form {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .shadow-clones-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    html[data-theme="light"] .shadow-scope-input,
+    html[data-theme="light"] .memory-add-input {
+      background: #F8FAFC;
+      border-color: rgba(15, 23, 42, 0.14);
+      color: #0F172A;
+    }
+
+    html[data-theme="light"] .shadow-stage-pill,
+    html[data-theme="light"] .shadow-clone-card,
+    html[data-theme="light"] .memory-tier-chip,
+    html[data-theme="light"] .memory-item-row {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.11);
+      color: #334155;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    html[data-theme="light"] .shadow-stage-pill.is-active {
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.12));
+      border-color: #0284C7;
+      color: #0369A1;
+    }
+
+    html[data-theme="light"] .shadow-stage-pill.is-done {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: #10B981;
+      color: #047857;
+    }
+
+    html[data-theme="light"] .shadow-clone-card.is-verified {
+      background: linear-gradient(155deg, rgba(16, 185, 129, 0.07), #FFFFFF);
+      border-color: #10B981;
+    }
+
+    html[data-theme="light"] .shadow-clone-card.is-running .shadow-clone-status {
+      color: #0284C7;
+    }
+
+    html[data-theme="light"] .shadow-clone-card.is-verified .shadow-clone-status {
+      color: #047857;
+    }
+
+    html[data-theme="light"] .memory-core-panel {
+      background: linear-gradient(150deg, rgba(14, 165, 233, 0.06) 0%, #FFFFFF 55%, rgba(124, 58, 237, 0.06) 100%);
+      border-color: rgba(14, 165, 233, 0.24);
+    }
+
+    html[data-theme="light"] .memory-tier-chip .tier-code,
+    html[data-theme="light"] .memory-item-badge {
+      background: rgba(2, 132, 199, 0.10);
+      color: #0369A1;
+    }
+
     html[data-theme="light"] .agent-progress-track {
       background: rgba(15, 23, 42, 0.08);
     }
@@ -19107,7 +19456,8 @@ ${S_CLOSE}`;
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <span class="agents-stat-pill" style="font-size: 11.5px; padding: 3px 10px;">&#129302; ${allAgents.length || 8} Specialists</span>
                   <span class="agents-stat-pill" style="font-size: 11.5px; padding: 3px 10px;">&#128736;&#65039; ${toolCount} Live Tools</span>
-                  <span class="agents-stat-pill" style="font-size: 11.5px; padding: 3px 10px;">&#9889; Plan &rarr; Act &rarr; Self-Correct</span>
+                  <span class="agents-stat-pill" style="font-size: 11.5px; padding: 3px 10px;">&#9889; Shadow Clone Swarm (4 Clones)</span>
+                  <span class="agents-stat-pill" style="font-size: 11.5px; padding: 3px 10px;">&#129504; L0–L3 Memory Core</span>
                 </div>
               </div>
               <button id="openBuildAgentBtn" type="button" class="agent-launch-btn" style="height: 38px; padding: 0 18px; font-size: 13px;">+ Build New Agent</button>
@@ -19120,26 +19470,30 @@ ${S_CLOSE}`;
                   <span class="agent-avatar-box" style="width: 34px; height: 34px; font-size: 16px; border-radius: 10px; background: ${escapeHtml(activeAgent.accent || '#8B5CF6')}24; border-color: ${escapeHtml(activeAgent.accent || '#8B5CF6')}66;">${escapeHtml(activeAgent.avatar || '🤖')}</span>
                   <div style="min-width: 0;">
                     <div style="font-size: 13.8px; font-weight: 650; color: var(--text-primary);">${escapeHtml(activeAgent.name)}</div>
-                    <div style="font-size: 11.5px; color: var(--text-secondary);">Active Specialist &bull; Pick another agent below anytime &bull; Enter to launch</div>
+                    <div style="font-size: 11.5px; color: var(--text-secondary);">Active Specialist &bull; Launch Single Agent or 4-Clone Swarm &bull; Scoped Memory Enabled</div>
                   </div>
                 </div>
-                <select id="agentRunStepsSelect" class="studio-select" style="height: 34px; font-size: 12.5px; padding: 0 14px;">
-                  <option value="3">Max 3 steps</option>
-                  <option value="4">Max 4 steps</option>
-                  <option value="5" selected>Max 5 steps</option>
-                  <option value="6">Max 6 steps</option>
-                  <option value="7">Max 7 steps</option>
-                  <option value="8">Max 8 steps</option>
-                </select>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <input id="shadowProjectScopeInput" type="text" class="shadow-scope-input" value="${escapeHtml(shadowProjectScope)}" title="Project Memory Scope (isolates L0–L3 memories per project)" placeholder="scope: default" />
+                  <select id="agentRunStepsSelect" class="studio-select" style="height: 34px; font-size: 12.5px; padding: 0 14px;">
+                    <option value="3">Max 3 steps</option>
+                    <option value="4">Max 4 steps</option>
+                    <option value="5" selected>Max 5 steps</option>
+                    <option value="6">Max 6 steps</option>
+                    <option value="7">Max 7 steps</option>
+                    <option value="8">Max 8 steps</option>
+                  </select>
+                </div>
               </div>
               <textarea id="agentGoalInput" rows="2" class="agent-mission-textarea" style="min-height: 68px;" placeholder="Type your goal in English or Khmer — e.g. 'Audit my FastAPI login code, verify in Python, and write a clean report'..."></textarea>
               <div class="agent-mission-presets">
                 ${AGENT_MISSION_PRESETS.map((p, idx) => `<button type="button" class="agent-preset-pill" data-agent-preset="${idx}">${escapeHtml(p.label)}</button>`).join('')}
               </div>
               <div class="agent-mission-footer">
-                <span id="agentStatusLine" style="font-size: 12.2px; color: var(--text-secondary); flex: 1; min-width: 200px;">Ready — agent will plan, execute tools, self-correct &amp; deliver a verified report.</span>
-                <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
-                  <button id="stopAgentRunBtn" type="button" class="agent-stop-btn" style="display: none;">&#9209; Stop Agent</button>
+                <span id="agentStatusLine" style="font-size: 12.2px; color: var(--text-secondary); flex: 1; min-width: 200px;">Ready — launch 1 Specialist Agent or spawn 4 parallel Shadow Clones with L0–L3 Memory Core.</span>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;">
+                  <button id="stopAgentRunBtn" type="button" class="agent-stop-btn" style="display: none;">&#9209; Stop</button>
+                  <button id="launchShadowSwarmBtn" type="button" class="shadow-swarm-btn" title="Spawn Research, Builder, Reviewer & Memory Scout clones in parallel">&#129302; Shadow Clone Swarm (4x)</button>
                   <button id="launchAgentRunBtn" type="button" class="agent-launch-btn">&#9889; Launch AI Agent</button>
                 </div>
               </div>
@@ -19154,9 +19508,56 @@ ${S_CLOSE}`;
                 </div>
                 <div class="agent-progress-track"><div id="agentProgressFill" class="agent-progress-fill"></div></div>
               </div>
+              <div id="shadowSwarmWrap" style="display: none;">
+                <div id="shadowStageBar" class="shadow-stage-bar">
+                  <div class="shadow-stage-pill" data-stage="1"><strong>1. Request</strong><span>Intent</span></div>
+                  <div class="shadow-stage-pill" data-stage="2"><strong>2. Plan</strong><span>Orchestrate</span></div>
+                  <div class="shadow-stage-pill" data-stage="3"><strong>3. Spawn</strong><span>4 Clones</span></div>
+                  <div class="shadow-stage-pill" data-stage="4"><strong>4. Memory</strong><span>L0–L3</span></div>
+                  <div class="shadow-stage-pill" data-stage="5"><strong>5. Parallel</strong><span>Execute</span></div>
+                  <div class="shadow-stage-pill" data-stage="6"><strong>6. Review</strong><span>Validate</span></div>
+                  <div class="shadow-stage-pill" data-stage="7"><strong>7. Approved</strong><span>Learn</span></div>
+                </div>
+                <div id="shadowMemoryBanner" class="shadow-memory-banner" style="display: none;"></div>
+                <div id="shadowClonesGrid" class="shadow-clones-grid"></div>
+              </div>
               <div id="agentPlanWrap" style="display: none;"></div>
               <div id="agentTimelineEl" class="agent-timeline"></div>
               <div id="agentFinalAnswerWrap" style="display: none;"></div>
+            </div>
+
+            <!-- Rose Memory Core (L0–L3 Scoped Governance Panel) -->
+            <div class="memory-core-panel" id="roseMemoryCoreSection">
+              <div class="memory-core-header">
+                <div>
+                  <div style="font-size: 14.5px; font-weight: 700; color: var(--text-primary);">&#129504; Rose Memory Core &bull; Scoped L0–L3 Governance</div>
+                  <div style="font-size: 11.8px; color: var(--text-secondary);">User-owned PostgreSQL memory &bull; Per-project isolation &bull; Auto secret redaction &bull; Export / Forget controls</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <button id="refreshMemoryCoreBtn" type="button" class="msg-util-btn" style="height: 30px; font-size: 12px;">&#8635; Refresh</button>
+                  <button id="exportMemoryCoreBtn" type="button" class="msg-util-btn" style="height: 30px; font-size: 12px; border-color: rgba(56, 189, 248, 0.40); color: #7DD3FC;">&#11015; Export JSON</button>
+                </div>
+              </div>
+              <div class="memory-tiers-row" id="memoryCoreTiersRow">
+                <div class="memory-tier-chip"><span class="tier-code">L0</span><span class="tier-name">Working Memory</span><span class="tier-count" data-tier-count="L0_working">0</span></div>
+                <div class="memory-tier-chip"><span class="tier-code">L1</span><span class="tier-name">Episodic Memory</span><span class="tier-count" data-tier-count="L1_episodic">0</span></div>
+                <div class="memory-tier-chip"><span class="tier-code">L2</span><span class="tier-name">Semantic Memory</span><span class="tier-count" data-tier-count="L2_semantic">0</span></div>
+                <div class="memory-tier-chip"><span class="tier-code">L3</span><span class="tier-name">Procedural Memory</span><span class="tier-count" data-tier-count="L3_procedural">0</span></div>
+              </div>
+              <div class="memory-add-form">
+                <select id="memoryTierSelect" class="memory-add-input">
+                  <option value="L2_semantic">L2 Semantic (Facts)</option>
+                  <option value="L3_procedural">L3 Procedural (Playbook)</option>
+                  <option value="L1_episodic">L1 Episodic (Outcome)</option>
+                  <option value="L0_working">L0 Working (Session)</option>
+                </select>
+                <input id="memoryTitleInput" type="text" class="memory-add-input" placeholder="Title (e.g. FastAPI Auth Rule)" />
+                <input id="memoryContentInput" type="text" class="memory-add-input" placeholder="Fact, preference, or playbook (API keys auto-redacted)..." />
+                <button id="addMemoryCoreBtn" type="button" class="btn-primary-small" style="height: 36px; padding: 0 14px; border-radius: 10px; white-space: nowrap;">+ Save Memory</button>
+              </div>
+              <div class="memory-items-list" id="memoryCoreItemsList">
+                <div class="session-empty" style="padding: 12px; font-size: 12px;">Loading scoped memories...</div>
+              </div>
             </div>
 
             <div class="hub-section-label" style="margin-top: 6px;"><span>Choose Specialist Agent</span><span>Click any card to switch</span></div>
@@ -19327,10 +19728,27 @@ ${S_CLOSE}`;
       });
 
       const launchBtn = document.getElementById('launchAgentRunBtn');
+      const launchSwarmBtn = document.getElementById('launchShadowSwarmBtn');
       const stopBtn = document.getElementById('stopAgentRunBtn');
       const goalInput = document.getElementById('agentGoalInput');
+      const scopeInput = document.getElementById('shadowProjectScopeInput');
       const runMission = () => runSelectedAgentMission();
       launchBtn.addEventListener('click', runMission);
+      if (launchSwarmBtn) launchSwarmBtn.addEventListener('click', () => runShadowCloneSwarm());
+      if (scopeInput) {
+        scopeInput.addEventListener('change', () => {
+          shadowProjectScope = (scopeInput.value || 'default').trim() || 'default';
+          scopeInput.value = shadowProjectScope;
+          loadMemoryCorePanel(shadowProjectScope);
+        });
+      }
+      const refreshMemBtn = document.getElementById('refreshMemoryCoreBtn');
+      const exportMemBtn = document.getElementById('exportMemoryCoreBtn');
+      const addMemBtn = document.getElementById('addMemoryCoreBtn');
+      if (refreshMemBtn) refreshMemBtn.addEventListener('click', () => loadMemoryCorePanel(shadowProjectScope));
+      if (exportMemBtn) exportMemBtn.addEventListener('click', () => exportMemoryCoreJson());
+      if (addMemBtn) addMemBtn.addEventListener('click', () => saveManualMemory());
+      loadMemoryCorePanel(shadowProjectScope);
       stopBtn.addEventListener('click', () => {
         if (activeAgentAbort) activeAgentAbort.abort();
       });
@@ -19533,6 +19951,7 @@ ${S_CLOSE}`;
       const progressLabel = document.getElementById('agentProgressLabel');
       const progressFill = document.getElementById('agentProgressFill');
       const elapsedBadge = document.getElementById('agentElapsedBadge');
+      const swarmWrap = document.getElementById('shadowSwarmWrap');
       const planWrap = document.getElementById('agentPlanWrap');
       const timelineEl = document.getElementById('agentTimelineEl');
       const finalWrap = document.getElementById('agentFinalAnswerWrap');
@@ -19544,6 +19963,7 @@ ${S_CLOSE}`;
       launchBtn.disabled = true;
       stopBtn.style.display = 'inline-flex';
       traceWrap.style.display = 'block';
+      if (swarmWrap) swarmWrap.style.display = 'none';
       if (progressWrap) progressWrap.style.display = 'flex';
       if (progressLabel) progressLabel.textContent = `Launching autonomous mission (up to ${maxSteps} steps)...`;
       if (progressFill) progressFill.style.width = '8%';
@@ -19780,6 +20200,400 @@ ${S_CLOSE}`;
         clearInterval(timerHandle);
         launchBtn.disabled = false;
         stopBtn.style.display = 'none';
+        activeAgentAbort = null;
+      }
+    }
+
+    let shadowProjectScope = 'default';
+
+    async function loadMemoryCorePanel(scope = 'default') {
+      const listEl = document.getElementById('memoryCoreItemsList');
+      if (!listEl) return;
+      if (!state.user) {
+        listEl.innerHTML = '<div class="session-empty" style="padding: 12px; font-size: 12px;">Sign in to view &amp; manage your scoped L0–L3 memories.</div>';
+        return;
+      }
+      try {
+        const cleanScope = (scope || 'default').trim() || 'default';
+        const data = await apiFetch(`/api/memory?project_scope=${encodeURIComponent(cleanScope)}&limit=40`);
+        const counts = (data && data.counts) || {};
+        ['L0_working', 'L1_episodic', 'L2_semantic', 'L3_procedural'].forEach((tierKey) => {
+          const el = document.querySelector(`[data-tier-count="${tierKey}"]`);
+          if (el) el.textContent = String(counts[tierKey] || 0);
+        });
+        const items = (data && data.memories) || [];
+        if (!items.length) {
+          listEl.innerHTML = `<div class="session-empty" style="padding: 12px; font-size: 12px;">No memories saved yet in scope <code>${escapeHtml(cleanScope)}</code> — add one above or run a Shadow Clone Swarm!</div>`;
+          return;
+        }
+        const tierShort = {
+          L0_working: 'L0 Working',
+          L1_episodic: 'L1 Episodic',
+          L2_semantic: 'L2 Semantic',
+          L3_procedural: 'L3 Procedural',
+        };
+        listEl.innerHTML = items.map((m) => `
+          <div class="memory-item-row">
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-size: 12.6px; font-weight: 650; color: var(--text-primary); margin-bottom: 3px;">
+                <span class="memory-item-badge">${escapeHtml(tierShort[m.tier] || m.tier)}</span>
+                <span>${escapeHtml(m.title || 'Untitled Memory')}</span>
+                <span style="font-size: 10.5px; color: var(--text-secondary); font-weight: 400; margin-left: 6px;">scope: ${escapeHtml(m.project_scope || 'default')} &bull; ${Math.round(Number(m.confidence || 0.85) * 100)}%</span>
+              </div>
+              <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.45; word-break: break-word;">${escapeHtml(String(m.content || '').slice(0, 320))}</div>
+            </div>
+            <button type="button" class="msg-util-btn" data-forget-memory="${escapeHtml(m.id)}" style="height: 26px; font-size: 11px; color: #F87171; border-color: rgba(248, 113, 113, 0.35); flex-shrink: 0;">Forget</button>
+          </div>
+        `).join('');
+        listEl.querySelectorAll('[data-forget-memory]').forEach((btn) => {
+          btn.addEventListener('click', () => deleteMemoryItem(btn.dataset.forgetMemory));
+        });
+      } catch (err) {
+        listEl.innerHTML = `<div class="session-empty" style="padding: 12px; font-size: 12px;">Could not load Memory Core: ${escapeHtml(err.message || 'error')}</div>`;
+      }
+    }
+
+    async function saveManualMemory() {
+      if (!state.user) {
+        openAuthModal('login');
+        showToast('Sign in to save scoped memories.', 'info');
+        return;
+      }
+      const tierEl = document.getElementById('memoryTierSelect');
+      const titleEl = document.getElementById('memoryTitleInput');
+      const contentEl = document.getElementById('memoryContentInput');
+      const scopeEl = document.getElementById('shadowProjectScopeInput');
+      const tier = tierEl ? tierEl.value : 'L2_semantic';
+      const title = (titleEl ? titleEl.value : '').trim();
+      const content = (contentEl ? contentEl.value : '').trim();
+      const scope = (scopeEl ? scopeEl.value : shadowProjectScope).trim() || 'default';
+      if (!content) {
+        showToast('Enter memory content first.', 'info');
+        if (contentEl) contentEl.focus();
+        return;
+      }
+      try {
+        const res = await apiFetch('/api/memory', {
+          method: 'POST',
+          body: JSON.stringify({
+            tier,
+            title: title || content.slice(0, 60),
+            content,
+            project_scope: scope,
+            agent_id: selectedAgentId || 'global',
+          }),
+        });
+        if (titleEl) titleEl.value = '';
+        if (contentEl) contentEl.value = '';
+        const redactedMsg = res && res.redacted_secrets ? ` (${res.redacted_secrets} secret redacted)` : '';
+        showToast(`Saved to Rose Memory Core${redactedMsg}!`, 'success');
+        await loadMemoryCorePanel(scope);
+      } catch (err) {
+        showToast(err.message || 'Could not save memory.', 'error');
+      }
+    }
+
+    async function deleteMemoryItem(memoryId) {
+      if (!memoryId) return;
+      try {
+        await apiFetch(`/api/memory/${encodeURIComponent(memoryId)}`, { method: 'DELETE' });
+        showToast('Memory forgotten permanently.', 'info');
+        await loadMemoryCorePanel(shadowProjectScope);
+      } catch (err) {
+        showToast(err.message || 'Could not forget memory.', 'error');
+      }
+    }
+
+    async function exportMemoryCoreJson() {
+      if (!state.user) {
+        openAuthModal('login');
+        return;
+      }
+      try {
+        const data = await apiFetch(`/api/memory/export?project_scope=${encodeURIComponent(shadowProjectScope)}`);
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `rosechatai-memory-${shadowProjectScope || 'all'}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${(data && data.count) || 0} memories as JSON!`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not export memories.', 'error');
+      }
+    }
+
+    function updateShadowStageBar(activeStage) {
+      const bar = document.getElementById('shadowStageBar');
+      if (!bar) return;
+      bar.querySelectorAll('.shadow-stage-pill').forEach((pill) => {
+        const num = Number(pill.dataset.stage || 0);
+        pill.classList.toggle('is-done', num < activeStage || (activeStage >= 7 && num === 7));
+        pill.classList.toggle('is-active', num === activeStage && activeStage < 7);
+      });
+    }
+
+    function renderShadowCloneCard(clone) {
+      const grid = document.getElementById('shadowClonesGrid');
+      if (!grid || !clone || !clone.id) return;
+      const cardId = `shadowCloneCard_${clone.id}`;
+      let card = document.getElementById(cardId);
+      if (!card) {
+        card = document.createElement('div');
+        card.id = cardId;
+        card.className = 'shadow-clone-card';
+        grid.appendChild(card);
+      }
+      const isVerified = clone.status === 'verified';
+      const isRunning = clone.status === 'running';
+      card.classList.toggle('is-running', isRunning);
+      card.classList.toggle('is-verified', isVerified);
+      const statusText = isVerified
+        ? `✓ Verified${clone.duration_ms ? ` • ${clone.duration_ms}ms` : ''}`
+        : (isRunning ? '● Running...' : 'Queued');
+      const outputStr = String(clone.output || '').trim();
+      card.innerHTML = `
+        <div class="shadow-clone-head">
+          <span class="shadow-clone-title">${escapeHtml(clone.icon || '🤖')} ${escapeHtml(clone.name || clone.id)}</span>
+          <span class="shadow-clone-status">${escapeHtml(statusText)}</span>
+        </div>
+        <div class="shadow-clone-detail">${escapeHtml(clone.detail || clone.role || '')}</div>
+        ${outputStr ? `
+          <details class="agent-step-details" style="margin-top: 8px;">
+            <summary style="font-size: 11.5px; cursor: pointer;">Inspect Clone Output (${outputStr.length} chars)</summary>
+            <pre class="agent-step-output" style="max-height: 180px; margin-top: 6px;">${escapeHtml(outputStr)}</pre>
+          </details>
+        ` : ''}
+      `;
+    }
+
+    async function runShadowCloneSwarm() {
+      if (!state.user) {
+        openAuthModal('login');
+        showToast('Sign in to launch the Shadow Clone Swarm.', 'info');
+        return;
+      }
+      const goalInput = document.getElementById('agentGoalInput');
+      const goal = (goalInput ? goalInput.value : '').trim();
+      if (!goal) {
+        showToast('Enter a mission goal for the Shadow Clone Swarm first.', 'info');
+        if (goalInput) goalInput.focus();
+        return;
+      }
+      const scopeEl = document.getElementById('shadowProjectScopeInput');
+      shadowProjectScope = (scopeEl ? scopeEl.value : 'default').trim() || 'default';
+      const launchBtn = document.getElementById('launchAgentRunBtn');
+      const swarmBtn = document.getElementById('launchShadowSwarmBtn');
+      const stopBtn = document.getElementById('stopAgentRunBtn');
+      const statusLine = document.getElementById('agentStatusLine');
+      const traceWrap = document.getElementById('agentLiveTraceWrap');
+      const progressWrap = document.getElementById('agentProgressWrap');
+      const progressLabel = document.getElementById('agentProgressLabel');
+      const progressFill = document.getElementById('agentProgressFill');
+      const elapsedBadge = document.getElementById('agentElapsedBadge');
+      const swarmWrap = document.getElementById('shadowSwarmWrap');
+      const memoryBanner = document.getElementById('shadowMemoryBanner');
+      const clonesGrid = document.getElementById('shadowClonesGrid');
+      const planWrap = document.getElementById('agentPlanWrap');
+      const timelineEl = document.getElementById('agentTimelineEl');
+      const finalWrap = document.getElementById('agentFinalAnswerWrap');
+      const metaEl = document.getElementById('agentTraceMeta');
+
+      if (activeAgentAbort) activeAgentAbort.abort();
+      activeAgentAbort = new AbortController();
+
+      if (launchBtn) launchBtn.disabled = true;
+      if (swarmBtn) swarmBtn.disabled = true;
+      if (stopBtn) stopBtn.style.display = 'inline-flex';
+      traceWrap.style.display = 'block';
+      if (swarmWrap) swarmWrap.style.display = 'block';
+      if (memoryBanner) {
+        memoryBanner.style.display = 'none';
+        memoryBanner.innerHTML = '';
+      }
+      if (clonesGrid) clonesGrid.innerHTML = '';
+      if (progressWrap) progressWrap.style.display = 'flex';
+      if (progressLabel) progressLabel.textContent = 'Stage 1/7: Initializing Shadow Clone Orchestrator...';
+      if (progressFill) progressFill.style.width = '10%';
+      if (planWrap) {
+        planWrap.style.display = 'none';
+        planWrap.innerHTML = '';
+      }
+      timelineEl.innerHTML = '';
+      finalWrap.style.display = 'none';
+      finalWrap.innerHTML = '';
+      metaEl.textContent = `Shadow Clone Swarm • scope: ${shadowProjectScope}`;
+      statusLine.textContent = 'Spawning 4 parallel Shadow Clones with L0–L3 Memory Core...';
+      updateShadowStageBar(1);
+
+      const startedAt = performance.now();
+      let streamedText = '';
+      let liveBodyEl = null;
+      let rafPending = false;
+      const cloneMeta = {
+        memory: { icon: '🧠', name: 'Memory Scout' },
+        research: { icon: '🔍', name: 'Research Clone' },
+        builder: { icon: '💻', name: 'Builder Clone' },
+        reviewer: { icon: '🛡️', name: 'Reviewer Clone' },
+      };
+
+      const ensureSwarmStreamCard = () => {
+        if (liveBodyEl) return liveBodyEl;
+        finalWrap.style.display = 'block';
+        finalWrap.innerHTML = `
+          <div class="agent-final-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;">
+              <span style="font-size: 14px; font-weight: 700; color: #7DD3FC; display:inline-flex; align-items:center; gap:9px;">
+                <span class="agent-spinner"></span>
+                <span>Reviewer Clone Merging &amp; Streaming Approved Result...</span>
+              </span>
+            </div>
+            <div class="markdown-body" id="shadowSwarmStreamBody"></div>
+          </div>
+        `;
+        liveBodyEl = document.getElementById('shadowSwarmStreamBody');
+        return liveBodyEl;
+      };
+
+      const scheduleSwarmRender = () => {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          const target = ensureSwarmStreamCard();
+          if (target) renderMarkdownInto(target, streamedText, true);
+        });
+      };
+
+      const timerHandle = setInterval(() => {
+        if (elapsedBadge) {
+          elapsedBadge.textContent = `${((performance.now() - startedAt) / 1000).toFixed(1)}s`;
+        }
+      }, 100);
+
+      try {
+        const resp = await fetch('/api/agent/shadow-clone', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(state.csrfToken ? { 'X-CSRF-Token': state.csrfToken } : {}),
+          },
+          credentials: 'same-origin',
+          signal: activeAgentAbort.signal,
+          body: JSON.stringify({
+            goal,
+            project_scope: shadowProjectScope,
+            agent_id: selectedAgentId || 'builtin_auto',
+            save_memory: true,
+            history: agentConversationHistory.slice(-6),
+          }),
+        });
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}));
+          throw new Error(errData.detail || `Shadow Clone Swarm failed (${resp.status})`);
+        }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() || '';
+          for (const frame of frames) {
+            const dataLine = frame.split('\n').find((l) => l.startsWith('data:'));
+            if (!dataLine) continue;
+            let ev;
+            try {
+              ev = JSON.parse(dataLine.slice(5).trim());
+            } catch {
+              continue;
+            }
+            if (ev.type === 'stage') {
+              const stNum = Number(ev.stage || 1);
+              updateShadowStageBar(stNum);
+              const pct = Math.min(98, Math.max(10, Math.round((stNum / 7) * 100)));
+              if (progressFill) progressFill.style.width = `${pct}%`;
+              if (progressLabel) progressLabel.textContent = `Stage ${stNum}/7: ${ev.title || ''} — ${ev.detail || ''}`;
+              statusLine.textContent = `Stage ${stNum}/7 • ${ev.title || ''}`;
+            } else if (ev.type === 'plan' && Array.isArray(ev.steps)) {
+              renderAgentPlanCard(planWrap, ev.steps, { completedCount: 0, activeIndex: 0 });
+            } else if (ev.type === 'clones_spawned' && Array.isArray(ev.clones)) {
+              ev.clones.forEach((c) => renderShadowCloneCard(c));
+            } else if (ev.type === 'clone_status') {
+              const meta = cloneMeta[ev.clone] || { icon: '🤖', name: ev.clone };
+              renderShadowCloneCard({
+                id: ev.clone,
+                icon: meta.icon,
+                name: meta.name,
+                status: ev.status,
+                detail: ev.detail,
+                output: ev.output,
+                duration_ms: ev.duration_ms,
+              });
+            } else if (ev.type === 'memory_retrieved') {
+              if (memoryBanner) {
+                memoryBanner.style.display = 'flex';
+                const count = Number(ev.count || 0);
+                const titles = (ev.items || []).slice(0, 3).map((x) => `${x.tier.slice(0, 2)}: ${x.title}`).join(' • ');
+                memoryBanner.innerHTML = `
+                  <span>&#129504; <strong>Rose Memory Core</strong> retrieved <strong>${count}</strong> scoped memor${count === 1 ? 'y' : 'ies'} (scope: <code>${escapeHtml(ev.scope || shadowProjectScope)}</code>)${titles ? ` — ${escapeHtml(titles)}` : ''}</span>
+                  <span style="font-size: 11px; color: #6EE7B7;">Secret Redaction Active</span>
+                `;
+              }
+            } else if (ev.type === 'final_delta' && ev.delta) {
+              streamedText += ev.delta;
+              scheduleSwarmRender();
+            } else if (ev.type === 'memory_updated') {
+              if (memoryBanner) {
+                memoryBanner.style.display = 'flex';
+                memoryBanner.innerHTML += `<span style="font-size: 11.5px; color: #7DD3FC;">&#10003; Learned → ${escapeHtml(ev.tier || 'L1_episodic')}</span>`;
+              }
+              loadMemoryCorePanel(shadowProjectScope);
+            } else if (ev.type === 'final') {
+              updateShadowStageBar(7);
+              if (progressFill) progressFill.style.width = '100%';
+              if (progressLabel) progressLabel.textContent = 'Stage 7/7: Approved Result Delivered & Memory Updated ✓';
+              const finalContent = ev.content || streamedText || '';
+              agentConversationHistory.push({ role: 'user', content: goal });
+              agentConversationHistory.push({ role: 'assistant', content: finalContent.slice(0, 2000) });
+              renderAgentFinalReportCard(finalWrap, {
+                content: finalContent,
+                goal,
+                agentName: 'Shadow Clone Swarm',
+                sessionId: ev.session_id || null,
+                metrics: {
+                  tool_calls: 4,
+                  verified_tools: 4,
+                  parallel_batches: 1,
+                  duration_ms: ev.duration_ms || Math.round(performance.now() - startedAt),
+                  model: (ev.metrics && ev.metrics.model) || 'Shadow Clone Engine',
+                },
+              });
+              statusLine.textContent = `Swarm complete in ${((ev.duration_ms || (performance.now() - startedAt)) / 1000).toFixed(1)}s — 4 clones verified & Memory Core updated.`;
+              await loadAgentsData();
+            } else if (ev.type === 'error') {
+              throw new Error(ev.message || 'Shadow Clone Swarm error');
+            }
+          }
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          statusLine.textContent = 'Shadow Clone Swarm stopped by user.';
+        } else {
+          statusLine.textContent = `Swarm error: ${(err && err.message) || 'Unknown error'}`;
+          showToast((err && err.message) || 'Shadow Clone Swarm failed.', 'error');
+        }
+      } finally {
+        clearInterval(timerHandle);
+        if (launchBtn) launchBtn.disabled = false;
+        if (swarmBtn) swarmBtn.disabled = false;
+        if (stopBtn) stopBtn.style.display = 'none';
         activeAgentAbort = null;
       }
     }

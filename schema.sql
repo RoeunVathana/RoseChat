@@ -288,3 +288,24 @@ ALTER TABLE payment_orders
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_orders_stripe_session_id
     ON payment_orders (stripe_session_id) WHERE stripe_session_id <> '';
+
+-- ----------------------------------------------------------------------------
+-- 12. Rose Memory Core Table (4-Tier Scoped Agent Memory: L0-L3 + Governance)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS agent_memories (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    project_scope VARCHAR(80)  NOT NULL DEFAULT 'default',
+    agent_id      VARCHAR(80)  NOT NULL DEFAULT 'shadow_orchestrator',
+    tier          VARCHAR(24)  NOT NULL DEFAULT 'L1_episodic',
+    title         VARCHAR(180) NOT NULL DEFAULT '',
+    content       TEXT         NOT NULL DEFAULT '',
+    keywords      TEXT         NOT NULL DEFAULT '',
+    confidence    NUMERIC(3,2) NOT NULL DEFAULT 0.85,
+    expires_at    TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_memories_user_scope
+    ON agent_memories (user_id, project_scope, tier, updated_at DESC);

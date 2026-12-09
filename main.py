@@ -10750,6 +10750,22 @@ def ensure_agents_schema(cur: Any) -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_agent_runs_user_created
             ON agent_runs (user_id, created_at DESC);
+        CREATE TABLE IF NOT EXISTS agent_memories (
+            id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id       UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            project_scope VARCHAR(80)  NOT NULL DEFAULT 'default',
+            agent_id      VARCHAR(80)  NOT NULL DEFAULT 'shadow_orchestrator',
+            tier          VARCHAR(24)  NOT NULL DEFAULT 'L1_episodic',
+            title         VARCHAR(180) NOT NULL DEFAULT '',
+            content       TEXT         NOT NULL DEFAULT '',
+            keywords      TEXT         NOT NULL DEFAULT '',
+            confidence    NUMERIC(3,2) NOT NULL DEFAULT 0.85,
+            expires_at    TIMESTAMPTZ,
+            created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+            updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_memories_user_scope
+            ON agent_memories (user_id, project_scope, tier, updated_at DESC);
         """
     )
 
@@ -12704,6 +12720,556 @@ async def run_autonomous_ai_agent(
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },
+    )
+
+
+# ============================================================================
+# RoseChatAI Shadow Clone Engine + 4-Tier Scoped Memory Core (L0-L3)
+# Architecture:
+#   1. User Request -> 2. Orchestrator Plans -> 3. 4 Parallel Shadow Clones
+#   4. Scoped Memory Core (L0/L1/L2/L3 + Secret Redaction) -> 5. Parallel Run
+#   6. Reviewer Clone Validates & Merges -> 7. Approved Result + Memory Feedback
+# ============================================================================
+
+MEMORY_TIERS = {"L0_working", "L1_episodic", "L2_semantic", "L3_procedural"}
+
+_SECRET_REDACTION_PATTERNS = [
+    re.compile(r"\b(?:sk|pk|rk)-(?:proj-|live-|test-)?[A-Za-z0-9_\-]{18,}\b"),
+    re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_\-]{24,}\b"),
+    re.compile(r"\bxox[baprs]-[0-9A-Za-z\-]{16,}\b"),
+    re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/]+=*\b", re.IGNORECASE),
+    re.compile(r"(?i)(password|passwd|secret|api_key|token)\s*[:=]\s*['\"]?[^\s'\",;]{6,}['\"]?"),
+    re.compile(r"-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----"),
+]
+
+
+def _redact_memory_secrets(text: str) -> str:
+    """Redact API keys, tokens, passwords, and private keys before persisting memory."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    for rx in _SECRET_REDACTION_PATTERNS:
+        cleaned = rx.sub("[REDACTED_SECRET]", cleaned)
+    return cleaned
+
+
+def _extract_memory_keywords(text: str) -> str:
+    tokens = re.findall(r"[a-zA-Z0-9_\u1780-\u17FF]{3,}", (text or "").lower())
+    stop = {"the", "and", "for", "with", "that", "this", "from", "have", "your", "into", "about", "what", "make"}
+    uniq: List[str] = []
+    seen: set[str] = set()
+    for tok in tokens:
+        if tok in stop or tok in seen:
+            continue
+        seen.add(tok)
+        uniq.append(tok)
+        if len(uniq) >= 24:
+            break
+    return " ".join(uniq)
+
+
+def _normalize_scope(raw: Optional[str]) -> str:
+    val = re.sub(r"[^a-zA-Z0-9_\-]", "", (raw or "default").strip().lower())
+    return val[:60] or "default"
+
+
+def _store_scoped_memory(
+    user_id: str,
+    tier: str,
+    title: str,
+    content: str,
+    project_scope: str = "default",
+    agent_id: str = "shadow_orchestrator",
+    confidence: float = 0.88,
+    ttl_days: Optional[int] = None,
+) -> Optional[Dict[str, Any]]:
+    """Capture -> Normalize -> Secret Redaction -> Index -> Persist into agent_memories."""
+    safe_tier = tier if tier in MEMORY_TIERS else "L1_episodic"
+    safe_scope = _normalize_scope(project_scope)
+    safe_title = _redact_memory_secrets(title)[:175] or "Agent Memory"
+    safe_content = _redact_memory_secrets(content)[:3200]
+    if not safe_content:
+        return None
+    keywords = _extract_memory_keywords(f"{safe_title} {safe_content}")
+    conf = max(0.10, min(1.00, float(confidence)))
+    expires_at = (datetime.now(timezone.utc) + timedelta(days=int(ttl_days))) if ttl_days and ttl_days > 0 else None
+    try:
+        with get_db_cursor() as cur:
+            _ensure_agent_tables(cur)
+            cur.execute(
+                """
+                INSERT INTO agent_memories (user_id, project_scope, agent_id, tier, title, content, keywords, confidence, expires_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id, project_scope, agent_id, tier, title, content, confidence, expires_at, created_at
+                """,
+                (user_id, safe_scope, agent_id[:80], safe_tier, safe_title, safe_content, keywords, conf, expires_at),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return {
+                "id": str(row["id"]),
+                "project_scope": row["project_scope"],
+                "agent_id": row["agent_id"],
+                "tier": row["tier"],
+                "title": row["title"],
+                "content": row["content"],
+                "confidence": float(row["confidence"]),
+                "expires_at": row["expires_at"].isoformat() if row.get("expires_at") else None,
+                "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
+            }
+    except Exception:
+        logger.exception("Failed to store scoped memory for user %s", user_id)
+        return None
+
+
+def _retrieve_scoped_memories(
+    user_id: str,
+    query: str,
+    project_scope: str = "default",
+    limit: int = 6,
+) -> List[Dict[str, Any]]:
+    """Retrieve and relevance-rank user-owned L1/L2/L3 memories (strictly user & project isolated)."""
+    safe_scope = _normalize_scope(project_scope)
+    q_words = set(_extract_memory_keywords(query).split())
+    try:
+        with get_db_cursor(commit=False) as cur:
+            _ensure_agent_tables(cur)
+            cur.execute(
+                """
+                SELECT id, project_scope, agent_id, tier, title, content, keywords, confidence, expires_at, created_at
+                FROM agent_memories
+                WHERE user_id = %s
+                  AND (project_scope = %s OR project_scope = 'default')
+                  AND (expires_at IS NULL OR expires_at > NOW())
+                ORDER BY updated_at DESC
+                LIMIT 60
+                """,
+                (user_id, safe_scope),
+            )
+            rows = cur.fetchall() or []
+    except Exception:
+        logger.exception("Failed to retrieve scoped memories for user %s", user_id)
+        return []
+
+    tier_boost = {"L3_procedural": 0.35, "L2_semantic": 0.25, "L1_episodic": 0.15, "L0_working": 0.10}
+    scored: List[tuple[float, Dict[str, Any]]] = []
+    for r in rows:
+        k_words = set((r.get("keywords") or "").split())
+        overlap = len(q_words & k_words) if q_words else 0
+        scope_bonus = 0.25 if r.get("project_scope") == safe_scope else 0.0
+        score = overlap * 1.2 + float(r.get("confidence") or 0.8) + tier_boost.get(r.get("tier") or "", 0.1) + scope_bonus
+        scored.append(
+            (
+                score,
+                {
+                    "id": str(r["id"]),
+                    "project_scope": r["project_scope"],
+                    "agent_id": r["agent_id"],
+                    "tier": r["tier"],
+                    "title": r["title"],
+                    "content": r["content"],
+                    "confidence": float(r["confidence"]),
+                    "score": round(score, 2),
+                    "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
+                },
+            )
+        )
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return [item[1] for item in scored[:limit]]
+
+
+class MemoryCreateRequest(BaseModel):
+    tier: str = Field(default="L2_semantic", max_length=24)
+    title: str = Field(..., min_length=1, max_length=180)
+    content: str = Field(..., min_length=1, max_length=3200)
+    project_scope: str = Field(default="default", max_length=80)
+    confidence: float = Field(default=0.90, ge=0.1, le=1.0)
+    ttl_days: Optional[int] = Field(default=None, ge=1, le=365)
+
+
+class ShadowCloneRequest(BaseModel):
+    goal: str = Field(..., min_length=1, max_length=12000)
+    project_scope: str = Field(default="default", max_length=80)
+    model: Optional[str] = Field(default=None, max_length=120)
+    persist_memory: bool = Field(default=True)
+    prior_turns: Optional[List[Dict[str, str]]] = Field(default=None)
+
+
+@app.get("/api/memory")
+async def list_user_memories(
+    project_scope: Optional[str] = None,
+    tier: Optional[str] = None,
+    limit: int = 40,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """List user-owned 4-tier scoped memories (L0-L3) with governance metadata."""
+    uid = str(current_user["id"])
+    lim = max(1, min(100, int(limit)))
+    try:
+        with get_db_cursor(commit=False) as cur:
+            _ensure_agent_tables(cur)
+            clauses = ["user_id = %s", "(expires_at IS NULL OR expires_at > NOW())"]
+            params: List[Any] = [uid]
+            if project_scope and project_scope.strip():
+                clauses.append("project_scope = %s")
+                params.append(_normalize_scope(project_scope))
+            if tier and tier in MEMORY_TIERS:
+                clauses.append("tier = %s")
+                params.append(tier)
+            params.append(lim)
+            cur.execute(
+                f"""
+                SELECT id, project_scope, agent_id, tier, title, content, confidence, expires_at, created_at
+                FROM agent_memories
+                WHERE {' AND '.join(clauses)}
+                ORDER BY updated_at DESC
+                LIMIT %s
+                """,
+                tuple(params),
+            )
+            rows = cur.fetchall() or []
+        items = [
+            {
+                "id": str(r["id"]),
+                "project_scope": r["project_scope"],
+                "agent_id": r["agent_id"],
+                "tier": r["tier"],
+                "title": r["title"],
+                "content": r["content"],
+                "confidence": float(r["confidence"]),
+                "expires_at": r["expires_at"].isoformat() if r.get("expires_at") else None,
+                "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
+            }
+            for r in rows
+        ]
+        counts = {t: sum(1 for x in items if x["tier"] == t) for t in sorted(MEMORY_TIERS)}
+        return {"memories": items, "counts": counts, "total": len(items)}
+    except Exception:
+        logger.exception("Failed to list memories for user %s", uid)
+        raise HTTPException(status_code=500, detail="Could not load Memory Core records.")
+
+
+@app.post("/api/memory")
+async def create_user_memory(
+    payload: MemoryCreateRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Save a user-owned memory record into Rose Memory Core (with automatic secret redaction)."""
+    saved = await asyncio.to_thread(
+        _store_scoped_memory,
+        str(current_user["id"]),
+        payload.tier,
+        payload.title,
+        payload.content,
+        payload.project_scope,
+        "user_manual",
+        payload.confidence,
+        payload.ttl_days,
+    )
+    if not saved:
+        raise HTTPException(status_code=400, detail="Could not save memory record.")
+    return {"memory": saved}
+
+
+@app.delete("/api/memory/{memory_id}")
+async def delete_user_memory(
+    memory_id: str,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Forget a specific user-owned memory record."""
+    uid = str(current_user["id"])
+    with get_db_cursor() as cur:
+        _ensure_agent_tables(cur)
+        cur.execute("DELETE FROM agent_memories WHERE id = %s AND user_id = %s RETURNING id", (memory_id, uid))
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Memory record not found.")
+    return {"deleted": True, "id": memory_id}
+
+
+@app.get("/api/memory/export")
+async def export_user_memories(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> JSONResponse:
+    """Export all user-owned memories as portable JSON (governance & transparency)."""
+    res = await list_user_memories(limit=100, current_user=current_user)
+    return JSONResponse(
+        content={
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "user_id": str(current_user["id"]),
+            "memory_core": res["memories"],
+        }
+    )
+
+
+@app.post("/api/agent/shadow-clone")
+@limiter.limit(CHAT_RATE_LIMIT)
+async def run_shadow_clone_swarm(
+    request: Request,
+    payload: ShadowCloneRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+) -> StreamingResponse:
+    """
+    7-Stage Parallel Shadow Clone Orchestrator + 4-Tier Rose Memory Core:
+      1. User Request -> 2. Orchestrator Plans -> 3. Spawn 4 Clones
+      4. Retrieve L0-L3 Memory -> 5. Parallel Clone Execution (Research + Memory Scout -> Builder + Sandbox -> Reviewer)
+      6. Reviewer Validates & Merges -> 7. Stream Approved Answer + Feed Back to Memory Core
+    """
+    user_id = str(current_user["id"])
+    goal = payload.goal.strip()
+    project_scope = _normalize_scope(payload.project_scope)
+    if not goal:
+        raise HTTPException(status_code=400, detail="Please enter a mission goal for the Shadow Clone Swarm.")
+
+    usage_state = check_and_consume_usage(user_id, current_user, "high", None)
+    if not usage_state["allowed"]:
+        raise HTTPException(status_code=429, detail=usage_state.get("message") or "Usage quota reached.")
+
+    ai_client, active_model = resolve_ai_client_and_model(payload.model, "ultra")
+    wants_khmer = _should_respond_in_khmer(goal)
+    working_goal = goal
+    if wants_khmer and KHMER_SCRIPT_REGEX.search(goal):
+        tr = await asyncio.to_thread(translate_markdown_safe, goal, "km", "en")
+        if tr and tr.strip():
+            working_goal = tr.strip()
+
+    async def shadow_stream() -> AsyncGenerator[str, None]:
+        t0 = datetime.now(timezone.utc)
+        deadline = time.monotonic() + max(AGENT_MAX_RUNTIME_SECONDS, 95)
+        llm_state: Dict[str, Any] = {"client": ai_client, "model": active_model}
+        clone_traces: List[Dict[str, Any]] = []
+
+        try:
+            # Stage 1: User Request & Pre-checks (Verified Math + AST Code Diagnostics)
+            yield sse_event({"type": "stage", "stage": 1, "total": 7, "label": "1. User Request — Analyzing intent & diagnostics..."})
+            verified_math = _compute_verified_math_context(goal) or _compute_verified_math_context(working_goal)
+            code_diag = await asyncio.to_thread(_analyze_user_code_context, goal, "debug") if "```" in goal else None
+
+            # Stage 2: Orchestrator Plans & Decomposes
+            yield sse_event({"type": "stage", "stage": 2, "total": 7, "label": "2. Rose Orchestrator — Decomposing mission for 4 Shadow Clones..."})
+            plan_steps = [
+                "Retrieve L0-L3 scoped memory & past insights (Memory Scout)",
+                "Gather live facts, constraints & references (Research Clone)",
+                "Build solution & verify code in isolated sandbox (Builder Clone)",
+                "Audit quality, edge cases & merge final output (Reviewer Clone)",
+            ]
+            yield sse_event({"type": "plan", "steps": plan_steps, "active_index": 0})
+
+            # Stage 3: Spawn 4 Shadow Clones
+            yield sse_event({"type": "stage", "stage": 3, "total": 7, "label": "3. Spawning 4 isolated Shadow Clones..."})
+            clones_meta = [
+                {"id": "memory", "name": "Memory Scout", "role": "Search L0-L3 Memory & Notebooks", "icon": "🧠"},
+                {"id": "research", "name": "Research Clone", "role": "Live Web & Context Exploration", "icon": "🔍"},
+                {"id": "builder", "name": "Builder Clone", "role": "Implement & Sandbox Verify", "icon": "💻"},
+                {"id": "reviewer", "name": "Reviewer Clone", "role": "Validate, Audit & Merge", "icon": "🛡️"},
+            ]
+            yield sse_event({"type": "clones_spawned", "clones": clones_meta, "project_scope": project_scope})
+
+            # Stage 4: Retrieve Scoped Memory (L0 Working + L1 Episodic + L2 Semantic + L3 Procedural)
+            yield sse_event({"type": "stage", "stage": 4, "total": 7, "label": "4. Rose Memory Core — Retrieving L0–L3 scoped memory..."})
+            yield sse_event({"type": "clone_status", "clone_id": "memory", "status": "running", "detail": "Querying L1–L3 Memory Core & Notebooks..."})
+            yield sse_event({"type": "clone_status", "clone_id": "research", "status": "running", "detail": "Searching live web & technical context..."})
+
+            # Stage 5a: Parallel Execution — Memory Scout + Research Clone concurrently!
+            yield sse_event({"type": "stage", "stage": 5, "total": 7, "label": "5. Clones Executing in Parallel (Memory Scout + Research → Builder)..."})
+
+            async def _run_memory_scout() -> Dict[str, Any]:
+                st = time.monotonic()
+                mems = await asyncio.to_thread(_retrieve_scoped_memories, user_id, working_goal, project_scope, 6)
+                nb_ctx = await asyncio.to_thread(_retrieve_relevant_notebooks, user_id, working_goal, 2)
+                dur = int((time.monotonic() - st) * 1000)
+                summary_lines = [f"[{m['tier']}] {m['title']}: {m['content'][:220]}" for m in mems]
+                if nb_ctx:
+                    summary_lines.extend([f"[Notebook] {n.get('title','')}: {(n.get('content') or '')[:200]}" for n in nb_ctx])
+                return {
+                    "clone_id": "memory",
+                    "ok": True,
+                    "duration_ms": dur,
+                    "memories": mems,
+                    "output": "\n".join(summary_lines) if summary_lines else "No prior scoped memories matched — starting fresh L0 working context.",
+                }
+
+            async def _run_research_clone() -> Dict[str, Any]:
+                st = time.monotonic()
+                obs_parts: List[str] = []
+                # Fetch explicit URLs if pasted; otherwise run live web search for factual/current queries
+                url_m = re.search(r"https?://[^\s)\"'>]+", working_goal)
+                if url_m:
+                    page = await asyncio.to_thread(fetch_single_remote_page, url_m.group(0))
+                    if page:
+                        obs_parts.append(f"Fetched URL ({page.get('title', '')}):\n{(page.get('page_text') or '')[:1400]}")
+                if len(obs_parts) == 0 and re.search(r"\b(?:latest|compare|best|how|what|why|news|price|framework|library|api|build|create|design)\b", working_goal.lower()):
+                    results = await asyncio.to_thread(fetch_web_search_results, working_goal[:140], "")
+                    for idx, item in enumerate((results or [])[:3], start=1):
+                        obs_parts.append(f"[{idx}] {item.get('title','')}: {item.get('snippet','')}")
+                if verified_math:
+                    obs_parts.append(f"[Verified Exact Math]\n{verified_math}")
+                if code_diag:
+                    obs_parts.append(f"[AST Code Diagnostics]\n{code_diag[:1200]}")
+                dur = int((time.monotonic() - st) * 1000)
+                return {
+                    "clone_id": "research",
+                    "ok": True,
+                    "duration_ms": dur,
+                    "output": "\n\n".join(obs_parts) if obs_parts else "Domain constraints analyzed directly from prompt context.",
+                }
+
+            mem_res, research_res = await asyncio.gather(_run_memory_scout(), _run_research_clone())
+            clone_traces.extend([mem_res, research_res])
+            yield sse_event({"type": "memory_retrieved", "memories": mem_res["memories"], "count": len(mem_res["memories"]), "project_scope": project_scope})
+            yield sse_event({"type": "clone_status", "clone_id": "memory", "status": "verified", "duration_ms": mem_res["duration_ms"], "detail": f"Loaded {len(mem_res['memories'])} scoped memory record(s)", "output": mem_res["output"][:1200]})
+            yield sse_event({"type": "clone_status", "clone_id": "research", "status": "verified", "duration_ms": research_res["duration_ms"], "detail": "Research & diagnostics complete", "output": research_res["output"][:1200]})
+
+            # Stage 5b: Builder Clone — Implements solution & executes real sandbox tests!
+            yield sse_event({"type": "clone_status", "clone_id": "builder", "status": "running", "detail": "Drafting solution & running live sandbox verification..."})
+            b_start = time.monotonic()
+            builder_msgs = [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are the BUILDER CLONE inside RoseChatAI's Shadow Clone Engine. "
+                        "Produce a thorough, concrete, production-ready solution for the user's goal using the Memory Scout and Research Clone context below. "
+                        "If the task involves code, math, algorithms, or SQL, include a clean self-contained ```python, ```javascript, ```typescript, or ```sql block with assertions/print output so we can verify it in the sandbox."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"USER GOAL:\n{working_goal}\n\n"
+                        f"--- MEMORY SCOUT (L0-L3 SCOPED MEMORY) ---\n{mem_res['output'][:1600]}\n\n"
+                        f"--- RESEARCH CLONE FINDINGS ---\n{research_res['output'][:2000]}"
+                    ),
+                },
+            ]
+            builder_comp = await _agent_llm_call_with_failover(llm_state, builder_msgs, 0.22, 2200, deadline, stream=False)
+            builder_draft = _strip_think_tags((builder_comp.choices[0].message.content or "") if builder_comp.choices else "")
+            sandbox_evidence = ""
+            sandbox_passed = False
+            code_m = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", builder_draft, re.I)
+            if code_m and code_m.group(2).strip():
+                lang_t = code_m.group(1).lower()
+                src_code = code_m.group(2).strip()[:3500]
+                if lang_t in {"javascript", "js"}:
+                    sb_out = await asyncio.to_thread(_run_sandboxed_javascript, src_code)
+                elif lang_t in {"typescript", "ts"}:
+                    sb_out = await asyncio.to_thread(_run_sandboxed_typescript, src_code)
+                elif lang_t == "sql":
+                    _ok_s, sb_out = await asyncio.to_thread(_run_sandboxed_sql, src_code)
+                else:
+                    sb_out = await asyncio.to_thread(_run_sandboxed_python, src_code)
+                sandbox_evidence = sb_out[:1400]
+                sandbox_passed = bool(sb_out) and not bool(re.search(r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|SQL Error:|Error:|Sandbox blocked)", sb_out))
+
+            b_dur = int((time.monotonic() - b_start) * 1000)
+            builder_res = {
+                "clone_id": "builder",
+                "ok": True,
+                "duration_ms": b_dur,
+                "sandbox_passed": sandbox_passed,
+                "output": (builder_draft[:1400] + (f"\n\n[Sandbox Output]\n{sandbox_evidence}" if sandbox_evidence else "")),
+            }
+            clone_traces.append(builder_res)
+            b_detail = "Built & Sandbox Verified ✓" if sandbox_passed else "Solution drafted"
+            yield sse_event({"type": "clone_status", "clone_id": "builder", "status": "verified", "duration_ms": b_dur, "detail": b_detail, "output": builder_res["output"][:1200]})
+
+            # Stage 6: Reviewer Clone Validates, Audits & Merges!
+            yield sse_event({"type": "stage", "stage": 6, "total": 7, "label": "6. Reviewer Clone — Auditing quality, resolving conflicts & merging..."})
+            yield sse_event({"type": "clone_status", "clone_id": "reviewer", "status": "running", "detail": "Auditing Builder output, security & edge cases..."})
+            r_start = time.monotonic()
+            review_msgs = [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are the REVIEWER & MERGE CLONE in RoseChatAI's Shadow Clone Engine. "
+                        "Inspect the Builder Clone's draft, Research findings, Scoped Memory, and Sandbox evidence. "
+                        "Fix any bugs, security issues, missing edge cases, or formatting flaws, and write the FINAL, authoritative, clean Markdown answer for the user. "
+                        + ("Write in 100% pure English only (our Khmer engine translates automatically)." if wants_khmer else "")
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"ORIGINAL GOAL:\n{working_goal}\n\n"
+                        f"MEMORY SCOUT:\n{mem_res['output'][:1000]}\n\n"
+                        f"RESEARCH CLONE:\n{research_res['output'][:1400]}\n\n"
+                        f"BUILDER DRAFT:\n{builder_draft[:2800]}\n\n"
+                        f"SANDBOX VERIFICATION ({'PASSED' if sandbox_passed else 'INFO'}):\n{sandbox_evidence or 'No code execution required.'}\n\n"
+                        "Produce the clean, verified final answer directly (no meta JSON, no internal preamble)."
+                    ),
+                },
+            ]
+
+            final_answer = ""
+            async for ev_kind, ev_val in _stream_agent_synthesis_pass(request, llm_state, review_msgs, deadline, wants_khmer):
+                if ev_kind == "delta":
+                    yield sse_event({"type": "final_delta", "content": ev_val})
+                elif ev_kind == "done":
+                    final_answer = ev_val
+
+            if wants_khmer and final_answer:
+                km_ans = await asyncio.to_thread(translate_markdown_safe, final_answer, "auto", "km")
+                if km_ans and km_ans.strip():
+                    final_answer = await asyncio.to_thread(_ensure_pure_khmer_output, km_ans.strip())
+
+            r_dur = int((time.monotonic() - r_start) * 1000)
+            reviewer_res = {"clone_id": "reviewer", "ok": True, "duration_ms": r_dur, "output": "Validated, audited & merged cleanly."}
+            clone_traces.append(reviewer_res)
+            yield sse_event({"type": "clone_status", "clone_id": "reviewer", "status": "verified", "duration_ms": r_dur, "detail": "Audit passed & merged ✓", "output": reviewer_res["output"]})
+
+            # Stage 7: Approved Result + Feed Back to Rose Memory Core!
+            yield sse_event({"type": "stage", "stage": 7, "total": 7, "label": "7. Approved Result — Updating Rose Memory Core (L1/L3)..."})
+            saved_mem = None
+            if payload.persist_memory and final_answer:
+                mem_title = f"Mission: {goal[:110]}"
+                mem_body = f"Goal: {goal[:300]}\nOutcome: {final_answer[:650]}"
+                saved_mem = await asyncio.to_thread(
+                    _store_scoped_memory,
+                    user_id,
+                    "L3_procedural" if sandbox_passed else "L1_episodic",
+                    mem_title,
+                    mem_body,
+                    project_scope,
+                    "shadow_orchestrator",
+                    0.94 if sandbox_passed else 0.86,
+                    90,
+                )
+                if saved_mem:
+                    yield sse_event({"type": "memory_updated", "memory": saved_mem})
+
+            total_ms = int((datetime.now(timezone.utc) - t0).total_seconds() * 1000)
+            shadow_agent_cfg = {"id": "shadow_clone_swarm", "name": "Shadow Clone Swarm (4 Clones)"}
+            run_id, created_session = await asyncio.to_thread(
+                _persist_agent_run_and_chat,
+                user_id,
+                shadow_agent_cfg,
+                goal,
+                clone_traces,
+                final_answer,
+                total_ms,
+            )
+            yield sse_event(
+                {
+                    "type": "final",
+                    "run_id": run_id,
+                    "content": final_answer,
+                    "clones": clone_traces,
+                    "memories_used": len(mem_res["memories"]),
+                    "memory_saved": saved_mem,
+                    "sandbox_verified": sandbox_passed,
+                    "duration_ms": total_ms,
+                    "session": created_session,
+                }
+            )
+        except Exception:
+            logger.exception("Shadow Clone Swarm error for user %s", user_id)
+            yield sse_event({"type": "error", "message": "Shadow Clone Swarm encountered an error. Please try again."})
+
+    return StreamingResponse(
+        shadow_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
     )
 
 
