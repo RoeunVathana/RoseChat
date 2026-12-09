@@ -518,6 +518,8 @@ def resolve_model_execution(
     if profile_key == "auto":
         if is_complex and effort_key == "low":
             effective_effort = "medium"
+        elif is_complex and effort_key == "medium" and (intent["is_code_or_debug"] or intent["is_hard_reasoning"]):
+            effective_effort = "high"
     elif profile_key == "deeper" and effort_key == "low":
         effective_effort = "medium"
     elif profile_key == "ultra":
@@ -526,19 +528,19 @@ def resolve_model_execution(
     effort_cfg = THINKING_EFFORT_CONFIG[effective_effort]
     profile_cfg = MODEL_PROFILES[profile_key]
 
-    # Task-precision temperature tuning: coding/debug/SQL/security need sharp low temperature
+    # Task-precision temperature tuning: coding/debug/SQL/security need razor-sharp low temperature
     base_temp = float(effort_cfg["temperature"]) + float(profile_cfg["temperature_delta"])
     if mode == "debug" or active_tool in {"sql", "security", "review", "tests"} or intent["is_code_or_debug"]:
-        base_temp = min(base_temp, 0.26)
+        base_temp = min(base_temp, 0.20)
     elif mode == "project":
-        base_temp = min(base_temp, 0.36)
-    temperature = max(0.12, min(0.85, base_temp))
+        base_temp = min(base_temp, 0.30)
+    temperature = max(0.10, min(0.85, base_temp))
 
     max_tokens = int(effort_cfg["max_tokens"])
-    if mode == "project" or profile_key in {"deeper", "ultra"}:
-        max_tokens = max(max_tokens, 6144 if profile_key == "ultra" or mode == "project" else 4608)
+    if mode == "project" or profile_key in {"deeper", "ultra"} or (is_complex and intent["is_code_or_debug"]):
+        max_tokens = max(max_tokens, 6144 if (profile_key == "ultra" or mode == "project" or effective_effort == "high") else 4608)
     elif intent["is_code_or_debug"]:
-        max_tokens = max(max_tokens, 4096)
+        max_tokens = max(max_tokens, 4608)
 
     cost_units = int(effort_cfg["cost_units"])
     if profile_key == "deeper":
@@ -8428,6 +8430,15 @@ async def chat_stream(
             )
 
         code_diagnostics = await asyncio.to_thread(_analyze_user_code_context, payload.message, payload.mode)
+        if chat_intent.get("is_code_or_debug") or chat_intent.get("is_hard_reasoning") or payload.mode in {"project", "debug"}:
+            active_system_prompt += (
+                "\n\nSTAFF-LEVEL ENGINEERING DISCIPLINE:\n"
+                "- Lead directly with the root cause or concrete solution — zero filler or generic disclaimers.\n"
+                "- Write complete, production-ready, immediately runnable code with zero placeholders (`...`, `# TODO`, `pass`).\n"
+                "- Mentally trace boundary/edge cases (null/empty inputs, async race conditions, auth/SQL injection, off-by-one) before writing the final answer.\n"
+                "- When fixing a bug, explain the exact bug mechanism in 1-2 crisp lines, then provide the clean corrected code."
+            )
+            intelligence_boosters.append("Staff Precision")
         # Rose Memory Core (L0–L3): auto-capture explicit "remember that..." facts & inject top scoped memories
         try:
             rem_m = re.search(
@@ -10552,6 +10563,18 @@ AGENT_AVAILABLE_TOOLS: Dict[str, Dict[str, str]] = {
         "desc": "Search your own past RoseChatAI conversations for cross-session long-term memory.",
         "signature": 'search_chats(query: string)',
     },
+    "search_memory": {
+        "label": "Rose Memory Recall",
+        "icon": "🧬",
+        "desc": "Query the 4-tier Rose Memory Core (L0–L3) for scoped project facts, preferences, and proven playbooks.",
+        "signature": 'search_memory(query: string, project_scope?: string)',
+    },
+    "save_memory": {
+        "label": "Rose Memory Save",
+        "icon": "💾",
+        "desc": "Persist a verified fact, preference, or reusable playbook to Rose Memory Core (auto secret-redacted).",
+        "signature": 'save_memory(title: string, content: string, tier?: "L2_semantic"|"L3_procedural"|"L1_episodic", project_scope?: string)',
+    },
 }
 
 
@@ -10580,6 +10603,8 @@ BUILTIN_AI_AGENTS: List[Dict[str, Any]] = [
             "diagnose_code",
             "analyze_data",
             "search_chats",
+            "search_memory",
+            "save_memory",
             "search_notebooks",
             "translate_text",
             "workspace_files",
@@ -11219,6 +11244,29 @@ def _execute_agent_tool_sync(
             for r in rows
         ]
         return "\n\n".join(lines)[:3500]
+
+    if tool_name == "search_memory":
+        q = _pick("query", "q", "topic", "keywords", "search")
+        scope = _pick("project_scope", "scope", default="default")
+        mems = _retrieve_scoped_memories(user_id, q, scope, 6)
+        if not mems:
+            return f"No scoped memories found in project '{scope}' for '{q}'."
+        return "\n\n".join(
+            f"- [{m['tier']}] {m['title']} (scope={m['project_scope']}, score={m['score']}): {m['content'][:360]}"
+            for m in mems
+        )[:3500]
+
+    if tool_name == "save_memory":
+        title = _pick("title", "name", "topic") or "Agent Learned Memory"
+        content = _pick("content", "text", "fact", "body", "value")
+        if not content:
+            return "Error: 'content' argument is required for save_memory."
+        tier = _pick("tier", default="L2_semantic")
+        scope = _pick("project_scope", "scope", default="default")
+        saved = _store_scoped_memory(user_id, tier, title[:180], content[:2400], scope, "agent_tool", 0.92, 120)
+        if not saved:
+            return "Error: Could not persist memory record."
+        return f"Saved to Rose Memory Core [{saved['tier']}] in scope '{saved['project_scope']}': {saved['title']}"
 
     return f"Error: Unknown tool '{tool_name}'."
 
@@ -12876,13 +12924,41 @@ def _retrieve_scoped_memories(
         logger.exception("Failed to retrieve scoped memories for user %s", user_id)
         return []
 
-    tier_boost = {"L3_procedural": 0.35, "L2_semantic": 0.25, "L1_episodic": 0.15, "L0_working": 0.10}
+    tier_boost = {"L3_procedural": 0.42, "L2_semantic": 0.30, "L1_episodic": 0.16, "L0_working": 0.10}
+    q_clean = (query or "").strip().lower()
+    now_utc = datetime.now(timezone.utc)
     scored: List[tuple[float, Dict[str, Any]]] = []
     for r in rows:
         k_words = set((r.get("keywords") or "").split())
         overlap = len(q_words & k_words) if q_words else 0
-        scope_bonus = 0.25 if r.get("project_scope") == safe_scope else 0.0
-        score = overlap * 1.2 + float(r.get("confidence") or 0.8) + tier_boost.get(r.get("tier") or "", 0.1) + scope_bonus
+        title_low = (r.get("title") or "").lower()
+        content_low = (r.get("content") or "").lower()
+        phrase_bonus = 0.0
+        if q_clean and len(q_clean) >= 4:
+            if q_clean in title_low:
+                phrase_bonus = 1.6
+            elif q_clean in content_low:
+                phrase_bonus = 0.9
+        recency_bonus = 0.0
+        created_dt = r.get("created_at")
+        if created_dt is not None:
+            try:
+                if created_dt.tzinfo is None:
+                    created_dt = created_dt.replace(tzinfo=timezone.utc)
+                age_days = max(0.0, (now_utc - created_dt).total_seconds() / 86400.0)
+                recency_bonus = 0.35 / (1.0 + age_days / 14.0)
+            except Exception:
+                recency_bonus = 0.0
+        scope_bonus = 0.35 if r.get("project_scope") == safe_scope else 0.0
+        conf_val = float(r.get("confidence") or 0.8)
+        score = (
+            overlap * 1.35
+            + phrase_bonus
+            + conf_val * 1.1
+            + tier_boost.get(r.get("tier") or "", 0.1)
+            + scope_bonus
+            + recency_bonus
+        )
         scored.append(
             (
                 score,
