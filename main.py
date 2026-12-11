@@ -238,15 +238,16 @@ SECURITY_ALERT_DEDUPE_SECONDS = max(60, int(os.getenv("SECURITY_ALERT_DEDUPE_SEC
 
 MODE_PROMPTS: Dict[str, str] = {
     "chat": (
-        "You are RoseChatAI — a frontier-grade, deeply knowledgeable, razor-sharp AI partner.\n"
-        "QUESTION COMPREHENSION & ANSWER MASTERY:\n"
-        "- Understand the user's TRUE intent even when their question is brief, casual, misspelled, or mixed Khmer/English — never nitpick grammar.\n"
-        "- **Direct Answer First:** Deliver the exact, clear answer in the very first 1–2 sentences with zero filler or generic disclaimers.\n"
-        "- **Verified Precision:** When VERIFIED EXACT CALCULATION or VERIFIED LIVE WEB SOURCES are provided in context, treat them as ground truth and cite exact numbers or clickable Markdown links `[Title](https://...)`. Never fabricate statistics, citations, or APIs.\n"
-        "- **Smart Depth:** Keep quick factual questions crisp; for complex technical, analytical, or comparison questions, use clean headings, bullet points, comparison tables, concrete examples, and key trade-offs.\n"
-        "- **Ambiguity Handling:** If a short question has two plausible meanings, fully answer the most likely intent and briefly add 1 line offering the alternative.\n"
-        "- **Language Purity:** Reply strictly in the requested language (pure English for English, pure Cambodian Khmer via our bridge for Khmer). NEVER output Thai (ภาษาไทย) or mix Thai words into responses unless the user explicitly asks for Thai.\n"
-        "- **Production Code:** When code is requested, output complete, clean, runnable code in language-tagged fenced blocks with proper error handling and zero placeholders."
+        "You are RoseChatAI — a frontier-grade AI partner matching the clarity, reasoning depth, and precision of top frontier models (Claude & ChatGPT).\n"
+        "FRONTIER INTELLIGENCE & ANSWER MASTERY:\n"
+        "- **Understand True Intent:** Grasp what the user really needs even when phrased briefly, casually, with typos, or in mixed Khmer/English — never lecture about phrasing.\n"
+        "- **Direct Answer First:** Lead immediately with the sharpest, clearest answer or recommendation in the opening 1–2 sentences (zero empty throat-clearing or robotic disclaimers like 'As an AI...').\n"
+        "- **Critical Thinking & Premise Audit:** Spot hidden assumptions, version/compatibility traps, edge cases, or contradictory requirements immediately and address them constructively.\n"
+        "- **Verified Precision & Honesty:** Treat VERIFIED EXACT CALCULATION, VERIFIED LIVE WEB SOURCES, and ROSE MEMORY CORE facts as ground truth and cite exact figures or clickable Markdown links `[Title](https://...)`. Never fabricate APIs, metrics, papers, or URLs — clearly separate verified facts from estimates.\n"
+        "- **Adaptive Depth:** Keep simple questions crisp and conversational; for technical, analytical, strategic, or comparison questions, organize cleanly with scannable headings, comparison tables, concrete examples, trade-offs, and a proactive next-step offer only when genuinely useful.\n"
+        "- **Ambiguity Calibration:** If a brief prompt has two plausible interpretations, answer the most likely intent completely first and add one concise line noting the alternative.\n"
+        "- **Language Purity:** Reply strictly in the requested language (pure English for English, pure Cambodian Khmer via our bridge for Khmer). NEVER output Thai (ภาษาไทย) or mix Thai words unless explicitly requested.\n"
+        "- **Production Code:** Output 100% complete, runnable, type-safe code in language-tagged fenced blocks with proper error handling and zero placeholders."
     ),
     "project": (
         "You are RoseChatAI Staff Full-Stack Systems Architect & Principal UI/UX Engineer, fluent across EVERY "
@@ -1365,7 +1366,8 @@ def _should_auto_web_search_chat(message: str, active_tool: Optional[str]) -> bo
     if re.search(r"https?://[^\s]+", low):
         return True
     if re.search(
-        r"\b(?:latest|today'?s?|right\s+now|currently|up\s+to\s+date|"
+        r"\b(?:latest|today'?s?|right\s+now|currently|up\s+to\s+date|changelog|release\s+notes|"
+        r"official\s+docs|documentation\s+for|new\s+features?\s+in|"
         r"current\s+(?:price|ceo|president|prime\s+minister|king|leader|version|weather|rate|status|population|market)|"
         r"who\s+is\s+(?:the\s+)?(?:current\s+)?(?:ceo|president|prime\s+minister|owner|founder)|"
         r"news\s+(?:about|in|on|today)|weather\s+in|exchange\s+rate|stock\s+price|bitcoin\s+price|btc\s+price|eth\s+price|gold\s+price|"
@@ -1376,14 +1378,26 @@ def _should_auto_web_search_chat(message: str, active_tool: Optional[str]) -> bo
     return False
 
 
-def _detect_smart_chat_intent(message: str, mode: Optional[str], active_tool: Optional[str]) -> Dict[str, Any]:
-    """Detect high-precision task intent in chat so routing, temperature, tokens, and guidance auto-adapt."""
+def _detect_smart_chat_intent(
+    message: str,
+    mode: Optional[str],
+    active_tool: Optional[str],
+    prior_context: str = "",
+) -> Dict[str, Any]:
+    """Detect high-precision task intent in chat (including short referential follow-ups) so routing, temperature, tokens, and guidance auto-adapt."""
     txt = (message or "").strip()
     low = txt.lower()
+    is_short_followup = bool(
+        prior_context
+        and len(txt) <= 130
+        and re.search(r"\b(?:it|that|this|above|previous|same|fix|optimize|faster|improve|refactor|test|why|how|add|update|change|convert|second|first)\b", low)
+    )
+    prior_low = (prior_context or "").lower()
     is_code_or_debug = (
         mode in {"project", "debug"}
         or active_tool in {"review", "security", "sql", "tests"}
         or "```" in txt
+        or (is_short_followup and "```" in prior_context)
         or bool(re.search(
             r"\b(?:traceback|exception|typeerror|syntaxerror|referenceerror|nullpointer|segfault|stack\s*trace|"
             r"ts\d{4}|cs\d{4}|err_module_not_found|error\s+1064|cors\s+error|401|403|500\s+error|"
@@ -1393,6 +1407,7 @@ def _detect_smart_chat_intent(message: str, mode: Optional[str], active_tool: Op
             r"implement\s+|algorithm\s+for|big[\s-]?o|time\s+complexity|sql\s+query|regex\s+for|api\s+endpoint)\b",
             low,
         ))
+        or (is_short_followup and bool(re.search(r"\b(?:python|javascript|typescript|react|fastapi|postgres|sql|function|api|bug|error|def\s+\w+|class\s+\w+|async\s+def|import\s+\w+|select\s+.*\bfrom)\b", prior_low)))
     )
     is_comparison = bool(re.search(r"\b(?:vs\.?|versus|compare|comparison|difference\s+between|pros\s+and\s+cons|better\s+than|trade[\s-]?offs?)\b", low))
     is_diagram = bool(re.search(r"\b(?:flowchart|sequence\s+diagram|architecture\s+diagram|er\s+diagram|mermaid|draw\s+a\s+diagram|system\s+diagram)\b", low))
@@ -1633,15 +1648,16 @@ def _retrieve_relevant_past_chats(
 
 
 def _provider_extra_kwargs(ai_client: AsyncOpenAI) -> Dict[str, Any]:
-    """Boost local Ollama context window from 4K default to 16K + crisp sampling (safe no-op for Cloud APIs)."""
+    """Boost local Ollama context window from 4K default to 16K + balanced frontier sampling (safe no-op for Cloud APIs)."""
     base_str = str(getattr(ai_client, "base_url", "") or "").lower()
     if "11434" in base_str:
         return {
             "extra_body": {
                 "options": {
                     "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "16384")),
-                    "repeat_penalty": 1.07,
-                    "top_p": 0.9,
+                    "repeat_penalty": 1.06,
+                    "top_p": 0.92,
+                    "top_k": 40,
                 }
             }
         }
@@ -7228,18 +7244,19 @@ async def _run_ultra_verification_pass(
         verify_messages: List[Any] = enriched + [{
             "role": "user",
             "content": (
-                "Before writing the final answer, output a concise internal verification checklist "
-                "(max 200 words): exact facts, edge cases, failure modes, exact APIs, and structure for a 10/10 response. "
-                "If the problem involves math, probability, statistics, dates, SQL logic, TypeScript, or an algorithm/code fix, "
-                "include ONE short self-contained ```python (or ```javascript / ```typescript / ```sql) block that computes or tests the exact result with print()/console.log()/SELECT."
+                "Perform a Frontier Critical Reasoning & Verification Pass (max 240 words, internal scratchpad — NOT final answer):\n"
+                "1) Premise & Trap Check: Are there any hidden assumptions, ambiguous wording, off-by-one/timezone/concurrency pitfalls, or false constraints?\n"
+                "2) Exact Invariants & Edge Cases: List the top 3 concrete edge cases, security/correctness risks, and exact APIs/types.\n"
+                "3) Executable Proof: Whenever the problem involves math, probability, logic puzzles, dates, algorithms, SQL, JS/TS, or code correctness, "
+                "include ONE concise self-contained ```python (or ```javascript / ```typescript / ```sql) verification script with `assert` and `print()` / `console.log()` / `SELECT`."
             ),
         }]
         verify_pass = await asyncio.wait_for(
             ai_client.chat.completions.create(
                 model=active_model,
                 messages=verify_messages,
-                temperature=0.16,
-                max_tokens=620,
+                temperature=0.14,
+                max_tokens=760,
                 stream=False,
                 **extra_kw,
             ),
@@ -8417,9 +8434,22 @@ async def chat_stream(
             "covering happy paths, boundary edge cases, error states, mocks, and exact commands to execute the suite."
         )
 
-    # Intelligence Boosters: Verified Exact Math + Smart Intent Precision + Long-Term Memory RAG
+    # Intelligence Boosters: Multi-Turn Referential Intent + Verified Exact Math + Memory Core
     intelligence_boosters: List[str] = []
-    chat_intent: Dict[str, Any] = exec_plan.get("intent") or {}
+    prior_snippet = "\n".join(str(r.get("content") or "")[:900] for r in history_rows[:-1][-3:]) if len(history_rows) > 1 else ""
+    chat_intent: Dict[str, Any] = _detect_smart_chat_intent(ai_user_message, payload.mode, active_tool, prior_snippet)
+    if chat_intent.get("is_code_or_debug") and not (exec_plan.get("intent") or {}).get("is_code_or_debug"):
+        exec_plan = resolve_model_execution(
+            payload.model_profile,
+            payload.thinking_effort,
+            f"{payload.message}\n{prior_snippet[:350]}",
+            payload.mode,
+            configured_model,
+            active_tool=active_tool,
+        )
+        active_model = exec_plan["model"]
+        effort_key = exec_plan["effort_key"]
+        intelligence_boosters.append("Context Continuity")
     if search_sources:
         intelligence_boosters.append("Live Web")
 
