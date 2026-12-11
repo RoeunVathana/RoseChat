@@ -17086,21 +17086,57 @@ ${S_CLOSE}`;
           }
         });
         actionsBar.appendChild(saveNoteBtn);
+
+        const saveMemBtn = document.createElement('button');
+        saveMemBtn.type = 'button';
+        saveMemBtn.className = 'msg-util-btn';
+        saveMemBtn.innerHTML = '<span>&#129504; Save to Memory</span>';
+        saveMemBtn.title = 'Save this verified insight permanently into Rose Memory Core (secrets auto-redacted)';
+        saveMemBtn.addEventListener('click', async () => {
+          if (!state.user) {
+            openAuthModal('login');
+            showToast('Sign in to save insights to Rose Memory Core.', 'info');
+            return;
+          }
+          saveMemBtn.disabled = true;
+          try {
+            const title = (els.activeChatTitle.textContent || 'Saved Chat Insight').slice(0, 120);
+            const res = await apiFetch('/api/memory', {
+              method: 'POST',
+              body: JSON.stringify({
+                tier: ((extractedFiles && extractedFiles.length > 0) || /```[\s\S]+```/.test(rawContent || '')) ? 'L3_procedural' : 'L2_semantic',
+                title,
+                content: String(rawContent || '').slice(0, 2800),
+                project_scope: typeof shadowProjectScope === 'string' && shadowProjectScope ? shadowProjectScope : 'default',
+                confidence: 0.94,
+              }),
+            });
+            saveMemBtn.innerHTML = '<span>&#10003; Saved to Memory</span>';
+            showToast(`Saved to Rose Memory Core (${res?.tier || 'L2_semantic'})!`, 'success');
+          } catch (err) {
+            showToast(err.message || 'Could not save to Memory Core.', 'error');
+            saveMemBtn.disabled = false;
+          }
+        });
+        actionsBar.appendChild(saveMemBtn);
         footerEl.appendChild(actionsBar);
 
         // 3. Smart Context-Aware Follow-Up Chips on the latest assistant message
         if (isLatestAssistant) {
           const hasCode = (extractedFiles && extractedFiles.length > 0) || /```[\s\S]+```/.test(rawContent || '');
+          const lastUserMsg = ([...state.messages].reverse().find((m) => m && m.role === 'user')?.content || '').trim();
           const smartFollowups = hasCode
             ? [
               { label: '🧪 Add unit tests', prompt: 'Write complete runnable unit tests covering happy paths and edge cases for the code above.' },
               { label: '🛡️ Security & bug check', prompt: 'Audit the code above for bugs, edge cases, and security issues, and show any hardened fixes.' },
               { label: '⚡ Optimize & simplify', prompt: 'Optimize the code above for cleaner architecture and better performance.' },
+              ...(lastUserMsg ? [{ label: '🤖 Run in Shadow Swarm', swarmGoal: lastUserMsg }] : []),
             ]
             : [
               { label: '📋 Summarize key points', prompt: 'Summarize the key points above in 5 crisp bullet points with action items.' },
               { label: '🌏 Translate to Khmer', prompt: 'Translate the answer above into natural, clear Khmer.' },
               { label: '💡 Practical example', prompt: 'Give a concrete step-by-step real-world example of this.' },
+              ...(lastUserMsg ? [{ label: '🤖 Verify in Shadow Swarm', swarmGoal: lastUserMsg }] : []),
             ];
           const followupRow = document.createElement('div');
           followupRow.className = 'followup-row';
@@ -17109,7 +17145,19 @@ ${S_CLOSE}`;
             chip.type = 'button';
             chip.className = 'followup-chip';
             chip.innerHTML = `<span>${escapeHtml(item.label)}</span>`;
-            chip.addEventListener('click', () => sendMessage(item.prompt));
+            chip.addEventListener('click', () => {
+              if (item.swarmGoal) {
+                renderAgentsHub().then(() => {
+                  const box = document.getElementById('agentGoalInput');
+                  if (box) {
+                    box.value = item.swarmGoal;
+                    runShadowCloneSwarm();
+                  }
+                });
+                return;
+              }
+              sendMessage(item.prompt);
+            });
             followupRow.appendChild(chip);
           }
           footerEl.appendChild(followupRow);
@@ -17478,17 +17526,29 @@ ${S_CLOSE}`;
                   els.activeChatTitle.textContent = evt.session.title;
                   upsertSession(evt.session);
                   if (Array.isArray(evt.boosters) && evt.boosters.length > 0 && !assistantBubble.querySelector('.ai-boosters-bar')) {
-                    const boosterIcons = {
-                      'Live Web': '🌐',
-                      'Verified Math': '🧮',
-                      'Notebook Memory': '📓',
-                      'Cross-Chat Memory': '🧠',
-                      'Ultra Think & Verify': '⚡',
+                    const resolveBoosterIcon = (b) => {
+                      if (b.startsWith('Memory Core')) return '🧬';
+                      const boosterIcons = {
+                        'Live Web': '🌐',
+                        'Verified Math': '🧮',
+                        'Notebook Memory': '📓',
+                        'Cross-Chat Memory': '🧠',
+                        'Memory Saved': '💾',
+                        'Ultra Think & Verify': '⚡',
+                        'Deep Think & Verify': '🔎',
+                        'Auto Verify + Sandbox': '🧪',
+                        '⚡ Apex Verify + Auto-Heal': '🔬',
+                        'Staff Precision': '🛡️',
+                        'Context Continuity': '🔗',
+                        'Code Diagnostics': '🩺',
+                        'ភាសាខ្មែរ · Khmer': '🇰🇭',
+                      };
+                      return boosterIcons[b] || '✨';
                     };
                     const bbar = document.createElement('div');
                     bbar.className = 'ai-boosters-bar';
                     bbar.innerHTML = evt.boosters
-                      .map((b) => `<span class="ai-booster-pill">${boosterIcons[b] || '✨'} ${escapeHtml(b)}</span>`)
+                      .map((b) => `<span class="ai-booster-pill">${resolveBoosterIcon(b)} ${escapeHtml(b)}</span>`)
                       .join('');
                     assistantBubble.insertBefore(bbar, assistantMd);
                   }
@@ -17869,6 +17929,10 @@ ${S_CLOSE}`;
 
     // Instant `/` Slash Command Palette
     const SLASH_COMMANDS = [
+      { cmd: '/apex', desc: 'Switch AI Grade to ⚡ Apex Principal (8K + Verify)', action: 'apex' },
+      { cmd: '/swarm', desc: 'Run 4 parallel Shadow Clones + L0–L3 Memory Core', action: 'swarm' },
+      { cmd: '/remember', desc: 'Save a rule or fact permanently into Rose Memory Core', action: 'remember' },
+      { cmd: '/memory', desc: 'Open Rose Memory Core (L0–L3 Governance Panel)', action: 'memory' },
       { cmd: '/search', desc: 'Search the live web and answer with sources', tool: 'search' },
       { cmd: '/image', desc: 'Create artwork, illustrations, or UI graphics', tool: 'image' },
       { cmd: '/video', desc: 'Generate an animated motion video scene', tool: 'video' },
@@ -17907,6 +17971,34 @@ ${S_CLOSE}`;
       if (item.tool) {
         if (state.activeTool !== item.tool) setActiveTool(item.tool);
         els.messageInput.focus();
+      } else if (item.action === 'apex') {
+        state.modelProfile = 'apex';
+        state.thinkingEffort = 'high';
+        localStorage.setItem('nebulachat_model_profile', 'apex');
+        localStorage.setItem('nebulachat_thinking_effort', 'high');
+        syncThinkingEffortUI();
+        showToast('AI Grade switched to ⚡ Apex Principal (8K + Verify & Auto-Heal)!', 'success');
+        els.messageInput.focus();
+      } else if (item.action === 'swarm') {
+        renderAgentsHub().then(() => {
+          const box = document.getElementById('agentGoalInput');
+          if (box && remainder.trim()) {
+            box.value = remainder.trim();
+            runShadowCloneSwarm();
+          } else if (box) {
+            box.focus();
+          }
+        });
+      } else if (item.action === 'remember') {
+        const cleanRem = remainder.trim();
+        els.messageInput.value = cleanRem ? `Remember that ${cleanRem}` : 'Remember that ';
+        autoResizeTextarea();
+        els.messageInput.focus();
+      } else if (item.action === 'memory') {
+        renderAgentsHub().then(() => {
+          const panel = document.getElementById('roseMemoryCoreSection');
+          if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
       } else if (item.action === 'agents') {
         renderAgentsHub();
       } else if (item.action === 'new_chat') {
