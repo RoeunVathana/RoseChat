@@ -1,8 +1,9 @@
 {
   "version": "1.2.3",
-  "released_at": "2026-12-06",
+  "released_at": "2026-12-11",
   "title": "RoseChatAI v1.2.3 — Shadow Clone Swarm, 4-Tier Memory Core & 120fps Studio",
   "notes": [
+    "Shadow Clone Swarm (7-Stage Pipeline + 4 Parallel Clones: Memory Scout, Research, Self-Healing Builder Pass 2 & Reviewer Quality Gate) + 4-Tier Rose Memory Core (L0-L3, secret redaction, Forget/Export JSON, auto-capture in Chat & 16 Agent Tools)",
     "Autonomous AI Agent Engine v2: 14 sandboxed tools (new TypeScript, SQL & AST Code Diagnostics), parallel multi-tool execution (up to 3 concurrent tools/step), automatic LLM failover, live final_delta streaming reports, live milestone tracking, collapsible tool traces, verified metrics & in-place quick follow-up",
     "Coder Superpower Suite: live TypeScript & in-memory SQL sandboxes, HTML inline <script> JS syntax validation, 3-pass autonomous Auto-Fix with unified diff + 1-click Apply Fix & Gen Tests toolbar, deterministic AST/sandbox Code Diagnostics in chat, and 7-step Staff TDD Coder Agent",
     "Super-Strong AI Q&A Engine: deterministic Verified Math (quadratic/linear equations, mortgages, compound/simple interest, descriptive stats, combinatorics, primes, Fibonacci, base/unit conversions, calendar math), deep top-page Live Web reading + Wikipedia fallback, Smart Intent Auto-Routing, 2-Pass Think & Verify with Python/JS sandbox self-correction, streaming <think> stripper, and 16K Ollama context",
