@@ -409,7 +409,7 @@ MODEL_PROFILES: Dict[str, Dict[str, Any]] = {
     },
     "ultra": {
         "id": "ultra",
-        "label": "Ultra Architect",
+        "label": "Ultra Architect · v2.0",
         "pill_label": "Ultra",
         "subtitle": "2-Pass Think & Verify",
         "temperature_delta": -0.15,
@@ -419,6 +419,18 @@ MODEL_PROFILES: Dict[str, Dict[str, Any]] = {
             "verified, authoritative, zero-flaw response."
         ),
     },
+    "apex": {
+        "id": "apex",
+        "label": "⚡ Apex Principal (Flagship)",
+        "pill_label": "Apex",
+        "subtitle": "8K Context · Verify + Auto-Heal",
+        "temperature_delta": -0.20,
+        "extra_instruction": (
+            "Operate at Apex Principal Engineer / Research Scientist grade: decompose architecture, prove invariants, "
+            "audit security (OWASP, auth, injection, race conditions), supply complete zero-placeholder production code, "
+            "and verify every computation, SQL query, and edge case before delivering the final authoritative output."
+        ),
+    },
 }
 
 THINKING_EFFORT_CONFIG: Dict[str, Dict[str, Any]] = {
@@ -426,24 +438,24 @@ THINKING_EFFORT_CONFIG: Dict[str, Dict[str, Any]] = {
         "label": "Low",
         "subtitle": "Fast and efficient",
         "cost_units": 1,
-        "temperature": 0.38,
-        "max_tokens": 1800,
+        "temperature": 0.36,
+        "max_tokens": 2048,
         "instruction": "Keep reasoning crisp and deliver a fast, accurate, direct answer.",
     },
     "medium": {
         "label": "Medium",
         "subtitle": "Balanced depth",
         "cost_units": 2,
-        "temperature": 0.52,
-        "max_tokens": 3200,
+        "temperature": 0.48,
+        "max_tokens": 4096,
         "instruction": "Think clearly step-by-step, verify logic and syntax carefully, and provide a well-structured answer.",
     },
     "high": {
         "label": "High",
         "subtitle": "Extra thorough",
         "cost_units": 3,
-        "temperature": 0.42,
-        "max_tokens": 5120,
+        "temperature": 0.36,
+        "max_tokens": 7168,
         "instruction": (
             "Apply deep, thorough reasoning. Analyze edge cases, architecture trade-offs, security, "
             "and verify correctness carefully before presenting a comprehensive final solution."
@@ -483,7 +495,7 @@ def resolve_model_execution(
             if profile_key == "everyday" and not intent["is_code_or_debug"]:
                 selected_model = fast_m
             elif (
-                profile_key in {"deeper", "ultra"}
+                profile_key in {"deeper", "ultra", "apex"}
                 or intent["is_code_or_debug"]
                 or active_tool in {"review", "security", "sql", "tests", "research"}
             ):
@@ -522,7 +534,7 @@ def resolve_model_execution(
             effective_effort = "high"
     elif profile_key == "deeper" and effort_key == "low":
         effective_effort = "medium"
-    elif profile_key == "ultra":
+    elif profile_key in {"ultra", "apex"}:
         effective_effort = "high"
 
     effort_cfg = THINKING_EFFORT_CONFIG[effective_effort]
@@ -531,21 +543,23 @@ def resolve_model_execution(
     # Task-precision temperature tuning: coding/debug/SQL/security need razor-sharp low temperature
     base_temp = float(effort_cfg["temperature"]) + float(profile_cfg["temperature_delta"])
     if mode == "debug" or active_tool in {"sql", "security", "review", "tests"} or intent["is_code_or_debug"]:
-        base_temp = min(base_temp, 0.20)
+        base_temp = min(base_temp, 0.18 if profile_key == "apex" else 0.20)
     elif mode == "project":
-        base_temp = min(base_temp, 0.30)
+        base_temp = min(base_temp, 0.28 if profile_key == "apex" else 0.30)
     temperature = max(0.10, min(0.85, base_temp))
 
     max_tokens = int(effort_cfg["max_tokens"])
-    if mode == "project" or profile_key in {"deeper", "ultra"} or (is_complex and intent["is_code_or_debug"]):
-        max_tokens = max(max_tokens, 6144 if (profile_key == "ultra" or mode == "project" or effective_effort == "high") else 4608)
+    if profile_key == "apex":
+        max_tokens = max(max_tokens, 8192)
+    elif mode == "project" or profile_key in {"deeper", "ultra"} or (is_complex and intent["is_code_or_debug"]):
+        max_tokens = max(max_tokens, 7168 if (profile_key == "ultra" or mode == "project" or effective_effort == "high") else 5120)
     elif intent["is_code_or_debug"]:
         max_tokens = max(max_tokens, 4608)
 
     cost_units = int(effort_cfg["cost_units"])
     if profile_key == "deeper":
         cost_units = max(cost_units, 2)
-    elif profile_key == "ultra":
+    elif profile_key in {"ultra", "apex"}:
         cost_units = max(cost_units, 3)
 
     return {
@@ -4660,9 +4674,15 @@ async def list_models() -> Dict[str, Any]:
             },
             {
                 "id": "ultra",
-                "label": "Ultra Architect",
+                "label": "Ultra Architect · v2.0",
                 "pill_label": "Ultra",
                 "subtitle": "2-Pass Think & Verify",
+            },
+            {
+                "id": "apex",
+                "label": "⚡ Apex Principal (Flagship)",
+                "pill_label": "Apex",
+                "subtitle": "8K Context · Verify + Auto-Heal",
             },
         ],
         "efforts": [
@@ -8530,12 +8550,19 @@ async def chat_stream(
         active_tool not in {"image", "video"}
         and direct_khmer_source is None
         and (
-            exec_plan["profile_id"] == "ultra"
-            or (exec_plan["profile_id"] == "deeper" and bool(chat_intent.get("is_hard_reasoning")))
+            exec_plan["profile_id"] in {"ultra", "apex"}
+            or (exec_plan["profile_id"] == "deeper" and bool(chat_intent.get("is_hard_reasoning") or chat_intent.get("is_code_or_debug")))
+            or (exec_plan["profile_id"] == "auto" and exec_plan["effort_key"] == "high" and bool(chat_intent.get("is_hard_reasoning") or chat_intent.get("is_code_or_debug")))
         )
     )
     if run_think_verify:
-        intelligence_boosters.append("Ultra Think & Verify" if exec_plan["profile_id"] == "ultra" else "Deep Think & Verify")
+        badge_map = {
+            "apex": "⚡ Apex Verify + Auto-Heal",
+            "ultra": "Ultra Think & Verify",
+            "deeper": "Deep Think & Verify",
+            "auto": "Auto Verify + Sandbox",
+        }
+        intelligence_boosters.append(badge_map.get(exec_plan["profile_id"], "Deep Think & Verify"))
 
     if wants_khmer_output:
         intelligence_boosters.append("ភាសាខ្មែរ · Khmer")
@@ -8797,7 +8824,13 @@ async def chat_stream(
             else:
                 active_msgs: List[Any] = list(openai_messages)
                 if run_think_verify:
-                    pass_lbl = "Ultra Architect" if exec_plan["profile_id"] == "ultra" else "Deep Analyst"
+                    pass_lbl_map = {
+                        "apex": "Apex Principal",
+                        "ultra": "Ultra Architect",
+                        "deeper": "Deep Analyst",
+                        "auto": "Auto Engineer",
+                    }
+                    pass_lbl = pass_lbl_map.get(exec_plan["profile_id"], "Deep Analyst")
                     yield sse_event({"type": "progress", "step": 1, "total": 2, "label": f"{pass_lbl}: Thinking, verifying edge cases & running sandbox checks..."})
                     active_msgs, sandbox_ok = await _run_ultra_verification_pass(ai_client, active_model, active_msgs)
                     step2_lbl = "Sandbox verified — streaming final answer..." if sandbox_ok else "Streaming verified final answer..."
@@ -11564,6 +11597,16 @@ AI_PROCESS_CATALOG: Dict[str, Dict[str, str]] = {
             "4) Provide a small regression test proving the bug is permanently fixed."
         ),
     },
+    "architect": {
+        "label": "System & Cloud Architect",
+        "icon": "🏛️",
+        "desc": "Design full-stack production architecture with Mermaid diagram, DB DDL, API contracts & failure recovery.",
+        "system": (
+            "You are a Chief System & Cloud Architect. Produce a complete production blueprint containing: "
+            "1) Visual ```mermaid system flowchart/sequence diagram, 2) PostgreSQL DDL schema with indexes, "
+            "3) Core API contracts & auth/rate-limit boundaries, 4) Failure modes, caching & horizontal scaling strategy."
+        ),
+    },
 }
 
 
@@ -11617,31 +11660,113 @@ async def run_ai_process(
     if not admin_flags.get("feature_ai_agents", True) and not current_user.get("is_admin", False):
         raise HTTPException(status_code=403, detail="Extended AI Processes are temporarily paused by Admin.")
 
+    strong_code_processes = {"review", "security", "sql", "tests", "refactor", "convert", "api_design", "algorithm", "debug_deep", "architect"}
     ai_client, configured_model = get_ai_client()
-    exec_plan = resolve_model_execution(payload.model_profile, "medium", payload.content, "chat", configured_model)
+    desired_effort = "high" if proc_key in strong_code_processes else "medium"
+    desired_profile = payload.model_profile or ("apex" if proc_key in strong_code_processes else "auto")
+    exec_plan = resolve_model_execution(desired_profile, desired_effort, payload.content, "project" if proc_key in strong_code_processes else "chat", configured_model)
     active_model = str(exec_plan.get("model") or configured_model)
 
     # Atomically reserve plan quota or 1 extra credit before calling upstream AI
     proc_user_id = str(current_user["id"])
     with get_db_cursor() as cur:
         used_credit, usage_event_id, usage = _reserve_usage_or_credit(
-            cur, proc_user_id, cost_units=1, effort_key="medium", session_id=None
+            cur, proc_user_id, cost_units=1, effort_key=desired_effort, session_id=None
         )
 
     sys_prompt = proc_cfg["system"]
+    if proc_key in strong_code_processes:
+        sys_prompt += (
+            "\n\nSTRONG PROCESS QUALITY STANDARD:\n"
+            "- Output 100% complete, zero-placeholder, production-ready output.\n"
+            "- For code or SQL processes, include clean runnable code blocks with edge-case checks."
+        )
     if payload.target_language and payload.target_language.strip():
         sys_prompt += f"\nTarget language: {payload.target_language.strip()}."
 
-    try:
-        completion = await ai_client.chat.completions.create(
-            model=active_model,
-            messages=[
-                {"role": "system", "content": sys_prompt},
-                {"role": "user", "content": payload.content},
-            ],
-            temperature=0.3,
+    # Inject Rose Memory Core (L0-L3) context for personalized project accuracy
+    proc_memories = await asyncio.to_thread(_retrieve_scoped_memories, proc_user_id, payload.content, "default", 4)
+    if proc_memories:
+        sys_prompt += (
+            "\n\nROSE MEMORY CORE (L0–L3 User Context):\n"
+            + "\n".join(f"- [{m['tier']}] {m['title']}: {m['content'][:220]}" for m in proc_memories)
         )
-        output_text = (completion.choices[0].message.content or "").strip() if completion.choices else ""
+
+    wants_khmer = _should_respond_in_khmer(payload.content) and not (payload.target_language and "english" in payload.target_language.lower())
+    user_input_text = payload.content
+    if wants_khmer and KHMER_SCRIPT_REGEX.search(user_input_text):
+        tr_in = await asyncio.to_thread(translate_markdown_safe, user_input_text, "km", "en")
+        if tr_in and tr_in.strip():
+            user_input_text = tr_in.strip()
+        sys_prompt += "\nRespond in 100% pure English (our Khmer engine translates automatically)."
+
+    llm_state = {"client": ai_client, "model": active_model}
+    deadline = time.monotonic() + 75
+    verified_sandbox = False
+    self_healed = False
+    sandbox_output = ""
+    try:
+        proc_msgs = [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_input_text},
+        ]
+        completion = await _agent_llm_call_with_failover(
+            llm_state,
+            proc_msgs,
+            0.18 if proc_key in strong_code_processes else float(exec_plan.get("temperature") or 0.28),
+            int(exec_plan.get("max_tokens") or 4096),
+            deadline,
+            stream=False,
+        )
+        output_text = _strip_think_tags((completion.choices[0].message.content or "") if completion.choices else "")
+
+        # Automated Sandbox Verification + Self-Healing Pass 2 for code/SQL outputs
+        if proc_key in strong_code_processes and output_text:
+            code_m = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", output_text, re.I)
+            if code_m and code_m.group(2).strip():
+                lang_t = code_m.group(1).lower()
+                src_code = code_m.group(2).strip()[:3500]
+                if lang_t in {"javascript", "js"}:
+                    sb_out = await asyncio.to_thread(_run_sandboxed_javascript, src_code)
+                elif lang_t in {"typescript", "ts"}:
+                    sb_out = await asyncio.to_thread(_run_sandboxed_typescript, src_code)
+                elif lang_t == "sql":
+                    _ok_s, sb_out = await asyncio.to_thread(_run_sandboxed_sql, src_code)
+                else:
+                    sb_out = await asyncio.to_thread(_run_sandboxed_python, src_code)
+                err_rx = r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|AssertionError|SQL Error:|Error:|Sandbox blocked)"
+                has_err = bool(sb_out) and bool(re.search(err_rx, sb_out))
+                if has_err and time.monotonic() < (deadline - 15):
+                    heal_msgs = proc_msgs + [
+                        {"role": "assistant", "content": output_text[:2400]},
+                        {"role": "user", "content": f"Sandbox check reported an error:\n{sb_out[:900]}\n\nFix the code and return the complete corrected answer."},
+                    ]
+                    heal_comp = await _agent_llm_call_with_failover(llm_state, heal_msgs, 0.14, 4096, deadline, stream=False)
+                    healed_txt = _strip_think_tags((heal_comp.choices[0].message.content or "") if heal_comp.choices else "")
+                    if healed_txt:
+                        output_text = healed_txt
+                        code_m2 = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", output_text, re.I)
+                        if code_m2 and code_m2.group(2).strip():
+                            l2 = code_m2.group(1).lower()
+                            s2 = code_m2.group(2).strip()[:3500]
+                            if l2 in {"javascript", "js"}:
+                                sb_out = await asyncio.to_thread(_run_sandboxed_javascript, s2)
+                            elif l2 in {"typescript", "ts"}:
+                                sb_out = await asyncio.to_thread(_run_sandboxed_typescript, s2)
+                            elif l2 == "sql":
+                                _ok_s2, sb_out = await asyncio.to_thread(_run_sandboxed_sql, s2)
+                            else:
+                                sb_out = await asyncio.to_thread(_run_sandboxed_python, s2)
+                            has_err = bool(sb_out) and bool(re.search(err_rx, sb_out))
+                            if not has_err:
+                                self_healed = True
+                sandbox_output = (sb_out or "")[:1000]
+                verified_sandbox = bool(sb_out) and not has_err
+
+        if wants_khmer and output_text:
+            km_txt = await asyncio.to_thread(translate_markdown_safe, output_text, "auto", "km")
+            if km_txt and km_txt.strip():
+                output_text = await asyncio.to_thread(_ensure_pure_khmer_output, km_txt.strip())
     except Exception as exc:
         _refund_usage_or_credit(usage_event_id, proc_user_id, used_credit)
         logger.warning("AI process '%s' failed: %s", proc_key, exc)
@@ -11650,7 +11775,12 @@ async def run_ai_process(
     return {
         "process": proc_key,
         "label": proc_cfg["label"],
-        "model": active_model,
+        "model": str(llm_state.get("model") or active_model),
+        "grade": exec_plan.get("profile_id"),
+        "verified": verified_sandbox,
+        "self_healed": self_healed,
+        "sandbox_output": sandbox_output,
+        "memories_used": len(proc_memories),
         "output": output_text,
         "usage": usage,
     }

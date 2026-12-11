@@ -1,8 +1,9 @@
 {
   "version": "1.2.3",
   "released_at": "2026-12-11",
-  "title": "RoseChatAI v1.2.3 — Shadow Clone Swarm, 4-Tier Memory Core & 120fps Studio",
+  "title": "RoseChatAI v1.2.3 — Apex Principal Grade, Verified AI Processes & Shadow Clone Swarm",
   "notes": [
+    "New Apex Principal AI Grade (8K Context, Auto-Verify + Sandbox Self-Heal), 13 Verified AI Processes with Rose Memory Core & Sandbox Auto-Fix, plus 4-Clone Shadow Swarm",
     "Shadow Clone Swarm (7-Stage Pipeline + 4 Parallel Clones: Memory Scout, Research, Self-Healing Builder Pass 2 & Reviewer Quality Gate) + 4-Tier Rose Memory Core (L0-L3, secret redaction, Forget/Export JSON, auto-capture in Chat & 16 Agent Tools)",
     "Autonomous AI Agent Engine v2: 14 sandboxed tools (new TypeScript, SQL & AST Code Diagnostics), parallel multi-tool execution (up to 3 concurrent tools/step), automatic LLM failover, live final_delta streaming reports, live milestone tracking, collapsible tool traces, verified metrics & in-place quick follow-up",
     "Coder Superpower Suite: live TypeScript & in-memory SQL sandboxes, HTML inline <script> JS syntax validation, 3-pass autonomous Auto-Fix with unified diff + 1-click Apply Fix & Gen Tests toolbar, deterministic AST/sandbox Code Diagnostics in chat, and 7-step Staff TDD Coder Agent",
@@ -17,8 +18,8 @@
   "download_url": "https://rosechat-production.up.railway.app/download/RoseChatAI_1.2.3_x64-setup.exe",
   "repo_raw_base": "https://raw.githubusercontent.com/RoeunVathana/RoseChat/main",
   "sha256": {
-    "main.py": "769265f9e11c9819b2df9602f45c26d76e209a8b6bbc176f197d6fe4c336dddd",
-    "index.html": "144e082d58266ccddd31bd61651ead9fafc5e73fa373788d7d2dd28cbb078fd4",
+    "main.py": "1bad12f98a840462ae91ee12a9eee627eec8b653226e646ba05e98a0130d71e8",
+    "index.html": "5325d7cf0f471b1c7559bb9b9559f3ab0efef3adc1aba1ce600a45994b9859cc",
     "landing.html": "781c14373d38afb2a2ee8339af24917bc32e6eb74b13d915e3cf0b80d359e9bb",
     "auth.html": "672fd5d3e5b67d20e6b2729b03f11c07666a098d0a1a677f161bd83b7f19c759",
     "admin.html": "3af52274b867983edd636f7848e774e6a7077c90b1fc20382b5698ddb57d24db",
