@@ -37,7 +37,7 @@ Every pull request and push to `main` runs Python compilation, inline HTML/JavaS
 
 For automatic production deploys, add these GitHub Actions secrets: `RAILWAY_TOKEN`, `RAILWAY_PROJECT_ID`, and `RAILWAY_SERVICE_ID`. The deploy job runs only after validation passes and only on `main`.
 
-In Railway, attach a Redis service or managed Redis provider and set `REDIS_URL`, `REDIS_REQUIRED=true`, and `SERVERLESS_MODE=true`. Enable Serverless and set the service healthcheck path to `/api/health`. Keep `DB_POOL_MIN_CONN=1` and choose `DB_POOL_MAX_CONN` for the database plan; Redis uses `REDIS_MAX_CONNECTIONS` for its async pool.
+In Railway, attach a Redis service or managed Redis provider and set `REDIS_URL`, `REDIS_REQUIRED=true`, and `SERVERLESS_MODE=true`. Railway's injected `PORT` is used automatically; `APP_PORT` is only the local fallback. Set `PUBLIC_APP_URL` to the new server's exact HTTPS origin when using a custom domain, or let the app derive the origin from `RAILWAY_STATIC_URL` / `RAILWAY_PUBLIC_DOMAIN`. Enable Serverless and set the service healthcheck path to `/api/health`. Keep `DB_POOL_MIN_CONN=1` and choose `DB_POOL_MAX_CONN` for the database plan; Redis uses `REDIS_MAX_CONNECTIONS` for its async pool.
 
 ### AI support and Telegram
 
@@ -53,14 +53,14 @@ The Windows installer is Authenticode-signed when `WINDOWS_CODESIGN_PFX_BASE64`,
 
 ### Google sign-in
 
-Create a Google OAuth 2.0 **Web application** client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials). Add `https://rosechat-production.up.railway.app/api/auth/google/callback` as an Authorized redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as Railway Variables. Leave `GOOGLE_REDIRECT_URI` empty to use the public Railway URL automatically, or set it to the same exact HTTPS callback URL. Never commit or paste the client secret into source files.
+Create a Google OAuth 2.0 **Web application** client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials). Add `<PUBLIC_APP_URL>/api/auth/google/callback` as an Authorized redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as Railway Variables. Leave `GOOGLE_REDIRECT_URI` empty to use the configured Railway public URL automatically, or set it to the same exact HTTPS callback URL. Never commit or paste the client secret into source files.
 
 ### Visa / Mastercard payments
 
 Paid checkout uses Stripe-hosted Checkout. The browser redirects users to Stripe to enter card details, so full card numbers and CVC values never reach RoseChat or PostgreSQL. Set these as Railway Variables (keep all secrets server-side):
 
 - `STRIPE_SECRET_KEY`: use `sk_test_...` while testing, then `sk_live_...` for real payments.
-- `STRIPE_WEBHOOK_SECRET`: the signing secret for `https://rosechat-production.up.railway.app/api/payments/stripe-webhook`.
+- `STRIPE_WEBHOOK_SECRET`: the signing secret for `<PUBLIC_APP_URL>/api/payments/stripe-webhook`.
 - `APP_BASE_URL`: the exact public HTTPS origin used for success/cancel redirects.
 
 Create a Stripe webhook endpoint for `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Plans are unlocked only after a signed Stripe event or a server-side Stripe session verification confirms payment; the browser cannot mark an order paid.

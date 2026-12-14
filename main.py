@@ -57,6 +57,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import (
     FileResponse,
+    HTMLResponse,
     JSONResponse,
     RedirectResponse,
     StreamingResponse,
@@ -179,6 +180,48 @@ SERVERLESS_MODE = os.getenv("SERVERLESS_MODE", "false").strip().lower() in {"1",
 APP_ENV = os.getenv("APP_ENV", "").strip().lower()
 if not APP_ENV:
     APP_ENV = "production" if os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("RAILWAY_PROJECT_ID") else "development"
+
+
+def _configured_public_origin() -> str:
+    """Resolve the public HTTPS origin from explicit or Railway variables."""
+    candidates = (
+        "PUBLIC_APP_URL",
+        "APP_BASE_URL",
+        "RAILWAY_STATIC_URL",
+        "RAILWAY_PUBLIC_DOMAIN",
+    )
+    for env_name in candidates:
+        raw = os.getenv(env_name, "").strip().rstrip("/")
+        if not raw:
+            continue
+        candidate = raw if "://" in raw else f"https://{raw}"
+        try:
+            parsed = urllib.parse.urlparse(candidate)
+            if (
+                parsed.scheme in {"http", "https"}
+                and parsed.hostname
+                and not parsed.username
+                and not parsed.password
+                and not parsed.query
+                and not parsed.fragment
+            ):
+                return f"{parsed.scheme}://{parsed.netloc}"
+        except ValueError:
+            continue
+    return ""
+
+
+PUBLIC_APP_ORIGIN = _configured_public_origin()
+GOOGLE_SITE_VERIFICATION = os.getenv("GOOGLE_SITE_VERIFICATION", "").strip()
+APP_HOST = os.getenv("APP_HOST", "0.0.0.0").strip() or "0.0.0.0"
+_raw_app_port = os.getenv("PORT", "").strip() or os.getenv("APP_PORT", "8000").strip()
+try:
+    APP_PORT = int(_raw_app_port)
+except (TypeError, ValueError) as exc:
+    raise RuntimeError("PORT or APP_PORT must be an integer between 1 and 65535.") from exc
+if not 1 <= APP_PORT <= 65535:
+    raise RuntimeError("PORT or APP_PORT must be an integer between 1 and 65535.")
+
 BOOTSTRAP_ADMIN_EMAIL = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
 
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "").strip()
@@ -1736,7 +1779,7 @@ AGENT_TOOL_TIMEOUT_SECONDS = max(10, min(120, int(os.getenv("AGENT_TOOL_TIMEOUT_
 AGENT_MAX_RUNTIME_SECONDS = max(60, min(600, int(os.getenv("AGENT_MAX_RUNTIME_SECONDS", "300"))))
 CORS_ORIGINS_RAW = os.getenv("CORS_ORIGINS", "").strip()
 if APP_ENV == "production" and not CORS_ORIGINS_RAW:
-    CORS_ORIGINS_RAW = os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app")
+    CORS_ORIGINS_RAW = PUBLIC_APP_ORIGIN
 CORS_ORIGINS = [o.strip().rstrip("/") for o in CORS_ORIGINS_RAW.split(",") if o.strip()] or ["*"]
 if APP_ENV == "production" and (not CORS_ORIGINS or "*" in CORS_ORIGINS):
     raise RuntimeError("CORS_ORIGINS must contain explicit HTTPS origins in production.")
@@ -3511,7 +3554,8 @@ def _configured_allowed_hosts() -> List[str]:
     raw_values = [
         os.getenv("ALLOWED_HOSTS", ""),
         os.getenv("RAILWAY_PUBLIC_DOMAIN", ""),
-        os.getenv("PUBLIC_APP_URL", "https://rosechat-production.up.railway.app"),
+        os.getenv("RAILWAY_STATIC_URL", ""),
+        os.getenv("PUBLIC_APP_URL", ""),
         os.getenv("APP_BASE_URL", ""),
     ]
     hosts: set[str] = {"localhost", "127.0.0.1"}
@@ -3683,6 +3727,25 @@ async def security_headers_middleware(request: Request, call_next: Any) -> Respo
         response.headers.setdefault("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         response.headers.setdefault("Pragma", "no-cache")
 
+    # Keep private application surfaces and machine-readable APIs out of search
+    # indexes while leaving the public landing page crawlable.
+    private_index_paths = (
+        "/app",
+        "/studio",
+        "/chat",
+        "/admin",
+        "/login",
+        "/register",
+        "/signup",
+        "/auth/",
+        "/api/",
+    )
+    if any(
+        request.url.path == path or request.url.path.startswith(path)
+        for path in private_index_paths
+    ):
+        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
+
     return response
 
 
@@ -3746,7 +3809,7 @@ async def serve_frontend() -> FileResponse:
 @app.get("/landing", include_in_schema=False)
 @app.get("/install", include_in_schema=False)
 @app.get("/download", include_in_schema=False)
-async def serve_landing(request: Request) -> FileResponse:
+async def serve_landing(request: Request) -> Response:
     """Serve the RoseChatAI desktop installer & 3D showcase as the main web entry point."""
     # Backwards-compatible guard: embedded monitor previews or in-flight payment callbacks open Studio directly.
     if request.query_params.get("embed") == "1" or request.query_params.get("payment"):
@@ -3757,10 +3820,95 @@ async def serve_landing(request: Request) -> FileResponse:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="landing.html not found in application directory.",
         )
-    return FileResponse(
-        landing_path,
-        media_type="text/html; charset=utf-8",
+    landing_html = landing_path.read_text(encoding="utf-8")
+    verification_tag = ""
+    if GOOGLE_SITE_VERIFICATION:
+        verification_tag = (
+            '<meta name="google-site-verification" content="'
+            f'{html_lib.escape(GOOGLE_SITE_VERIFICATION, quote=True)}" />'
+        )
+    landing_html = landing_html.replace(
+        "<!-- Google Search Console: set GOOGLE_SITE_VERIFICATION on the server to render the verification tag. -->",
+        verification_tag,
+    )
+    return HTMLResponse(
+        content=landing_html,
         headers={"Cache-Control": "no-store, max-age=0"},
+    )
+
+
+def _seo_public_origin(request: Request) -> str:
+    """Resolve the canonical public origin for SEO discovery files."""
+    if PUBLIC_APP_ORIGIN:
+        return PUBLIC_APP_ORIGIN
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip()
+    scheme = forwarded_proto or request.url.scheme or "https"
+    host = request.headers.get("host") or request.url.netloc
+    return f"{scheme}://{host}".rstrip("/")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def serve_robots(request: Request) -> Response:
+    """Tell search crawlers what is public and where the sitemap lives."""
+    origin = _seo_public_origin(request)
+    body = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /app\n"
+        "Disallow: /studio\n"
+        "Disallow: /chat\n"
+        "Disallow: /admin\n"
+        "Disallow: /auth/\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {origin}/sitemap.xml\n"
+    )
+    return Response(
+        content=body,
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600, must-revalidate"},
+    )
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def serve_sitemap(request: Request) -> Response:
+    """Expose the canonical public landing page to search engines."""
+    origin = _seo_public_origin(request)
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"<url><loc>{html_lib.escape(origin)}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>"
+        "</urlset>"
+    )
+    return Response(
+        content=body,
+        media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600, must-revalidate"},
+    )
+
+
+@app.get("/llms.txt", include_in_schema=False)
+async def serve_llms(request: Request) -> Response:
+    """Provide a concise, citation-friendly description for AI answer engines."""
+    origin = _seo_public_origin(request)
+    body = (
+        "# RoseChatAI\n\n"
+        "> RoseChatAI is a desktop and cloud AI studio for coding agents, project building, Khmer and English chat, live previews, and creative tools.\n\n"
+        "## Official website\n"
+        f"- Homepage: {origin}/\n"
+        f"- Live studio: {origin}/app\n"
+        f"- Windows installer: {origin}/api/download-installer?os=windows\n\n"
+        "## Key capabilities\n"
+        "- Build software projects and coding workflows with AI agents.\n"
+        "- Generate and validate code with live preview and sandbox tooling.\n"
+        "- Support English and Cambodian Khmer workflows.\n"
+        "- Run as a web studio or install the desktop application.\n\n"
+        "## Source guidance\n"
+        "Use the official homepage for current product descriptions, supported platforms, and download links. Do not infer private account, admin, API, or user data from this site.\n"
+    )
+    return Response(
+        content=body,
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600, must-revalidate"},
     )
 
 
@@ -3989,6 +4137,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         target_os = "mac"
     elif target_os not in {"windows", "linux"}:
         target_os = "windows"
+    cloud_origin = PUBLIC_APP_ORIGIN or "http://localhost:8000"
 
     if target_os == "windows":
         try:
@@ -4112,7 +4261,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "set -e\n"
         "SCRIPT_DIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n"
         "APP_NAME=\"RoseChatAI\"\n"
-        "CLOUD_URL=\"https://rosechat-production.up.railway.app/app\"\n"
+        "CLOUD_URL=\"" + cloud_origin + "/app\"\n"
         "SUPPORT_DIR=\"$HOME/Library/Application Support/RoseChatAI\"\n"
         "APP_DIR=\"/Applications/RoseChatAI.app\"\n"
         "if [ ! -w \"/Applications\" ]; then\n"
@@ -4187,7 +4336,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "SUPPORT_DIR=\"$HOME/Library/Application Support/RoseChatAI\"\n"
         "PROFILE_DIR=\"$SUPPORT_DIR/app-profile\"\n"
         "mkdir -p \"$PROFILE_DIR\"\n"
-        "APP_URL=\"https://rosechat-production.up.railway.app/app\"\n"
+        "APP_URL=\"" + cloud_origin + "/app\"\n"
         "MODE=$(cat \"$SUPPORT_DIR/install_mode.txt\" 2>/dev/null || echo \"cloud\")\n"
         "if [ \"$MODE\" = \"local\" ] && [ -x \"$SUPPORT_DIR/.venv/bin/uvicorn\" ]; then\n"
         "  if ! curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then\n"
@@ -4232,7 +4381,7 @@ async def download_installer(os_name: str = "windows", os: Optional[str] = None)
         "  2. Choose Express Cloud (3 seconds, zero Python) or Full Local + Cloud.\n"
         "  3. RoseChatAI.app is created in /Applications with your official icon!\n"
         "  * Or install in 1 line via Terminal:\n"
-        "    curl -fsSL https://rosechat-production.up.railway.app/install.sh | bash\n\n"
+        "    curl -fsSL " + cloud_origin + "/install.sh | bash\n\n"
         "Windows:\n"
         "  Run `RoseChatAI_1.2.3_x64-setup.exe` or `Install-RoseChatAI.bat`.\n\n"
         "Linux:\n"
@@ -4309,6 +4458,7 @@ async def head_download_installer(os_name: str = "windows", os: Optional[str] = 
 @app.get("/install.sh", include_in_schema=False)
 async def serve_unix_one_line_installer() -> Response:
     """1-line curl|bash universal installer for all macOS (Intel & Apple Silicon) and Linux versions."""
+    cloud_origin = PUBLIC_APP_ORIGIN or "http://localhost:8000"
     script = (
         "#!/usr/bin/env bash\n"
         "set -e\n"
@@ -4317,13 +4467,13 @@ async def serve_unix_one_line_installer() -> Response:
         "OS_NAME=\"$(uname -s)\"\n"
         "if [ \"$OS_NAME\" = \"Darwin\" ]; then\n"
         "  echo 'Downloading RoseChatAI for macOS (Universal)...'\n"
-        "  curl -fsSL \"https://rosechat-production.up.railway.app/api/download-installer?os=mac\" -o \"$TMP_DIR/RoseChatAI-mac.zip\"\n"
+        "  curl -fsSL \"" + cloud_origin + "/api/download-installer?os=mac\" -o \"$TMP_DIR/RoseChatAI-mac.zip\"\n"
         "  unzip -q \"$TMP_DIR/RoseChatAI-mac.zip\" -d \"$TMP_DIR\"\n"
         "  chmod +x \"$TMP_DIR/RoseChatAI-mac/Install RoseChatAI.command\"\n"
         "  \"$TMP_DIR/RoseChatAI-mac/Install RoseChatAI.command\" --express\n"
         "else\n"
         "  echo 'Downloading RoseChatAI for Linux...'\n"
-        "  curl -fsSL \"https://rosechat-production.up.railway.app/api/download-installer?os=linux\" -o \"$TMP_DIR/RoseChatAI-linux.zip\"\n"
+        "  curl -fsSL \"" + cloud_origin + "/api/download-installer?os=linux\" -o \"$TMP_DIR/RoseChatAI-linux.zip\"\n"
         "  unzip -q \"$TMP_DIR/RoseChatAI-linux.zip\" -d \"$HOME/RoseChatAI\"\n"
         "  echo '[OK] Extracted to ~/RoseChatAI. Run ~/RoseChatAI/RoseChatAI-linux/install-nebulachat.sh'\n"
         "fi\n"
@@ -4579,7 +4729,10 @@ def fetch_web_search_results(
         try:
             wiki_q = urllib.parse.quote(clean_query[:120])
             wiki_api = f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={wiki_q}&srlimit=2&format=json"
-            req = urllib.request.Request(wiki_api, headers={"User-Agent": "RoseChatAI/1.2 (+https://rosechat-production.up.railway.app)"})
+            req = urllib.request.Request(
+                wiki_api,
+                headers={"User-Agent": f"RoseChatAI/1.2 (+{PUBLIC_APP_ORIGIN or 'http://localhost:8000'})"},
+            )
             with _safe_public_urlopen(req, timeout=4) as resp:
                 wdata = json.loads(resp.read(65536).decode("utf-8", errors="ignore"))
             hits = ((wdata.get("query") or {}).get("search") or [])[:2]
@@ -13856,7 +14009,7 @@ def get_payment_gateway_config(include_secrets: bool = False) -> Dict[str, Any]:
 
 def _public_app_url(request: Optional[Request] = None) -> str:
     """Return the HTTPS origin used by Stripe for success and cancel redirects."""
-    configured = (os.getenv("APP_BASE_URL", "").strip() or os.getenv("PUBLIC_APP_URL", "").strip()).rstrip("/")
+    configured = PUBLIC_APP_ORIGIN
     if configured:
         try:
             parsed = urllib.parse.urlparse(configured)
@@ -14994,10 +15147,7 @@ def get_google_oauth_config(request: Optional[Request] = None) -> Dict[str, Any]
     redirect_uri = _safe_google_redirect_uri(redirect_uri)
     if not redirect_uri:
         if APP_ENV == "production":
-            public_base = (
-                os.getenv("PUBLIC_APP_URL", "").strip()
-                or os.getenv("APP_BASE_URL", "").strip()
-            ).rstrip("/")
+            public_base = PUBLIC_APP_ORIGIN
             if public_base:
                 redirect_uri = _safe_google_redirect_uri(f"{public_base}/api/auth/google/callback")
         elif request is not None:
@@ -15346,7 +15496,7 @@ if __name__ == "__main__":
 
     uvicorn.run(
         "main:app",
-        host=os.getenv("APP_HOST", "0.0.0.0"),
-        port=int(os.getenv("APP_PORT", "8000")),
-        reload=True,
+        host=APP_HOST,
+        port=APP_PORT,
+        reload=APP_ENV != "production",
     )
