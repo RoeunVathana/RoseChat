@@ -6705,6 +6705,70 @@
       color: #0369A1;
     }
 
+    .ai-process-panel {
+      margin: 18px 0 22px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.08) 0%, rgba(15, 23, 42, 0.72) 60%, rgba(14, 165, 233, 0.07) 100%);
+    }
+
+    .ai-process-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 10px 0 12px;
+    }
+
+    .ai-process-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(15, 23, 42, 0.60);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .ai-process-pill:hover {
+      border-color: rgba(168, 85, 247, 0.45);
+      color: var(--text-primary);
+    }
+
+    .ai-process-pill.active {
+      border-color: rgba(168, 85, 247, 0.72);
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.30), rgba(56, 189, 248, 0.20));
+      color: #FFFFFF;
+    }
+
+    .ai-process-result {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(9, 13, 24, 0.72);
+    }
+
+    html[data-theme="light"] .ai-process-panel {
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.05) 0%, #FFFFFF 60%, rgba(14, 165, 233, 0.05) 100%);
+      border-color: rgba(124, 58, 237, 0.22);
+    }
+
+    html[data-theme="light"] .ai-process-pill,
+    html[data-theme="light"] .ai-process-result {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #1E293B;
+    }
+
+    html[data-theme="light"] .ai-process-pill.active {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.15), rgba(14, 165, 233, 0.12));
+      border-color: #7C3AED;
+      color: #5B21B6;
+    }
+
     html[data-theme="light"] .agent-progress-track {
       background: rgba(15, 23, 42, 0.08);
     }
@@ -19655,6 +19719,20 @@ ${S_CLOSE}`;
               </div>
             </div>
 
+            <!-- AI Process Powerhouse (16 Multi-Pass Verified Workflows) -->
+            <div class="ai-process-panel" id="aiProcessPowerhouse">
+              <div class="memory-core-header" style="margin-bottom: 6px;">
+                <div>
+                  <div style="font-size: 14.5px; font-weight: 700; color: var(--text-primary);">&#9889; Strong AI Process Studio &bull; <span id="aiProcCountLabel">16 Verified Workflows</span></div>
+                  <div id="aiProcDescLabel" style="font-size: 11.8px; color: var(--text-secondary);">Best-of-2 Voting + Sandbox Auto-Heal + AST Diagnostics + Exact Math + Live Web + L0–L3 Memory</div>
+                </div>
+                <button id="runAiProcessBtn" type="button" class="agent-launch-btn" style="height: 34px; padding: 0 16px; font-size: 12.5px;">&#9889; Run Process</button>
+              </div>
+              <div class="ai-process-pills" id="aiProcessPillsWrap"></div>
+              <textarea id="aiProcessInput" rows="3" class="agent-mission-textarea" style="min-height: 76px;" placeholder="Paste code, SQL, error stack trace, article, architecture goal, or Khmer/English text for the selected workflow..."></textarea>
+              <div id="aiProcessResultWrap" class="ai-process-result" style="display: none;"></div>
+            </div>
+
             <div class="hub-section-label" style="margin-top: 6px;"><span>Choose Specialist Agent</span><span>Click any card to switch</span></div>
             <div class="agents-cat-tabs" id="agentsCatTabs">
               <button type="button" class="agents-cat-tab${activeAgentsCategory === 'all' ? ' active' : ''}" data-agent-cat="all">All (${allAgents.length})</button>
@@ -19844,6 +19922,7 @@ ${S_CLOSE}`;
       if (exportMemBtn) exportMemBtn.addEventListener('click', () => exportMemoryCoreJson());
       if (addMemBtn) addMemBtn.addEventListener('click', () => saveManualMemory());
       loadMemoryCorePanel(shadowProjectScope);
+      initAiProcessPowerhouse();
       stopBtn.addEventListener('click', () => {
         if (activeAgentAbort) activeAgentAbort.abort();
       });
@@ -20419,6 +20498,111 @@ ${S_CLOSE}`;
       } catch (err) {
         showToast(err.message || 'Could not export memories.', 'error');
       }
+    }
+
+    let selectedAiProcessId = 'debug_deep';
+    let cachedAiProcesses = [];
+
+    async function initAiProcessPowerhouse() {
+      const pillsWrap = document.getElementById('aiProcessPillsWrap');
+      const countLbl = document.getElementById('aiProcCountLabel');
+      const descLbl = document.getElementById('aiProcDescLabel');
+      const runBtn = document.getElementById('runAiProcessBtn');
+      if (!pillsWrap || !runBtn) return;
+
+      const renderPills = (list) => {
+        if (countLbl) countLbl.textContent = `${list.length} Verified Workflows`;
+        pillsWrap.innerHTML = list.map((p) => `
+          <button type="button" class="ai-process-pill${p.id === selectedAiProcessId ? ' active' : ''}" data-proc-id="${escapeHtml(p.id)}" title="${escapeHtml(p.desc || '')}">
+            ${escapeHtml(p.icon || '⚡')} ${escapeHtml(p.label)}
+          </button>
+        `).join('');
+        const activeObj = list.find((p) => p.id === selectedAiProcessId) || list[0];
+        if (activeObj && descLbl) descLbl.textContent = activeObj.desc || '';
+        pillsWrap.querySelectorAll('[data-proc-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedAiProcessId = btn.dataset.procId;
+            renderPills(list);
+          });
+        });
+      };
+
+      if (!cachedAiProcesses.length) {
+        try {
+          const data = await apiFetch('/api/ai/processes');
+          cachedAiProcesses = Array.isArray(data?.processes) ? data.processes : [];
+        } catch {
+          cachedAiProcesses = [
+            { id: 'debug_deep', icon: '🐛', label: 'Deep Debugger', desc: 'Pinpoint subtle bugs & verify patch in sandbox' },
+            { id: 'security', icon: '🛡️', label: 'Security Audit', desc: 'OWASP Top 10 audit & hardened fixes' },
+            { id: 'architect', icon: '🏗️', label: 'System Architect', desc: 'Architecture diagram, schema, APIs & scaling' },
+            { id: 'tests', icon: '🧪', label: 'Unit Tests', desc: 'Runnable pytest / Jest / SQL test suite' },
+          ];
+        }
+      }
+      if (cachedAiProcesses.length && !cachedAiProcesses.some((p) => p.id === selectedAiProcessId)) {
+        selectedAiProcessId = cachedAiProcesses[0].id;
+      }
+      renderPills(cachedAiProcesses);
+
+      runBtn.onclick = async () => {
+        if (!state.user) {
+          openAuthModal('login');
+          showToast('Sign in to run Strong AI Processes.', 'info');
+          return;
+        }
+        const inputEl = document.getElementById('aiProcessInput');
+        const outWrap = document.getElementById('aiProcessResultWrap');
+        const content = (inputEl ? inputEl.value : '').trim();
+        if (!content) {
+          showToast('Enter text, code, or a topic for this AI process.', 'info');
+          if (inputEl) inputEl.focus();
+          return;
+        }
+        runBtn.disabled = true;
+        runBtn.textContent = 'Running & Verifying...';
+        outWrap.style.display = 'block';
+        outWrap.innerHTML = '<div style="font-size:12.5px;color:var(--text-secondary);">Running multi-pass AI process (Memory Core + Diagnostics + Sandbox Verification)...</div>';
+        try {
+          const res = await apiFetch('/api/ai/process', {
+            method: 'POST',
+            body: JSON.stringify({
+              process: selectedAiProcessId,
+              content,
+              model_profile: 'apex',
+            }),
+          });
+          const badges = [];
+          if (res.best_of_two) badges.push('🏆 Best-of-2 Voting');
+          if (res.verified) badges.push('✅ Sandbox Verified');
+          if (res.self_healed) badges.push('🔧 Self-Healed Pass 2');
+          if (res.math_verified) badges.push('🧮 Exact Math');
+          if (res.diagnostics_used) badges.push('🩺 AST Checked');
+          if (res.web_sources_used > 0) badges.push(`🌐 ${res.web_sources_used} Web Sources`);
+          if (res.memories_used > 0) badges.push(`🧬 ${res.memories_used} Memories`);
+          outWrap.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.08);">
+              <div style="font-size:13px;font-weight:700;color:var(--accent-light);">${escapeHtml(res.label || selectedAiProcessId)} &bull; ${escapeHtml(res.model || '')}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${badges.map((b) => `<span class="ai-booster-pill">${escapeHtml(b)}</span>`).join('')}
+                <button type="button" id="copyProcResultBtn" class="msg-util-btn" style="height:26px;font-size:11.5px;">Copy</button>
+              </div>
+            </div>
+            <div class="markdown-body" id="aiProcessMarkdownOut"></div>
+          `;
+          const mdOut = document.getElementById('aiProcessMarkdownOut');
+          if (mdOut) renderMarkdownInto(mdOut, res.output || '', false);
+          const cpBtn = document.getElementById('copyProcResultBtn');
+          if (cpBtn) cpBtn.onclick = () => { navigator.clipboard.writeText(res.output || ''); showToast('Process output copied!', 'success'); };
+          if (res.usage) updateUsageUI(res.usage);
+        } catch (err) {
+          outWrap.innerHTML = `<div style="color:#F87171;font-size:12.5px;">${escapeHtml(err.message || 'Process execution failed.')}</div>`;
+          showToast(err.message || 'AI process failed.', 'error');
+        } finally {
+          runBtn.disabled = false;
+          runBtn.innerHTML = '&#9889; Run Process';
+        }
+      };
     }
 
     function updateShadowStageBar(activeStage) {

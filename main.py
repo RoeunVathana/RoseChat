@@ -11856,7 +11856,11 @@ AI_PROCESS_CATALOG: Dict[str, Dict[str, str]] = {
         "label": "Architecture & Flowchart",
         "icon": "🗺️",
         "desc": "Generate clean Mermaid flowcharts, sequence diagrams & ER database diagrams.",
-        "system": "You are a senior QA automation engineer. Output complete, runnable automated tests covering happy paths, edge cases, and failure handling with exact run commands.",
+        "system": (
+            "You are a Principal Systems Architect & Diagram Specialist. Generate valid, crisp Mermaid diagram syntax "
+            "inside a fenced ```mermaid code block (`flowchart TD`/`LR`, `sequenceDiagram`, `erDiagram`, or `stateDiagram-v2`) "
+            "quoting node labels containing parentheses/brackets, followed by a concise bullet breakdown of each component."
+        ),
     },
     "review": {
         "label": "Senior Code Review",
@@ -11942,14 +11946,43 @@ AI_PROCESS_CATALOG: Dict[str, Dict[str, str]] = {
             "4) Provide a small regression test proving the bug is permanently fixed."
         ),
     },
-    "architect": {
-        "label": "System & Cloud Architect",
-        "icon": "🏛️",
-        "desc": "Design full-stack production architecture with Mermaid diagram, DB DDL, API contracts & failure recovery.",
+    "security": {
+        "label": "Security & OWASP Audit",
+        "icon": "🛡️",
+        "desc": "Audit code/architecture for OWASP Top 10, SQLi, XSS, SSRF, auth & secrets with hardened fixes.",
         "system": (
-            "You are a Chief System & Cloud Architect. Produce a complete production blueprint containing: "
-            "1) Visual ```mermaid system flowchart/sequence diagram, 2) PostgreSQL DDL schema with indexes, "
-            "3) Core API contracts & auth/rate-limit boundaries, 4) Failure modes, caching & horizontal scaling strategy."
+            "You are a Principal Application Security Engineer. Audit the input for OWASP Top 10 vulnerabilities, "
+            "authentication/JWT weaknesses, SQL injection, XSS, SSRF, CSRF, race conditions, and exposed secrets. "
+            "Rank findings by Severity (Critical/High/Medium/Low), show exploit risk, and output complete hardened code."
+        ),
+    },
+    "tests": {
+        "label": "QA & Unit Test Suite",
+        "icon": "🧪",
+        "desc": "Generate complete runnable pytest/Jest/Vitest suites covering happy paths & boundary edge cases.",
+        "system": (
+            "You are a Staff QA Automation Engineer. Generate complete, runnable automated unit & integration tests "
+            "(pytest, Jest, Vitest, or SQL assertions matching the input language) covering happy paths, boundary "
+            "edge cases, error states, and exact commands to run the suite."
+        ),
+    },
+    "research": {
+        "label": "Live Web Deep Research",
+        "icon": "🔎",
+        "desc": "Search live web & URLs, cross-check sources, and deliver an executive cited brief.",
+        "system": (
+            "You are a Principal Research Analyst. Synthesize VERIFIED LIVE WEB SOURCES and the user's topic into an "
+            "executive brief with: 1) Direct Answer Summary, 2) Cited Key Findings `[Title](https://...)`, "
+            "3) Structured Comparison Table, and 4) Risks & Actionable Recommendations."
+        ),
+    },
+    "explain": {
+        "label": "Deep Concept Explainer",
+        "icon": "🎓",
+        "desc": "Break down hard topics into clear mental models, runnable examples & common pitfalls.",
+        "system": (
+            "You are a Master Computer Science & Engineering Educator. Break down the topic into an intuitive mental model, "
+            "step-by-step mechanics, a concrete runnable example, common mistakes to avoid, and a crisp 3-bullet recap."
         ),
     },
 }
@@ -12007,7 +12040,7 @@ async def run_ai_process(
 
     strong_code_processes = {"review", "security", "sql", "tests", "refactor", "convert", "api_design", "algorithm", "debug_deep", "architect"}
     ai_client, configured_model = get_ai_client()
-    desired_effort = "high" if proc_key in strong_code_processes else "medium"
+    desired_effort = "high" if proc_key in strong_code_processes or proc_key == "research" else "medium"
     desired_profile = payload.model_profile or ("apex" if proc_key in strong_code_processes else "auto")
     exec_plan = resolve_model_execution(desired_profile, desired_effort, payload.content, "project" if proc_key in strong_code_processes else "chat", configured_model)
     active_model = str(exec_plan.get("model") or configured_model)
@@ -12024,18 +12057,10 @@ async def run_ai_process(
         sys_prompt += (
             "\n\nSTRONG PROCESS QUALITY STANDARD:\n"
             "- Output 100% complete, zero-placeholder, production-ready output.\n"
-            "- For code or SQL processes, include clean runnable code blocks with edge-case checks."
+            "- Include one clean self-contained runnable code/SQL block with assertions or verification output so the sandbox can validate it."
         )
     if payload.target_language and payload.target_language.strip():
         sys_prompt += f"\nTarget language: {payload.target_language.strip()}."
-
-    # Inject Rose Memory Core (L0-L3) context for personalized project accuracy
-    proc_memories = await asyncio.to_thread(_retrieve_scoped_memories, proc_user_id, payload.content, "default", 4)
-    if proc_memories:
-        sys_prompt += (
-            "\n\nROSE MEMORY CORE (L0–L3 User Context):\n"
-            + "\n".join(f"- [{m['tier']}] {m['title']}: {m['content'][:220]}" for m in proc_memories)
-        )
 
     wants_khmer = _should_respond_in_khmer(payload.content) and not (payload.target_language and "english" in payload.target_language.lower())
     user_input_text = payload.content
@@ -12045,68 +12070,132 @@ async def run_ai_process(
             user_input_text = tr_in.strip()
         sys_prompt += "\nRespond in 100% pure English (our Khmer engine translates automatically)."
 
+    # Grounding Stack: Rose Memory Core + Verified Exact Math + AST Code Diagnostics + Live Web/URL
+    grounding_blocks: List[str] = []
+    proc_memories = await asyncio.to_thread(_retrieve_scoped_memories, proc_user_id, user_input_text, "default", 4)
+    if proc_memories:
+        grounding_blocks.append(
+            "ROSE MEMORY CORE (L0–L3 User Context):\n"
+            + "\n".join(f"- [{m['tier']}] {m['title']}: {m['content'][:220]}" for m in proc_memories)
+        )
+
+    math_verified = False
+    verified_math = _compute_verified_math_context(payload.content) or _compute_verified_math_context(user_input_text)
+    if verified_math:
+        math_verified = True
+        grounding_blocks.append(f"VERIFIED EXACT MATH (ground truth figures):\n{verified_math}")
+
+    diagnostics_used = False
+    if proc_key in strong_code_processes and len(payload.content) <= 18000:
+        fenced_code = payload.content if "```" in payload.content else f"```\n{payload.content}\n```"
+        diag_res = await asyncio.to_thread(_analyze_user_code_context, fenced_code, "debug")
+        if diag_res:
+            diagnostics_used = True
+            grounding_blocks.append(f"PRE-RUN AST & SANDBOX DIAGNOSTICS:\n{diag_res[:1800]}")
+
+    web_sources_used = 0
+    url_m = re.search(r"https?://[^\s)\"'>]+", user_input_text)
+    if (proc_key == "research" or url_m) and admin_flags.get("feature_web_search", True):
+        live_parts: List[str] = []
+        if url_m:
+            pg = await asyncio.to_thread(fetch_single_remote_page, url_m.group(0))
+            if pg:
+                web_sources_used += 1
+                live_parts.append(f"- [{pg.get('title','URL')}]({pg.get('url', url_m.group(0))}): {(pg.get('page_text') or '')[:1200]}")
+        if proc_key == "research" and web_sources_used == 0:
+            hits = await asyncio.to_thread(fetch_web_search_results, user_input_text[:160], "")
+            for h in (hits or [])[:4]:
+                web_sources_used += 1
+                live_parts.append(f"- [{h.get('title','Source')}]({h.get('url','')}): {(h.get('page_text') or h.get('snippet') or '')[:420]}")
+        if live_parts:
+            grounding_blocks.append("VERIFIED LIVE WEB SOURCES:\n" + "\n".join(live_parts))
+
+    if grounding_blocks:
+        sys_prompt += "\n\n" + "\n\n".join(grounding_blocks)
+
     llm_state = {"client": ai_client, "model": active_model}
-    deadline = time.monotonic() + 75
+    deadline = time.monotonic() + 85
     verified_sandbox = False
     self_healed = False
     sandbox_output = ""
+    best_of_two_used = False
+
+    def _eval_proc_sandbox_sync(txt: str) -> tuple[str, bool, bool]:
+        cm = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", txt or "", re.I)
+        if not cm or not cm.group(2).strip():
+            return "", False, False
+        lt = cm.group(1).lower()
+        sc = cm.group(2).strip()[:3500]
+        if lt in {"javascript", "js"}:
+            out_s = _run_sandboxed_javascript(sc)
+        elif lt in {"typescript", "ts"}:
+            out_s = _run_sandboxed_typescript(sc)
+        elif lt == "sql":
+            _ok_s, out_s = _run_sandboxed_sql(sc)
+        else:
+            out_s = _run_sandboxed_python(sc)
+        err_rx = r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|AssertionError|SQL Error:|Error:|Sandbox blocked)"
+        passed_b = bool(out_s) and not bool(re.search(err_rx, out_s))
+        return (out_s or "")[:1000], passed_b, True
+
     try:
         proc_msgs = [
             {"role": "system", "content": sys_prompt},
             {"role": "user", "content": user_input_text},
         ]
-        completion = await _agent_llm_call_with_failover(
-            llm_state,
-            proc_msgs,
-            0.18 if proc_key in strong_code_processes else float(exec_plan.get("temperature") or 0.28),
-            int(exec_plan.get("max_tokens") or 4096),
-            deadline,
-            stream=False,
-        )
-        output_text = _strip_think_tags((completion.choices[0].message.content or "") if completion.choices else "")
+        # Best-of-2 parallel tournament for high-stakes engineering processes when Apex/Strong
+        if proc_key in {"algorithm", "debug_deep", "refactor", "security", "sql", "tests"}:
+            best_of_two_used = True
+            msgs_b = [
+                {"role": "system", "content": sys_prompt + "\n\nPrioritize thorough boundary edge cases, clean security guards, and strong test coverage."},
+                {"role": "user", "content": user_input_text},
+            ]
+            c_a, c_b = await asyncio.gather(
+                _agent_llm_call_with_failover(llm_state, proc_msgs, 0.14, int(exec_plan.get("max_tokens") or 5120), deadline, stream=False),
+                _agent_llm_call_with_failover(llm_state, msgs_b, 0.34, int(exec_plan.get("max_tokens") or 5120), deadline, stream=False),
+                return_exceptions=True,
+            )
+            txt_a = _strip_think_tags((c_a.choices[0].message.content or "") if (not isinstance(c_a, Exception) and c_a.choices) else "")
+            txt_b = _strip_think_tags((c_b.choices[0].message.content or "") if (not isinstance(c_b, Exception) and c_b.choices) else "")
+            if not txt_a and not txt_b:
+                raise RuntimeError("Both Best-of-2 candidates failed.")
+            (sb_a, pass_a, code_a), (sb_b, pass_b, code_b) = await asyncio.gather(
+                asyncio.to_thread(_eval_proc_sandbox_sync, txt_a) if txt_a else asyncio.sleep(0, result=("", False, False)),
+                asyncio.to_thread(_eval_proc_sandbox_sync, txt_b) if txt_b else asyncio.sleep(0, result=("", False, False)),
+            )
+            score_a = (100 if pass_a else 0) + (15 if code_a else 0) + min(10, len(txt_a) // 300)
+            score_b = (100 if pass_b else 0) + (15 if code_b else 0) + min(10, len(txt_b) // 300)
+            if score_b > score_a and txt_b:
+                output_text, sandbox_output, verified_sandbox, had_code = txt_b, sb_b, pass_b, code_b
+            else:
+                output_text, sandbox_output, verified_sandbox, had_code = txt_a, sb_a, pass_a, code_a
+        else:
+            completion = await _agent_llm_call_with_failover(
+                llm_state,
+                proc_msgs,
+                0.18 if proc_key in strong_code_processes else float(exec_plan.get("temperature") or 0.28),
+                int(exec_plan.get("max_tokens") or 4096),
+                deadline,
+                stream=False,
+            )
+            output_text = _strip_think_tags((completion.choices[0].message.content or "") if completion.choices else "")
+            sandbox_output, verified_sandbox, had_code = await asyncio.to_thread(_eval_proc_sandbox_sync, output_text)
 
-        # Automated Sandbox Verification + Self-Healing Pass 2 for code/SQL outputs
-        if proc_key in strong_code_processes and output_text:
-            code_m = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", output_text, re.I)
-            if code_m and code_m.group(2).strip():
-                lang_t = code_m.group(1).lower()
-                src_code = code_m.group(2).strip()[:3500]
-                if lang_t in {"javascript", "js"}:
-                    sb_out = await asyncio.to_thread(_run_sandboxed_javascript, src_code)
-                elif lang_t in {"typescript", "ts"}:
-                    sb_out = await asyncio.to_thread(_run_sandboxed_typescript, src_code)
-                elif lang_t == "sql":
-                    _ok_s, sb_out = await asyncio.to_thread(_run_sandboxed_sql, src_code)
-                else:
-                    sb_out = await asyncio.to_thread(_run_sandboxed_python, src_code)
-                err_rx = r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|AssertionError|SQL Error:|Error:|Sandbox blocked)"
-                has_err = bool(sb_out) and bool(re.search(err_rx, sb_out))
-                if has_err and time.monotonic() < (deadline - 15):
-                    heal_msgs = proc_msgs + [
-                        {"role": "assistant", "content": output_text[:2400]},
-                        {"role": "user", "content": f"Sandbox check reported an error:\n{sb_out[:900]}\n\nFix the code and return the complete corrected answer."},
-                    ]
-                    heal_comp = await _agent_llm_call_with_failover(llm_state, heal_msgs, 0.14, 4096, deadline, stream=False)
-                    healed_txt = _strip_think_tags((heal_comp.choices[0].message.content or "") if heal_comp.choices else "")
-                    if healed_txt:
-                        output_text = healed_txt
-                        code_m2 = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", output_text, re.I)
-                        if code_m2 and code_m2.group(2).strip():
-                            l2 = code_m2.group(1).lower()
-                            s2 = code_m2.group(2).strip()[:3500]
-                            if l2 in {"javascript", "js"}:
-                                sb_out = await asyncio.to_thread(_run_sandboxed_javascript, s2)
-                            elif l2 in {"typescript", "ts"}:
-                                sb_out = await asyncio.to_thread(_run_sandboxed_typescript, s2)
-                            elif l2 == "sql":
-                                _ok_s2, sb_out = await asyncio.to_thread(_run_sandboxed_sql, s2)
-                            else:
-                                sb_out = await asyncio.to_thread(_run_sandboxed_python, s2)
-                            has_err = bool(sb_out) and bool(re.search(err_rx, sb_out))
-                            if not has_err:
-                                self_healed = True
-                sandbox_output = (sb_out or "")[:1000]
-                verified_sandbox = bool(sb_out) and not has_err
+        # Automated Self-Healing Pass 2 if code/SQL failed sandbox verification
+        if proc_key in strong_code_processes and had_code and not verified_sandbox and sandbox_output and time.monotonic() < (deadline - 15):
+            heal_msgs = proc_msgs + [
+                {"role": "assistant", "content": output_text[:2400]},
+                {"role": "user", "content": f"Sandbox check reported an error:\n{sandbox_output[:900]}\n\nFix the code and return the complete corrected answer."},
+            ]
+            heal_comp = await _agent_llm_call_with_failover(llm_state, heal_msgs, 0.14, 4608, deadline, stream=False)
+            healed_txt = _strip_think_tags((heal_comp.choices[0].message.content or "") if heal_comp.choices else "")
+            if healed_txt:
+                sb2, pass2, _ = await asyncio.to_thread(_eval_proc_sandbox_sync, healed_txt)
+                if pass2 or (sb2 and not verified_sandbox):
+                    output_text = healed_txt
+                    sandbox_output = sb2
+                    verified_sandbox = pass2
+                    self_healed = pass2
 
         if wants_khmer and output_text:
             km_txt = await asyncio.to_thread(translate_markdown_safe, output_text, "auto", "km")
@@ -12124,6 +12213,10 @@ async def run_ai_process(
         "grade": exec_plan.get("profile_id"),
         "verified": verified_sandbox,
         "self_healed": self_healed,
+        "best_of_two": best_of_two_used,
+        "math_verified": math_verified,
+        "diagnostics_used": diagnostics_used,
+        "web_sources_used": web_sources_used,
         "sandbox_output": sandbox_output,
         "memories_used": len(proc_memories),
         "output": output_text,
