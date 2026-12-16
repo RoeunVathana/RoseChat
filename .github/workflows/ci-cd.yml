@@ -43,8 +43,16 @@ jobs:
           const vm = require('vm');
           for (const file of ['index.html', 'admin.html', 'auth.html', 'landing.html']) {
             const source = fs.readFileSync(file, 'utf8');
-            const scripts = [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
-            for (const script of scripts) new vm.Script(script[1], { filename: file });
+            const scripts = [...source.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+            for (const script of scripts) {
+              const attrs = script[1] || '';
+              if (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs)) {
+                JSON.parse(script[2]);
+                continue;
+              }
+              if (/\bsrc\s*=/i.test(attrs)) continue;
+              new vm.Script(script[2], { filename: file });
+            }
           }
           console.log('html-script-syntax-ok');
           NODE

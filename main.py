@@ -1545,8 +1545,44 @@ _NOTEBOOK_STOPWORDS = {
 }
 
 
+def _semantic_text_similarity(query_text: str, candidate_text: str) -> float:
+    """Zero-cost semantic similarity combining normalized identifier/word stems and character trigrams (cosine)."""
+    import math as _math
+
+    def _trigram_counts(txt: str) -> Dict[str, float]:
+        # Split camelCase / snake_case identifiers and keep English + Khmer tokens
+        expanded = re.sub(r"([a-z])([A-Z])", r"\1 \2", txt or "").replace("_", " ").replace("-", " ").lower()
+        clean = re.sub(r"\s+", " ", expanded).strip()
+        vec: Dict[str, float] = {}
+        if not clean:
+            return vec
+        words = [w for w in re.findall(r"[a-z0-9\u1780-\u17FF]{2,}", clean) if w not in _NOTEBOOK_STOPWORDS]
+        for w in words[:48]:
+            stem = w[:6] if len(w) > 6 and w.isascii() else w
+            vec[f"w:{stem}"] = vec.get(f"w:{stem}", 0.0) + 1.6
+            if len(w) >= 3:
+                padded = f"^{w}$"
+                for idx in range(len(padded) - 2):
+                    tri = f"t:{padded[idx:idx+3]}"
+                    vec[tri] = vec.get(tri, 0.0) + 0.55
+        return vec
+
+    v1 = _trigram_counts(query_text[:500])
+    v2 = _trigram_counts(candidate_text[:1400])
+    if not v1 or not v2:
+        return 0.0
+    if len(v1) > len(v2):
+        v1, v2 = v2, v1
+    dot = sum(val * v2[k] for k, val in v1.items() if k in v2)
+    if dot <= 0.0:
+        return 0.0
+    n1 = _math.sqrt(sum(val * val for val in v1.values()))
+    n2 = _math.sqrt(sum(val * val for val in v2.values()))
+    return dot / (n1 * n2) if n1 > 0.0 and n2 > 0.0 else 0.0
+
+
 def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str, str]]:
-    """Retrieve up to 2 high-relevance user Notebooks as automatic long-term memory context."""
+    """Retrieve up to 2 high-relevance user Notebooks using keyword + zero-cost semantic similarity."""
     q = (query_text or "").strip()
     if len(q) < 4:
         return []
@@ -1575,7 +1611,7 @@ def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str
     except Exception:
         return []
 
-    scored: List[tuple[int, str, str]] = []
+    scored: List[tuple[float, str, str]] = []
     for row in rows:
         title = str(row.get("title") or "").strip()
         content = str(row.get("content") or "").strip()
@@ -1583,16 +1619,18 @@ def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str
             continue
         title_l = title.lower()
         content_l = content.lower()
-        score = 0
+        kw_score = 0.0
         for tok in tokens:
             if tok in title_l:
-                score += 3
+                kw_score += 3.0
             if tok in content_l:
-                score += 1
-        if mentions_note and score == 0:
-            score = 1
-        if score >= 2 or (mentions_note and score >= 1):
-            scored.append((score, title, content[:650]))
+                kw_score += 1.0
+        sem_score = _semantic_text_similarity(q, f"{title}\n{content[:900]}") * 6.5
+        total_score = kw_score + sem_score
+        if mentions_note and total_score < 1.0:
+            total_score = 1.0
+        if total_score >= 2.0 or (mentions_note and total_score >= 1.0):
+            scored.append((total_score, title, content[:650]))
 
     scored.sort(key=lambda x: x[0], reverse=True)
     return [{"title": t, "content": c} for _, t, c in scored[:2]]
@@ -1662,7 +1700,7 @@ def _retrieve_relevant_past_chats(
     except Exception:
         return []
 
-    scored: List[tuple[int, str, str]] = []
+    scored: List[tuple[float, str, str]] = []
     seen_titles: set[str] = set()
     profile_re = re.compile(r"\b(?:my\s+name\s+is|i\s+am\s+a|i\s+work\s+as|i\s+use|my\s+project\s+is|my\s+stack\s+is|i\s+live\s+in)\b", re.I)
     for row in rows:
@@ -1673,15 +1711,17 @@ def _retrieve_relevant_past_chats(
             continue
         hay_title = title.lower()
         hay_body = content[:1200].lower()
-        score = 0
+        kw_score = 0.0
         for tok in tokens:
             if tok in hay_title:
-                score += 3
+                kw_score += 3.0
             if tok in hay_body:
-                score += 1
+                kw_score += 1.0
+        sem_score = _semantic_text_similarity(q, f"{title}\n{content[:800]}") * 6.0
+        score = kw_score + sem_score
         if asks_memory and role == "user" and profile_re.search(content):
-            score += 4
-        threshold = 1 if asks_memory else 3
+            score += 4.0
+        threshold = 1.0 if asks_memory else 2.6
         if score >= threshold:
             seen_titles.add(title)
             scored.append((score, title, content[:520]))
@@ -7391,7 +7431,6 @@ async def _run_ultra_verification_pass(
     Returns (enriched_messages, sandbox_verified).
     """
     enriched: List[Any] = list(base_messages)
-    extra_kw = _provider_extra_kwargs(ai_client)
     sandbox_verified = False
     try:
         verify_messages: List[Any] = enriched + [{
@@ -7400,25 +7439,40 @@ async def _run_ultra_verification_pass(
                 "Perform a Frontier Critical Reasoning & Verification Pass (max 240 words, internal scratchpad — NOT final answer):\n"
                 "1) Premise & Trap Check: Are there any hidden assumptions, ambiguous wording, off-by-one/timezone/concurrency pitfalls, or false constraints?\n"
                 "2) Exact Invariants & Edge Cases: List the top 3 concrete edge cases, security/correctness risks, and exact APIs/types.\n"
-                "3) Executable Proof: Whenever the problem involves math, probability, logic puzzles, dates, algorithms, SQL, JS/TS, or code correctness, "
+                "3) Live Fact Lookup (optional): If recent documentation, package version, or real-world facts would prevent guessing AND aren't already in context, write ONE line `[WEB_SEARCH: concise search keywords]`.\n"
+                "4) Executable Proof: Whenever the problem involves math, probability, logic puzzles, dates, algorithms, SQL, JS/TS, or code correctness, "
                 "include ONE concise self-contained ```python (or ```javascript / ```typescript / ```sql) verification script with `assert` and `print()` / `console.log()` / `SELECT`."
             ),
         }]
-        verify_pass = await asyncio.wait_for(
-            ai_client.chat.completions.create(
-                model=active_model,
-                messages=verify_messages,
-                temperature=0.14,
-                max_tokens=760,
-                stream=False,
-                **extra_kw,
-            ),
-            timeout=timeout_seconds,
+        llm_state_v: Dict[str, Any] = {"client": ai_client, "model": active_model}
+        verify_pass = await _agent_llm_call_with_failover(
+            llm_state_v,
+            verify_messages,
+            0.14,
+            780,
+            time.monotonic() + timeout_seconds,
+            stream=False,
         )
         raw_scratch = (verify_pass.choices[0].message.content or "").strip() if verify_pass.choices else ""
         scratchpad = re.sub(r"<think>[\s\S]*?</think>", "", raw_scratch, flags=re.IGNORECASE).strip()
         if scratchpad:
             sandbox_note = ""
+            web_note = ""
+            web_m = re.search(r"\[WEB_SEARCH:\s*([^\]]{3,120})\]", scratchpad, re.I)
+            if web_m:
+                try:
+                    live_hits = await asyncio.wait_for(
+                        asyncio.to_thread(fetch_web_search_results, web_m.group(1).strip(), ""),
+                        timeout=6.0,
+                    )
+                    if live_hits:
+                        web_lines = [
+                            f"- {h.get('title','')}: {h.get('url','')} — {(h.get('page_text') or h.get('snippet') or '')[:320]}"
+                            for h in live_hits[:3]
+                        ]
+                        web_note = "\n\n[LIVE WEB VERIFICATION FACTS]\n" + "\n".join(web_lines)
+                except Exception:
+                    web_note = ""
             code_m = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", scratchpad, re.I)
             if code_m:
                 lang_tag = code_m.group(1).lower()
@@ -7434,7 +7488,7 @@ async def _run_ultra_verification_pass(
                             return _out_s
                         return _run_sandboxed_python(src)
 
-                    err_rx = r"(?:Traceback \(most recent call last\)|SyntaxError|TypeError|NameError|ValueError|ZeroDivisionError|ReferenceError|SQL Error:|Error:)"
+                    err_rx = r"(?:Traceback \(most recent call last\)|SyntaxError|TypeError|NameError|ValueError|ZeroDivisionError|AssertionError|ReferenceError|SQL Error:|Error:)"
                     run_out = await asyncio.to_thread(_run_verify_code, code_body)
                     if run_out and not run_out.startswith("Sandbox blocked"):
                         has_err = bool(re.search(err_rx, run_out))
@@ -7451,16 +7505,13 @@ async def _run_ultra_verification_pass(
                                         ),
                                     },
                                 ]
-                                fix_pass = await asyncio.wait_for(
-                                    ai_client.chat.completions.create(
-                                        model=active_model,
-                                        messages=fix_msgs,
-                                        temperature=0.12,
-                                        max_tokens=500,
-                                        stream=False,
-                                        **extra_kw,
-                                    ),
-                                    timeout=16.0,
+                                fix_pass = await _agent_llm_call_with_failover(
+                                    llm_state_v,
+                                    fix_msgs,
+                                    0.12,
+                                    520,
+                                    time.monotonic() + 16.0,
+                                    stream=False,
                                 )
                                 fix_txt = (fix_pass.choices[0].message.content or "").strip() if fix_pass.choices else ""
                                 fix_m = re.search(r"```(?:python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", fix_txt, re.I)
@@ -7482,7 +7533,7 @@ async def _run_ultra_verification_pass(
                         sandbox_note = f"\n\n[{label} VERIFICATION OUTPUT]\n{run_out[:1200]}"
                         if not has_err:
                             sandbox_verified = True
-            enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}{sandbox_note}"})
+            enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}{web_note}{sandbox_note}"})
             enriched.append({
                 "role": "user",
                 "content": (
@@ -13263,9 +13314,11 @@ def _retrieve_scoped_memories(
             except Exception:
                 recency_bonus = 0.0
         scope_bonus = 0.35 if r.get("project_scope") == safe_scope else 0.0
+        sem_sim = _semantic_text_similarity(query, f"{r.get('title') or ''}\n{(r.get('content') or '')[:800]}")
         conf_val = float(r.get("confidence") or 0.8)
         score = (
-            overlap * 1.35
+            overlap * 1.25
+            + sem_sim * 3.8
             + phrase_bonus
             + conf_val * 1.1
             + tier_boost.get(r.get("tier") or "", 0.1)
@@ -13403,14 +13456,18 @@ async def delete_user_memory(
 
 @app.get("/api/memory/export")
 async def export_user_memories(
+    project_scope: Optional[str] = None,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> JSONResponse:
-    """Export all user-owned memories as portable JSON (governance & transparency)."""
-    res = await list_user_memories(limit=100, current_user=current_user)
+    """Export user-owned memories (optionally filtered by project_scope) as portable JSON."""
+    clean_scope = _normalize_scope(project_scope) if project_scope and project_scope.strip() else None
+    res = await list_user_memories(project_scope=clean_scope, limit=100, current_user=current_user)
     return JSONResponse(
         content={
             "exported_at": datetime.now(timezone.utc).isoformat(),
             "user_id": str(current_user["id"]),
+            "project_scope": clean_scope or "all",
+            "count": len(res["memories"]),
             "memory_core": res["memories"],
         }
     )
@@ -13641,8 +13698,10 @@ async def run_shadow_clone_swarm(
                     "role": "system",
                     "content": (
                         "You are the REVIEWER & MERGE CLONE in RoseChatAI's Shadow Clone Engine. "
-                        "Inspect the Builder Clone's draft, Research findings, Scoped Memory, and Sandbox evidence. "
-                        "Fix any bugs, security issues, missing edge cases, or formatting flaws, and write the FINAL, authoritative, clean Markdown answer for the user. "
+                        "Perform a strict Adversarial Audit on the Builder Clone draft against Research findings, Scoped Memory, and Sandbox evidence:\n"
+                        "1. Eliminate any bugs, race conditions, security flaws (SQLi/XSS/SSRF/auth leaks), or missing boundary edge cases.\n"
+                        "2. Verify every numeric claim and output matches the Verified Sandbox / Exact Math ground truth.\n"
+                        "3. Lead directly with the clean, authoritative, zero-placeholder Markdown answer (no meta JSON or internal preamble). "
                         + ("Write in 100% pure English only (our Khmer engine translates automatically)." if wants_khmer else "")
                     ),
                 },
