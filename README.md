@@ -31,11 +31,13 @@ A full-stack, local-first AI chat, multi-language project builder, live web look
    ```
 4. Open `http://localhost:8000` (RoseChatAI AI Studio) or `http://localhost:8000/landing` (Standalone Product & Download Page).
 
-## CI/CD and Railway serverless mode
+## CI/CD and RackNerd deployment
 
-Every pull request and push to `main` runs Python compilation, inline HTML/JavaScript syntax checks, update-manifest verification, and whitespace checks through `.github/workflows/ci-cd.yml`.
+Every pull request and push to `main` runs Python compilation, inline HTML/JavaScript syntax checks, update-manifest verification, and whitespace checks through `.github/workflows/ci-cd.yml`. A successful push to `main` deploys the application to the RackNerd server, refreshes the Python environment, restarts `rosechat`, and checks `/api/health`.
 
-For automatic production deploys, add these GitHub Actions secrets: `RAILWAY_TOKEN`, `RAILWAY_PROJECT_ID`, and `RAILWAY_SERVICE_ID`. The deploy job runs only after validation passes and only on `main`.
+For automatic production deploys, add these production-environment GitHub Actions secrets: `RACKNERD_HOST`, `RACKNERD_USER`, `RACKNERD_SSH_KEY`, and `RACKNERD_KNOWN_HOSTS`. The deploy job runs only after validation passes and only on `main`. Use the restricted `rosechat-deploy` account created for CI/CD; do not use the server root key.
+
+The RackNerd service remains serverless-compatible: PostgreSQL and Redis connection pools are capped through environment variables, Redis-backed rate limiting is shared across replicas, and `/api/health` reports database, Redis, AI, and serverless status. Set `SERVERLESS_MODE=true` only when running behind a serverless platform; RackNerd uses the normal systemd service.
 
 In Railway, attach a Redis service or managed Redis provider and set `REDIS_URL`, `REDIS_REQUIRED=true`, and `SERVERLESS_MODE=true`. Railway's injected `PORT` is used automatically; `APP_PORT` is only the local fallback. Set `PUBLIC_APP_URL` to the new server's exact HTTPS origin when using a custom domain, or let the app derive the origin from `RAILWAY_STATIC_URL` / `RAILWAY_PUBLIC_DOMAIN`. Enable Serverless and set the service healthcheck path to `/api/health`. Keep `DB_POOL_MIN_CONN=1` and choose `DB_POOL_MAX_CONN` for the database plan; Redis uses `REDIS_MAX_CONNECTIONS` for its async pool.
 

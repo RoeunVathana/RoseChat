@@ -72,23 +72,63 @@ jobs:
         run: git diff --check
 
   deploy:
-    name: Deploy to Railway
+    name: Deploy to RackNerd
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     environment: production
     env:
-      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-      RAILWAY_PROJECT_ID: ${{ secrets.RAILWAY_PROJECT_ID }}
-      RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
+      RACKNERD_HOST: ${{ secrets.RACKNERD_HOST }}
+      RACKNERD_USER: ${{ secrets.RACKNERD_USER }}
+      RACKNERD_SSH_KEY: ${{ secrets.RACKNERD_SSH_KEY }}
+      RACKNERD_KNOWN_HOSTS: ${{ secrets.RACKNERD_KNOWN_HOSTS }}
+      RACKNERD_APP_DIR: /opt/RoseChat-main
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Skip deployment when Railway credentials are unavailable
-        if: env.RAILWAY_TOKEN == '' || env.RAILWAY_PROJECT_ID == '' || env.RAILWAY_SERVICE_ID == ''
-        run: echo "Railway credentials are not configured; validation completed without deployment."
+      - name: Validate RackNerd deployment secrets
+        shell: bash
+        run: |
+          test -n "$RACKNERD_HOST" || { echo 'Missing RACKNERD_HOST'; exit 1; }
+          test -n "$RACKNERD_USER" || { echo 'Missing RACKNERD_USER'; exit 1; }
+          test -n "$RACKNERD_SSH_KEY" || { echo 'Missing RACKNERD_SSH_KEY'; exit 1; }
+          test -n "$RACKNERD_KNOWN_HOSTS" || { echo 'Missing RACKNERD_KNOWN_HOSTS'; exit 1; }
 
-      - name: Deploy with Railway CLI
-        if: env.RAILWAY_TOKEN != '' && env.RAILWAY_PROJECT_ID != '' && env.RAILWAY_SERVICE_ID != ''
-        run: npx --yes @railway/cli@latest up --ci --service "$RAILWAY_SERVICE_ID"
+      - name: Configure deploy SSH key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.RACKNERD_SSH_KEY }}
+
+      - name: Pin RackNerd host key
+        shell: bash
+        run: |
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$RACKNERD_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Sync application to RackNerd
+        shell: bash
+        run: |
+          rsync -az --delete \
+            --exclude '.env' \
+            --exclude '.venv' \
+            --exclude '__pycache__' \
+            --exclude '.ruff_cache' \
+            --exclude '.codex-backup-*' \
+            --exclude 'main.py.bak-*' \
+            --exclude 'dist/*.exe' \
+            -e "ssh -o BatchMode=yes" \
+            ./ "$RACKNERD_USER@$RACKNERD_HOST:$RACKNERD_APP_DIR/"
+
+      - name: Install runtime dependencies and restart service
+        shell: bash
+        run: |
+          ssh -o BatchMode=yes "$RACKNERD_USER@$RACKNERD_HOST" \
+            "cd '$RACKNERD_APP_DIR' && \
+             python3 -m py_compile main.py && \
+             .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt && \
+             sudo -n /usr/bin/systemctl restart rosechat && \
+             sleep 6 && \
+             sudo -n /usr/bin/systemctl is-active rosechat && \
+             curl -fsS http://127.0.0.1:8000/api/health"

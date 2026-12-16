@@ -1849,10 +1849,11 @@ def close_db_pool() -> None:
 
 
 @contextmanager
-def get_db_cursor() -> Generator[RealDictCursor, None, None]:
+def get_db_cursor(commit: bool = True) -> Generator[RealDictCursor, None, None]:
     """
-    Borrow a connection from the pool, yield a RealDictCursor, commit on success,
-    rollback on error, and return the connection to the pool immediately.
+    Borrow a connection from the pool, yield a RealDictCursor, and return the
+    connection to the pool immediately.  Read-only callers can set commit=False
+    so their transaction is rolled back instead of being committed.
     """
     active_pool = init_db_pool()
     if active_pool is None:
@@ -1883,7 +1884,10 @@ def get_db_cursor() -> Generator[RealDictCursor, None, None]:
             ) from exc
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             yield cur
-        conn.commit()
+        if commit:
+            conn.commit()
+        else:
+            conn.rollback()
     except HTTPException:
         if conn is not None and not conn.closed:
             conn.rollback()
@@ -3837,6 +3841,136 @@ async def serve_landing(request: Request) -> Response:
     )
 
 
+# Public, crawlable topic pages give search engines meaningful entry points
+# without exposing the authenticated studio, admin area, or API surfaces.
+PUBLIC_SEO_PAGES: Dict[str, Dict[str, Any]] = {
+    "features": {
+        "title": "RoseChatAI Features — AI Coding, Agents, Search & Projects",
+        "description": "Explore RoseChatAI features for AI coding, project building, agents, research, Khmer and English chat, and desktop workflows.",
+        "intro": "A practical AI workspace for building software, learning faster, and turning ideas into working projects.",
+        "sections": [
+            ("AI coding and debugging", "Generate complete code, inspect errors, reason about architecture, and iterate with a live project workflow."),
+            ("AI agents and verification", "Break larger work into guided steps, review outputs, run checks, and keep important decisions organized."),
+            ("Research and web search", "Use research tools and grounded sources when an answer depends on current information."),
+            ("Khmer and English workflows", "Move between English and Cambodian Khmer for explanations, learning, and everyday questions."),
+            ("Web and desktop access", "Use the cloud studio in a browser or install RoseChatAI on Windows for a focused desktop workspace."),
+        ],
+        "keywords": "AI coding assistant, AI agents, project builder, Khmer AI, web AI studio, desktop AI app",
+    },
+    "ai-agents": {
+        "title": "AI Agents for Software Projects — RoseChatAI",
+        "description": "Use RoseChatAI AI agents to plan projects, write code, review decisions, test workflows, and complete multi-step tasks.",
+        "intro": "RoseChatAI agents help turn a broad request into a clear, reviewable sequence of useful actions.",
+        "sections": [
+            ("Plan before implementation", "Start with requirements, architecture, data flows, risks, and a concrete execution plan."),
+            ("Build with context", "Keep the project goal, prior decisions, code details, and user preferences available during the workflow."),
+            ("Review and test", "Ask for security review, edge-case analysis, automated tests, and a clean handoff when work is complete."),
+            ("Human-controlled execution", "You remain in control of important actions while the agent explains what it is doing and why."),
+        ],
+        "keywords": "AI agents, autonomous coding agent, software project AI, AI code review, AI testing assistant",
+    },
+    "khmer-ai": {
+        "title": "Khmer AI Assistant for Learning and Work — RoseChatAI",
+        "description": "RoseChatAI supports Cambodian Khmer and English conversations for learning, writing, coding, research, and everyday work.",
+        "intro": "Understand complex ideas in the language that works best for you, with a bridge between English technical sources and Khmer explanations.",
+        "sections": [
+            ("Learn in Khmer", "Ask for clear explanations, examples, summaries, and study help in natural Cambodian Khmer."),
+            ("Keep technical terms accurate", "Preserve code, filenames, commands, URLs, and important technical vocabulary while translating the surrounding explanation."),
+            ("Switch languages naturally", "Use English for source material or code and Khmer for a clearer explanation, or combine both when useful."),
+            ("Useful for work and school", "Plan projects, write documentation, study lessons, and solve practical questions with bilingual support."),
+        ],
+        "keywords": "Khmer AI, Cambodian AI assistant, Khmer chatbot, English Khmer translation, Khmer coding assistant",
+    },
+    "security": {
+        "title": "RoseChatAI Security and Privacy Approach",
+        "description": "Learn how RoseChatAI separates public pages from private accounts, protects APIs, and supports safer AI-assisted work.",
+        "intro": "Security is part of the workflow: private surfaces stay private, sensitive settings stay server-side, and safer defaults guide the product.",
+        "sections": [
+            ("Private application surfaces", "The authenticated studio, admin dashboard, account pages, and API routes are excluded from public search indexing."),
+            ("Protected configuration", "Provider keys and server configuration are kept on the server and are not exposed in the public browser interface."),
+            ("Safer development support", "Coding workflows emphasize parameterized queries, authentication boundaries, input validation, and OWASP-aware review."),
+            ("User control", "Users can review, refine, and verify important outputs before applying them to a real project."),
+        ],
+        "keywords": "AI security, private AI workspace, secure coding assistant, AI privacy, OWASP AI development",
+    },
+}
+
+
+def _render_public_seo_page(request: Request, slug: str) -> Response:
+    page = PUBLIC_SEO_PAGES[slug]
+    origin = _seo_public_origin(request)
+    canonical = f"{origin}/{slug}"
+    title = html_lib.escape(str(page["title"]))
+    description = html_lib.escape(str(page["description"]), quote=True)
+    keywords = html_lib.escape(str(page["keywords"]), quote=True)
+    intro = html_lib.escape(str(page["intro"]))
+    section_html = "".join(
+        f'<article><h2>{html_lib.escape(str(heading))}</h2><p>{html_lib.escape(str(copy))}</p></article>'
+        for heading, copy in page["sections"]
+    )
+    structured_data = json.dumps(
+        {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            "name": page["title"],
+            "description": page["description"],
+            "url": canonical,
+            "isPartOf": {"@type": "WebSite", "name": "RoseChatAI", "url": f"{origin}/"},
+        },
+        ensure_ascii=False,
+    )
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content="{description}">
+  <meta name="keywords" content="{keywords}">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <link rel="canonical" href="{html_lib.escape(canonical, quote=True)}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="RoseChatAI">
+  <meta property="og:title" content="{title}">
+  <meta property="og:description" content="{description}">
+  <meta property="og:url" content="{html_lib.escape(canonical, quote=True)}">
+  <meta property="og:image" content="{html_lib.escape(origin, quote=True)}/assets/rosechatai-logo.png">
+  <script type="application/ld+json">{structured_data}</script>
+  <style>
+    :root {{ color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #070914; color: #eef2ff; }}
+    * {{ box-sizing: border-box; }} body {{ margin: 0; background: radial-gradient(circle at 80% 0%, #25204f 0, #070914 46%, #050611 100%); min-height: 100vh; }}
+    main {{ max-width: 980px; margin: 0 auto; padding: 28px 22px 72px; }}
+    nav {{ display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 70px; }}
+    nav a {{ color: #c4b5fd; text-decoration: none; font-weight: 700; }} nav a:hover {{ color: #fff; }}
+    .brand {{ margin-right: auto; color: #fff; font-size: 20px; letter-spacing: -.03em; }}
+    .eyebrow {{ color: #a78bfa; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: 12px; }}
+    h1 {{ max-width: 800px; font-size: clamp(38px, 7vw, 74px); line-height: .98; letter-spacing: -.06em; margin: 14px 0 22px; }}
+    .intro {{ max-width: 720px; color: #cbd5e1; font-size: 20px; line-height: 1.65; }}
+    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 48px 0; }}
+    article {{ border: 1px solid #343452; background: rgba(17, 20, 42, .78); border-radius: 18px; padding: 24px; box-shadow: 0 18px 50px rgba(0,0,0,.18); }}
+    h2 {{ margin: 0 0 10px; font-size: 20px; }} article p {{ margin: 0; color: #b8c2d8; line-height: 1.65; }}
+    .cta {{ display: inline-flex; gap: 12px; flex-wrap: wrap; }} .button {{ display: inline-block; padding: 13px 18px; border-radius: 999px; background: linear-gradient(120deg,#ec4899,#8b5cf6); color: white; text-decoration: none; font-weight: 800; }}
+    .button.alt {{ background: #1d2140; border: 1px solid #46466b; }} footer {{ margin-top: 60px; color: #7f8ba8; font-size: 14px; }}
+  </style>
+</head>
+<body><main>
+  <nav aria-label="Primary navigation"><a class="brand" href="{html_lib.escape(origin, quote=True)}/">RoseChatAI</a><a href="{html_lib.escape(origin, quote=True)}/features">Features</a><a href="{html_lib.escape(origin, quote=True)}/ai-agents">AI Agents</a><a href="{html_lib.escape(origin, quote=True)}/khmer-ai">Khmer AI</a><a href="{html_lib.escape(origin, quote=True)}/security">Security</a><a href="{html_lib.escape(origin, quote=True)}/app">Open Studio</a></nav>
+  <div class="eyebrow">RoseChatAI</div><h1>{title}</h1><p class="intro">{intro}</p>
+  <section class="grid" aria-label="{title} topics">{section_html}</section>
+  <div class="cta"><a class="button" href="{html_lib.escape(origin, quote=True)}/app">Open RoseChatAI Studio</a><a class="button alt" href="{html_lib.escape(origin, quote=True)}/">Visit the homepage</a></div>
+  <footer>RoseChatAI is a web and desktop AI studio for coding, projects, research, learning, and creative work.</footer>
+</main></body></html>"""
+    return HTMLResponse(content=html, headers={"Cache-Control": "public, max-age=900"})
+
+
+@app.get("/features", include_in_schema=False)
+@app.get("/ai-agents", include_in_schema=False)
+@app.get("/khmer-ai", include_in_schema=False)
+@app.get("/security", include_in_schema=False)
+async def serve_public_seo_page(request: Request) -> Response:
+    return _render_public_seo_page(request, request.url.path.strip("/").lower())
+
+
 def _seo_public_origin(request: Request) -> str:
     """Resolve the canonical public origin for SEO discovery files."""
     if PUBLIC_APP_ORIGIN:
@@ -3871,14 +4005,20 @@ async def serve_robots(request: Request) -> Response:
 
 @app.get("/sitemap.xml", include_in_schema=False)
 async def serve_sitemap(request: Request) -> Response:
-    """Expose the canonical public landing page to search engines."""
+    """Expose canonical public pages to search engines."""
     origin = _seo_public_origin(request)
-    body = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f"<url><loc>{html_lib.escape(origin)}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>"
-        "</urlset>"
+    public_urls = [
+        ("/", "weekly", "1.0"),
+        ("/features", "monthly", "0.8"),
+        ("/ai-agents", "monthly", "0.8"),
+        ("/khmer-ai", "monthly", "0.8"),
+        ("/security", "monthly", "0.7"),
+    ]
+    entries = "".join(
+        f"<url><loc>{html_lib.escape(origin + path)}</loc><changefreq>{freq}</changefreq><priority>{priority}</priority></url>"
+        for path, freq, priority in public_urls
     )
+    body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{entries}</urlset>'
     return Response(
         content=body,
         media_type="application/xml; charset=utf-8",
@@ -13180,7 +13320,7 @@ def _store_scoped_memory(
     expires_at = (datetime.now(timezone.utc) + timedelta(days=int(ttl_days))) if ttl_days and ttl_days > 0 else None
     try:
         with get_db_cursor() as cur:
-            _ensure_agent_tables(cur)
+            ensure_agents_schema(cur)
             cur.execute(
                 """
                 INSERT INTO agent_memories (user_id, project_scope, agent_id, tier, title, content, keywords, confidence, expires_at)
@@ -13219,7 +13359,7 @@ def _retrieve_scoped_memories(
     q_words = set(_extract_memory_keywords(query).split())
     try:
         with get_db_cursor(commit=False) as cur:
-            _ensure_agent_tables(cur)
+            ensure_agents_schema(cur)
             cur.execute(
                 """
                 SELECT id, project_scope, agent_id, tier, title, content, keywords, confidence, expires_at, created_at
@@ -13321,7 +13461,7 @@ async def list_user_memories(
     lim = max(1, min(100, int(limit)))
     try:
         with get_db_cursor(commit=False) as cur:
-            _ensure_agent_tables(cur)
+            ensure_agents_schema(cur)
             clauses = ["user_id = %s", "(expires_at IS NULL OR expires_at > NOW())"]
             params: List[Any] = [uid]
             if project_scope and project_scope.strip():
@@ -13393,7 +13533,7 @@ async def delete_user_memory(
     """Forget a specific user-owned memory record."""
     uid = str(current_user["id"])
     with get_db_cursor() as cur:
-        _ensure_agent_tables(cur)
+        ensure_agents_schema(cur)
         cur.execute("DELETE FROM agent_memories WHERE id = %s AND user_id = %s RETURNING id", (memory_id, uid))
         row = cur.fetchone()
     if not row:
@@ -13435,9 +13575,18 @@ async def run_shadow_clone_swarm(
     if not goal:
         raise HTTPException(status_code=400, detail="Please enter a mission goal for the Shadow Clone Swarm.")
 
-    usage_state = check_and_consume_usage(user_id, current_user, "high", None)
-    if not usage_state["allowed"]:
-        raise HTTPException(status_code=429, detail=usage_state.get("message") or "Usage quota reached.")
+    # Reserve quota for the four-clone workload before starting upstream calls.
+    # The reservation is atomic and falls back to one credit when the plan limit
+    # is exhausted, matching the other AI-agent execution paths.
+    used_credit = False
+    usage_event_id: Optional[int] = None
+    with get_db_cursor() as cur:
+        used_credit, usage_event_id, usage_state = _reserve_usage_or_credit(
+            cur, user_id, cost_units=4, effort_key="high", session_id=None
+        )
+
+    def refund_shadow_usage() -> None:
+        _refund_usage_or_credit(usage_event_id, user_id, used_credit)
 
     ai_client, active_model = resolve_ai_client_and_model(payload.model, "ultra")
     wants_khmer = _should_respond_in_khmer(goal)
@@ -13743,6 +13892,7 @@ async def run_shadow_clone_swarm(
                 }
             )
         except Exception:
+            refund_shadow_usage()
             logger.exception("Shadow Clone Swarm error for user %s", user_id)
             yield sse_event({"type": "error", "message": "Shadow Clone Swarm encountered an error. Please try again."})
 
