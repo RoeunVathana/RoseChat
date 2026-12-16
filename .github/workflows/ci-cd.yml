@@ -119,6 +119,8 @@ jobs:
         shell: bash
         run: |
           rsync -az --delete \
+            --exclude '.git' \
+            --exclude '.user.ini' \
             --exclude '.env' \
             --exclude '.venv' \
             --exclude '__pycache__' \
