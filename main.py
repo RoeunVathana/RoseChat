@@ -8758,6 +8758,18 @@ async def chat_stream(
                     "\n\nCOMPARISON FORMAT GUIDANCE:\n"
                     "- Start with a clear 1-sentence recommendation, include a crisp Markdown comparison table of key dimensions, and note the main trade-offs."
                 )
+            else:
+                msg_low_q = (ai_user_message or "").lower()
+                if re.search(r"\b(?:how\s+to|how\s+do\s+i|steps\s+to|guide|tutorial|setup|install|configure|deploy)\b", msg_low_q):
+                    active_system_prompt += (
+                        "\n\nHOW-TO ANSWER STRUCTURE:\n"
+                        "- Open with a 1-sentence overview, then numbered actionable steps with exact copy-paste commands/code, and note 1–2 common pitfalls to avoid."
+                    )
+                elif re.search(r"\b(?:what\s+is|why\s+does|explain|difference|concept|meaning\s+of)\b", msg_low_q) and len(ai_user_message) < 240:
+                    active_system_prompt += (
+                        "\n\nEXPLANATION ANSWER CLARITY:\n"
+                        "- Give a crystal-clear plain-English 1–2 sentence core definition first, followed by a brief concrete example or bullet summary (avoid walls of filler)."
+                    )
             if chat_intent.get("is_diagram"):
                 active_system_prompt += (
                     "\n\nVISUAL DIAGRAM GUIDANCE:\n"
@@ -9085,6 +9097,7 @@ async def chat_stream(
                 )
 
                 think_filter = _StreamThinkStripper()
+                last_finish_reason: Optional[str] = None
                 if wants_khmer_output:
                     yield sse_event({"type": "progress", "step": 1, "total": 2, "label": "កំពុងគិត និងរៀបចំចម្លើយត្រឹមត្រូវ... (Reasoning...)"})
                     en_parts: List[str] = []
@@ -9094,6 +9107,9 @@ async def chat_stream(
                             break
                         if not chunk.choices:
                             continue
+                        fr = getattr(chunk.choices[0], "finish_reason", None)
+                        if fr:
+                            last_finish_reason = fr
                         token = getattr(chunk.choices[0].delta, "content", None)
                         if token:
                             cleaned = think_filter.feed(token)
@@ -9103,6 +9119,35 @@ async def chat_stream(
                     if tail:
                         en_parts.append(tail)
                     en_full = "".join(en_parts).strip()
+
+                    # Seamless auto-continuation if a long answer hit token ceiling mid-output
+                    if en_full and last_finish_reason == "length" and not await request.is_disconnected():
+                        try:
+                            cont_msgs = active_msgs + [
+                                {"role": "assistant", "content": en_full[-3200:]},
+                                {"role": "user", "content": "Continue seamlessly from the exact cutoff point without repeating anything above, and close any open code blocks."},
+                            ]
+                            cont_stream = await _open_chat_stream_with_failover(
+                                ai_client, active_model, cont_msgs, float(exec_plan["temperature"]), 2048
+                            )
+                            cont_filter = _StreamThinkStripper()
+                            cont_parts: List[str] = []
+                            async for c_chk in cont_stream:
+                                if not c_chk.choices:
+                                    continue
+                                tok = getattr(c_chk.choices[0].delta, "content", None)
+                                if tok:
+                                    c_clean = cont_filter.feed(tok)
+                                    if c_clean:
+                                        cont_parts.append(c_clean)
+                            c_tail = cont_filter.flush()
+                            if c_tail:
+                                cont_parts.append(c_tail)
+                            if cont_parts:
+                                en_full += "".join(cont_parts)
+                        except Exception:
+                            pass
+
                     if en_full:
                         yield sse_event({"type": "progress", "step": 2, "total": 2, "label": "កំពុងបកប្រែជាភាសាខ្មែរសុទ្ធ... (Pure Khmer Engine)"})
                         km_full = await asyncio.to_thread(translate_markdown_safe, en_full, "auto", "km")
@@ -9118,6 +9163,9 @@ async def chat_stream(
                             break
                         if not chunk.choices:
                             continue
+                        fr = getattr(chunk.choices[0], "finish_reason", None)
+                        if fr:
+                            last_finish_reason = fr
                         token = getattr(chunk.choices[0].delta, "content", None)
                         if token:
                             cleaned = think_filter.feed(token)
@@ -9128,6 +9176,82 @@ async def chat_stream(
                     if tail:
                         accumulated_chunks.append(tail)
                         yield sse_event({"type": "delta", "content": tail})
+
+                    # Seamless auto-continuation if a long answer hit token ceiling mid-output
+                    partial_en = "".join(accumulated_chunks).strip()
+                    if partial_en and last_finish_reason == "length" and not await request.is_disconnected():
+                        try:
+                            cont_msgs = active_msgs + [
+                                {"role": "assistant", "content": partial_en[-3200:]},
+                                {"role": "user", "content": "Continue seamlessly from the exact cutoff point without repeating anything above, and close any open code blocks."},
+                            ]
+                            cont_stream = await _open_chat_stream_with_failover(
+                                ai_client, active_model, cont_msgs, float(exec_plan["temperature"]), 2048
+                            )
+                            cont_filter = _StreamThinkStripper()
+                            async for c_chk in cont_stream:
+                                if await request.is_disconnected():
+                                    break
+                                if not c_chk.choices:
+                                    continue
+                                tok = getattr(c_chk.choices[0].delta, "content", None)
+                                if tok:
+                                    c_clean = cont_filter.feed(tok)
+                                    if c_clean:
+                                        accumulated_chunks.append(c_clean)
+                                        yield sse_event({"type": "delta", "content": c_clean})
+                            c_tail = cont_filter.flush()
+                            if c_tail:
+                                accumulated_chunks.append(c_tail)
+                                yield sse_event({"type": "delta", "content": c_tail})
+                        except Exception:
+                            pass
+
+                    # Post-Answer Sandbox Verification for runnable Python/JS/TS/SQL code blocks
+                    full_streamed = "".join(accumulated_chunks).strip()
+                    if full_streamed and not await request.is_disconnected():
+                        code_m_ans = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", full_streamed, re.I)
+                        if code_m_ans and code_m_ans.group(2).strip() and len(code_m_ans.group(2).strip()) <= 3500:
+                            a_lang = code_m_ans.group(1).lower()
+                            a_code = code_m_ans.group(2).strip()
+                            try:
+                                a_ok, norm_a_lang, a_out = await asyncio.to_thread(_execute_sandbox_code_sync, a_code, a_lang)
+                                if a_ok:
+                                    yield sse_event({
+                                        "type": "answer_verified",
+                                        "ok": True,
+                                        "lang": norm_a_lang,
+                                        "label": f"{norm_a_lang.upper()} Sandbox Verified",
+                                    })
+                                elif a_out and not a_out.startswith("Sandbox blocked") and re.search(r"(?:SyntaxError|IndentationError|ReferenceError|TypeError|NameError|SQL Error:)", a_out):
+                                    fix_msgs = [
+                                        {"role": "system", "content": f"Fix ONLY the {norm_a_lang} code error concisely and return ONE clean corrected ```{norm_a_lang} block."},
+                                        {"role": "user", "content": f"Code:\n```{norm_a_lang}\n{a_code[:2400]}\n```\n\nError:\n{a_out[:700]}"},
+                                    ]
+                                    fix_comp = await _agent_llm_call_with_failover(
+                                        {"client": ai_client, "model": active_model},
+                                        fix_msgs,
+                                        0.14,
+                                        1800,
+                                        time.monotonic() + 18.0,
+                                        stream=False,
+                                    )
+                                    fix_reply = _strip_think_tags((fix_comp.choices[0].message.content or "") if fix_comp.choices else "")
+                                    fix_blk = re.search(r"```(?:python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", fix_reply, re.I)
+                                    if fix_blk and fix_blk.group(1).strip():
+                                        re_ok, _, _ = await asyncio.to_thread(_execute_sandbox_code_sync, fix_blk.group(1).strip(), norm_a_lang)
+                                        if re_ok:
+                                            patch_note = f"\n\n---\n### 🔧 Auto-Verified Patch ({norm_a_lang.upper()})\n\n{fix_reply}"
+                                            accumulated_chunks.append(patch_note)
+                                            yield sse_event({"type": "delta", "content": patch_note})
+                                            yield sse_event({
+                                                "type": "answer_verified",
+                                                "ok": True,
+                                                "lang": norm_a_lang,
+                                                "label": f"{norm_a_lang.upper()} Auto-Patched & Verified",
+                                            })
+                            except Exception:
+                                pass
 
         except AuthenticationError:
             refund_failed_generation_charge()

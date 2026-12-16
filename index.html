@@ -17185,6 +17185,23 @@ ${S_CLOSE}`;
           }
         });
         actionsBar.appendChild(saveMemBtn);
+
+        if (isLatestAssistant) {
+          const improveAnsBtn = document.createElement('button');
+          improveAnsBtn.type = 'button';
+          improveAnsBtn.className = 'msg-util-btn';
+          improveAnsBtn.innerHTML = '<span>&#9889; Improve Answer (Apex)</span>';
+          improveAnsBtn.title = 'Re-analyze and upgrade this answer at Apex Principal flagship depth with sandbox verification';
+          improveAnsBtn.addEventListener('click', () => {
+            state.modelProfile = 'apex';
+            state.thinkingEffort = 'high';
+            localStorage.setItem('nebulachat_model_profile', 'apex');
+            localStorage.setItem('nebulachat_thinking_effort', 'high');
+            syncThinkingEffortUI();
+            sendMessage('Upgrade and deepen the answer above at Principal Architect grade: verify every calculation/edge case, fix any missing details or code bugs, and deliver the strongest complete version.');
+          });
+          actionsBar.appendChild(improveAnsBtn);
+        }
         footerEl.appendChild(actionsBar);
 
         // 3. Smart Context-Aware Follow-Up Chips on the latest assistant message
@@ -17655,6 +17672,19 @@ ${S_CLOSE}`;
                   if (pCard) pCard.remove();
                   accumulated += evt.content;
                   scheduleRender(true);
+                } else if (evt.type === 'answer_verified' && evt.label) {
+                  let bbar = assistantBubble.querySelector('.ai-boosters-bar');
+                  if (!bbar) {
+                    bbar = document.createElement('div');
+                    bbar.className = 'ai-boosters-bar';
+                    assistantBubble.insertBefore(bbar, assistantMd);
+                  }
+                  const vPill = document.createElement('span');
+                  vPill.className = 'ai-booster-pill';
+                  vPill.style.borderColor = 'rgba(52, 211, 153, 0.55)';
+                  vPill.style.color = '#6EE7B7';
+                  vPill.textContent = `✅ ${evt.label}`;
+                  bbar.appendChild(vPill);
                 } else if (evt.type === 'error') {
                   const pCard = assistantBubble.querySelector('.media-progress-card');
                   if (pCard) pCard.remove();
