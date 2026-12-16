@@ -81,12 +81,12 @@ def run_unit_evals() -> list[tuple[str, bool, str]]:
         f"tokens={apex_plan['max_tokens']} temp={apex_plan['temperature']} followup={follow_intent['is_code_or_debug']}",
     )
 
-    # 10. 16 Live Agent Tools + 16 AI Processes (with Mermaid diagram fix & unique keys) + Training Dataset Export Route
+    # 10. 16 Live Agent Tools + 17 AI Processes (with Mermaid diagram fix & unique keys) + Training Dataset Export Route
     routes = {r.path for r in main.app.routes}
     check(
         "agent_tools_processes_routes",
         len(main.AGENT_AVAILABLE_TOOLS) == 16
-        and len(main.AI_PROCESS_CATALOG) == 16
+        and len(main.AI_PROCESS_CATALOG) == 17
         and "mermaid" in main.AI_PROCESS_CATALOG["diagram"]["system"].lower()
         and all(k in main.AI_PROCESS_CATALOG for k in ("security", "tests", "research", "explain", "architect"))
         and "/api/agent/shadow-clone" in routes
