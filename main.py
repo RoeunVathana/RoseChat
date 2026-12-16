@@ -1375,13 +1375,19 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
         except Exception:
             pass
 
-    # 9. Arithmetic & scientific expressions with operators or math functions
+    # 9. Arithmetic & scientific expressions (expand inline "X% of Y" first so compound sums evaluate accurately)
+    expr_source_text = re.sub(
+        r"(\d+(?:\.\d+)?)\s*%\s*of\s*\$?([\d,]+(?:\.\d+)?)",
+        lambda _pm: f"(({_pm.group(1)}/100)*{_pm.group(2).replace(',', '')})",
+        text,
+        flags=re.IGNORECASE,
+    )
     _fn_call = r"(?:\b(?:sqrt|abs|round|sin|cos|tan|log|log10)\s*\([^()]+\))"
     _expr_token = rf"(?:(?:\(\s*)*(?:{_fn_call}|[\d,]+(?:\.\d+)?)(?:\s*\))*)"
     expr_pattern = re.compile(
         rf"(?<![A-Za-z0-9_./:])((?:{_expr_token})(?:\s*(?:\*\*|[\+\-\*/%\^×÷])\s*(?:{_expr_token}))+|{_fn_call})(?![A-Za-z0-9_])"
     )
-    for m in expr_pattern.finditer(text):
+    for m in expr_pattern.finditer(expr_source_text):
         raw_expr = m.group(1).strip()
         if len(raw_expr) < 3 or re.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}", raw_expr):
             continue
@@ -1545,8 +1551,44 @@ _NOTEBOOK_STOPWORDS = {
 }
 
 
+def _semantic_text_similarity(query_text: str, candidate_text: str) -> float:
+    """Zero-cost semantic similarity combining normalized identifier/word stems and character trigrams (cosine)."""
+    import math as _math
+
+    def _trigram_counts(txt: str) -> Dict[str, float]:
+        # Split camelCase / snake_case identifiers and keep English + Khmer tokens
+        expanded = re.sub(r"([a-z])([A-Z])", r"\1 \2", txt or "").replace("_", " ").replace("-", " ").lower()
+        clean = re.sub(r"\s+", " ", expanded).strip()
+        vec: Dict[str, float] = {}
+        if not clean:
+            return vec
+        words = [w for w in re.findall(r"[a-z0-9\u1780-\u17FF]{2,}", clean) if w not in _NOTEBOOK_STOPWORDS]
+        for w in words[:48]:
+            stem = w[:6] if len(w) > 6 and w.isascii() else w
+            vec[f"w:{stem}"] = vec.get(f"w:{stem}", 0.0) + 1.6
+            if len(w) >= 3:
+                padded = f"^{w}$"
+                for idx in range(len(padded) - 2):
+                    tri = f"t:{padded[idx:idx+3]}"
+                    vec[tri] = vec.get(tri, 0.0) + 0.55
+        return vec
+
+    v1 = _trigram_counts(query_text[:500])
+    v2 = _trigram_counts(candidate_text[:1400])
+    if not v1 or not v2:
+        return 0.0
+    if len(v1) > len(v2):
+        v1, v2 = v2, v1
+    dot = sum(val * v2[k] for k, val in v1.items() if k in v2)
+    if dot <= 0.0:
+        return 0.0
+    n1 = _math.sqrt(sum(val * val for val in v1.values()))
+    n2 = _math.sqrt(sum(val * val for val in v2.values()))
+    return dot / (n1 * n2) if n1 > 0.0 and n2 > 0.0 else 0.0
+
+
 def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str, str]]:
-    """Retrieve up to 2 high-relevance user Notebooks as automatic long-term memory context."""
+    """Retrieve up to 2 high-relevance user Notebooks using keyword + zero-cost semantic similarity."""
     q = (query_text or "").strip()
     if len(q) < 4:
         return []
@@ -1575,7 +1617,7 @@ def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str
     except Exception:
         return []
 
-    scored: List[tuple[int, str, str]] = []
+    scored: List[tuple[float, str, str]] = []
     for row in rows:
         title = str(row.get("title") or "").strip()
         content = str(row.get("content") or "").strip()
@@ -1583,16 +1625,18 @@ def _retrieve_relevant_notebooks(user_id: str, query_text: str) -> List[Dict[str
             continue
         title_l = title.lower()
         content_l = content.lower()
-        score = 0
+        kw_score = 0.0
         for tok in tokens:
             if tok in title_l:
-                score += 3
+                kw_score += 3.0
             if tok in content_l:
-                score += 1
-        if mentions_note and score == 0:
-            score = 1
-        if score >= 2 or (mentions_note and score >= 1):
-            scored.append((score, title, content[:650]))
+                kw_score += 1.0
+        sem_score = _semantic_text_similarity(q, f"{title}\n{content[:900]}") * 6.5
+        total_score = kw_score + sem_score
+        if mentions_note and total_score < 1.0:
+            total_score = 1.0
+        if total_score >= 2.0 or (mentions_note and total_score >= 1.0):
+            scored.append((total_score, title, content[:650]))
 
     scored.sort(key=lambda x: x[0], reverse=True)
     return [{"title": t, "content": c} for _, t, c in scored[:2]]
@@ -1662,7 +1706,7 @@ def _retrieve_relevant_past_chats(
     except Exception:
         return []
 
-    scored: List[tuple[int, str, str]] = []
+    scored: List[tuple[float, str, str]] = []
     seen_titles: set[str] = set()
     profile_re = re.compile(r"\b(?:my\s+name\s+is|i\s+am\s+a|i\s+work\s+as|i\s+use|my\s+project\s+is|my\s+stack\s+is|i\s+live\s+in)\b", re.I)
     for row in rows:
@@ -1673,15 +1717,17 @@ def _retrieve_relevant_past_chats(
             continue
         hay_title = title.lower()
         hay_body = content[:1200].lower()
-        score = 0
+        kw_score = 0.0
         for tok in tokens:
             if tok in hay_title:
-                score += 3
+                kw_score += 3.0
             if tok in hay_body:
-                score += 1
+                kw_score += 1.0
+        sem_score = _semantic_text_similarity(q, f"{title}\n{content[:800]}") * 6.0
+        score = kw_score + sem_score
         if asks_memory and role == "user" and profile_re.search(content):
-            score += 4
-        threshold = 1 if asks_memory else 3
+            score += 4.0
+        threshold = 1.0 if asks_memory else 2.6
         if score >= threshold:
             seen_titles.add(title)
             scored.append((score, title, content[:520]))
@@ -7531,7 +7577,6 @@ async def _run_ultra_verification_pass(
     Returns (enriched_messages, sandbox_verified).
     """
     enriched: List[Any] = list(base_messages)
-    extra_kw = _provider_extra_kwargs(ai_client)
     sandbox_verified = False
     try:
         verify_messages: List[Any] = enriched + [{
@@ -7540,25 +7585,40 @@ async def _run_ultra_verification_pass(
                 "Perform a Frontier Critical Reasoning & Verification Pass (max 240 words, internal scratchpad — NOT final answer):\n"
                 "1) Premise & Trap Check: Are there any hidden assumptions, ambiguous wording, off-by-one/timezone/concurrency pitfalls, or false constraints?\n"
                 "2) Exact Invariants & Edge Cases: List the top 3 concrete edge cases, security/correctness risks, and exact APIs/types.\n"
-                "3) Executable Proof: Whenever the problem involves math, probability, logic puzzles, dates, algorithms, SQL, JS/TS, or code correctness, "
+                "3) Live Fact Lookup (optional): If recent documentation, package version, or real-world facts would prevent guessing AND aren't already in context, write ONE line `[WEB_SEARCH: concise search keywords]`.\n"
+                "4) Executable Proof: Whenever the problem involves math, probability, logic puzzles, dates, algorithms, SQL, JS/TS, or code correctness, "
                 "include ONE concise self-contained ```python (or ```javascript / ```typescript / ```sql) verification script with `assert` and `print()` / `console.log()` / `SELECT`."
             ),
         }]
-        verify_pass = await asyncio.wait_for(
-            ai_client.chat.completions.create(
-                model=active_model,
-                messages=verify_messages,
-                temperature=0.14,
-                max_tokens=760,
-                stream=False,
-                **extra_kw,
-            ),
-            timeout=timeout_seconds,
+        llm_state_v: Dict[str, Any] = {"client": ai_client, "model": active_model}
+        verify_pass = await _agent_llm_call_with_failover(
+            llm_state_v,
+            verify_messages,
+            0.14,
+            780,
+            time.monotonic() + timeout_seconds,
+            stream=False,
         )
         raw_scratch = (verify_pass.choices[0].message.content or "").strip() if verify_pass.choices else ""
         scratchpad = re.sub(r"<think>[\s\S]*?</think>", "", raw_scratch, flags=re.IGNORECASE).strip()
         if scratchpad:
             sandbox_note = ""
+            web_note = ""
+            web_m = re.search(r"\[WEB_SEARCH:\s*([^\]]{3,120})\]", scratchpad, re.I)
+            if web_m:
+                try:
+                    live_hits = await asyncio.wait_for(
+                        asyncio.to_thread(fetch_web_search_results, web_m.group(1).strip(), ""),
+                        timeout=6.0,
+                    )
+                    if live_hits:
+                        web_lines = [
+                            f"- {h.get('title','')}: {h.get('url','')} — {(h.get('page_text') or h.get('snippet') or '')[:320]}"
+                            for h in live_hits[:3]
+                        ]
+                        web_note = "\n\n[LIVE WEB VERIFICATION FACTS]\n" + "\n".join(web_lines)
+                except Exception:
+                    web_note = ""
             code_m = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", scratchpad, re.I)
             if code_m:
                 lang_tag = code_m.group(1).lower()
@@ -7574,7 +7634,7 @@ async def _run_ultra_verification_pass(
                             return _out_s
                         return _run_sandboxed_python(src)
 
-                    err_rx = r"(?:Traceback \(most recent call last\)|SyntaxError|TypeError|NameError|ValueError|ZeroDivisionError|ReferenceError|SQL Error:|Error:)"
+                    err_rx = r"(?:Traceback \(most recent call last\)|SyntaxError|TypeError|NameError|ValueError|ZeroDivisionError|AssertionError|ReferenceError|SQL Error:|Error:)"
                     run_out = await asyncio.to_thread(_run_verify_code, code_body)
                     if run_out and not run_out.startswith("Sandbox blocked"):
                         has_err = bool(re.search(err_rx, run_out))
@@ -7591,16 +7651,13 @@ async def _run_ultra_verification_pass(
                                         ),
                                     },
                                 ]
-                                fix_pass = await asyncio.wait_for(
-                                    ai_client.chat.completions.create(
-                                        model=active_model,
-                                        messages=fix_msgs,
-                                        temperature=0.12,
-                                        max_tokens=500,
-                                        stream=False,
-                                        **extra_kw,
-                                    ),
-                                    timeout=16.0,
+                                fix_pass = await _agent_llm_call_with_failover(
+                                    llm_state_v,
+                                    fix_msgs,
+                                    0.12,
+                                    520,
+                                    time.monotonic() + 16.0,
+                                    stream=False,
                                 )
                                 fix_txt = (fix_pass.choices[0].message.content or "").strip() if fix_pass.choices else ""
                                 fix_m = re.search(r"```(?:python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", fix_txt, re.I)
@@ -7622,7 +7679,7 @@ async def _run_ultra_verification_pass(
                         sandbox_note = f"\n\n[{label} VERIFICATION OUTPUT]\n{run_out[:1200]}"
                         if not has_err:
                             sandbox_verified = True
-            enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}{sandbox_note}"})
+            enriched.append({"role": "assistant", "content": f"[Internal Verification Notes]\n{scratchpad}{web_note}{sandbox_note}"})
             enriched.append({
                 "role": "user",
                 "content": (
@@ -8841,6 +8898,18 @@ async def chat_stream(
                     "\n\nCOMPARISON FORMAT GUIDANCE:\n"
                     "- Start with a clear 1-sentence recommendation, include a crisp Markdown comparison table of key dimensions, and note the main trade-offs."
                 )
+            else:
+                msg_low_q = (ai_user_message or "").lower()
+                if re.search(r"\b(?:how\s+to|how\s+do\s+i|steps\s+to|guide|tutorial|setup|install|configure|deploy)\b", msg_low_q):
+                    active_system_prompt += (
+                        "\n\nHOW-TO ANSWER STRUCTURE:\n"
+                        "- Open with a 1-sentence overview, then numbered actionable steps with exact copy-paste commands/code, and note 1–2 common pitfalls to avoid."
+                    )
+                elif re.search(r"\b(?:what\s+is|why\s+does|explain|difference|concept|meaning\s+of)\b", msg_low_q) and len(ai_user_message) < 240:
+                    active_system_prompt += (
+                        "\n\nEXPLANATION ANSWER CLARITY:\n"
+                        "- Give a crystal-clear plain-English 1–2 sentence core definition first, followed by a brief concrete example or bullet summary (avoid walls of filler)."
+                    )
             if chat_intent.get("is_diagram"):
                 active_system_prompt += (
                     "\n\nVISUAL DIAGRAM GUIDANCE:\n"
@@ -9168,6 +9237,7 @@ async def chat_stream(
                 )
 
                 think_filter = _StreamThinkStripper()
+                last_finish_reason: Optional[str] = None
                 if wants_khmer_output:
                     yield sse_event({"type": "progress", "step": 1, "total": 2, "label": "កំពុងគិត និងរៀបចំចម្លើយត្រឹមត្រូវ... (Reasoning...)"})
                     en_parts: List[str] = []
@@ -9177,6 +9247,9 @@ async def chat_stream(
                             break
                         if not chunk.choices:
                             continue
+                        fr = getattr(chunk.choices[0], "finish_reason", None)
+                        if fr:
+                            last_finish_reason = fr
                         token = getattr(chunk.choices[0].delta, "content", None)
                         if token:
                             cleaned = think_filter.feed(token)
@@ -9186,6 +9259,35 @@ async def chat_stream(
                     if tail:
                         en_parts.append(tail)
                     en_full = "".join(en_parts).strip()
+
+                    # Seamless auto-continuation if a long answer hit token ceiling mid-output
+                    if en_full and last_finish_reason == "length" and not await request.is_disconnected():
+                        try:
+                            cont_msgs = active_msgs + [
+                                {"role": "assistant", "content": en_full[-3200:]},
+                                {"role": "user", "content": "Continue seamlessly from the exact cutoff point without repeating anything above, and close any open code blocks."},
+                            ]
+                            cont_stream = await _open_chat_stream_with_failover(
+                                ai_client, active_model, cont_msgs, float(exec_plan["temperature"]), 2048
+                            )
+                            cont_filter = _StreamThinkStripper()
+                            cont_parts: List[str] = []
+                            async for c_chk in cont_stream:
+                                if not c_chk.choices:
+                                    continue
+                                tok = getattr(c_chk.choices[0].delta, "content", None)
+                                if tok:
+                                    c_clean = cont_filter.feed(tok)
+                                    if c_clean:
+                                        cont_parts.append(c_clean)
+                            c_tail = cont_filter.flush()
+                            if c_tail:
+                                cont_parts.append(c_tail)
+                            if cont_parts:
+                                en_full += "".join(cont_parts)
+                        except Exception:
+                            pass
+
                     if en_full:
                         yield sse_event({"type": "progress", "step": 2, "total": 2, "label": "កំពុងបកប្រែជាភាសាខ្មែរសុទ្ធ... (Pure Khmer Engine)"})
                         km_full = await asyncio.to_thread(translate_markdown_safe, en_full, "auto", "km")
@@ -9201,6 +9303,9 @@ async def chat_stream(
                             break
                         if not chunk.choices:
                             continue
+                        fr = getattr(chunk.choices[0], "finish_reason", None)
+                        if fr:
+                            last_finish_reason = fr
                         token = getattr(chunk.choices[0].delta, "content", None)
                         if token:
                             cleaned = think_filter.feed(token)
@@ -9211,6 +9316,82 @@ async def chat_stream(
                     if tail:
                         accumulated_chunks.append(tail)
                         yield sse_event({"type": "delta", "content": tail})
+
+                    # Seamless auto-continuation if a long answer hit token ceiling mid-output
+                    partial_en = "".join(accumulated_chunks).strip()
+                    if partial_en and last_finish_reason == "length" and not await request.is_disconnected():
+                        try:
+                            cont_msgs = active_msgs + [
+                                {"role": "assistant", "content": partial_en[-3200:]},
+                                {"role": "user", "content": "Continue seamlessly from the exact cutoff point without repeating anything above, and close any open code blocks."},
+                            ]
+                            cont_stream = await _open_chat_stream_with_failover(
+                                ai_client, active_model, cont_msgs, float(exec_plan["temperature"]), 2048
+                            )
+                            cont_filter = _StreamThinkStripper()
+                            async for c_chk in cont_stream:
+                                if await request.is_disconnected():
+                                    break
+                                if not c_chk.choices:
+                                    continue
+                                tok = getattr(c_chk.choices[0].delta, "content", None)
+                                if tok:
+                                    c_clean = cont_filter.feed(tok)
+                                    if c_clean:
+                                        accumulated_chunks.append(c_clean)
+                                        yield sse_event({"type": "delta", "content": c_clean})
+                            c_tail = cont_filter.flush()
+                            if c_tail:
+                                accumulated_chunks.append(c_tail)
+                                yield sse_event({"type": "delta", "content": c_tail})
+                        except Exception:
+                            pass
+
+                    # Post-Answer Sandbox Verification for runnable Python/JS/TS/SQL code blocks
+                    full_streamed = "".join(accumulated_chunks).strip()
+                    if full_streamed and not await request.is_disconnected():
+                        code_m_ans = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", full_streamed, re.I)
+                        if code_m_ans and code_m_ans.group(2).strip() and len(code_m_ans.group(2).strip()) <= 3500:
+                            a_lang = code_m_ans.group(1).lower()
+                            a_code = code_m_ans.group(2).strip()
+                            try:
+                                a_ok, norm_a_lang, a_out = await asyncio.to_thread(_execute_sandbox_code_sync, a_code, a_lang)
+                                if a_ok:
+                                    yield sse_event({
+                                        "type": "answer_verified",
+                                        "ok": True,
+                                        "lang": norm_a_lang,
+                                        "label": f"{norm_a_lang.upper()} Sandbox Verified",
+                                    })
+                                elif a_out and not a_out.startswith("Sandbox blocked") and re.search(r"(?:SyntaxError|IndentationError|ReferenceError|TypeError|NameError|SQL Error:)", a_out):
+                                    fix_msgs = [
+                                        {"role": "system", "content": f"Fix ONLY the {norm_a_lang} code error concisely and return ONE clean corrected ```{norm_a_lang} block."},
+                                        {"role": "user", "content": f"Code:\n```{norm_a_lang}\n{a_code[:2400]}\n```\n\nError:\n{a_out[:700]}"},
+                                    ]
+                                    fix_comp = await _agent_llm_call_with_failover(
+                                        {"client": ai_client, "model": active_model},
+                                        fix_msgs,
+                                        0.14,
+                                        1800,
+                                        time.monotonic() + 18.0,
+                                        stream=False,
+                                    )
+                                    fix_reply = _strip_think_tags((fix_comp.choices[0].message.content or "") if fix_comp.choices else "")
+                                    fix_blk = re.search(r"```(?:python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", fix_reply, re.I)
+                                    if fix_blk and fix_blk.group(1).strip():
+                                        re_ok, _, _ = await asyncio.to_thread(_execute_sandbox_code_sync, fix_blk.group(1).strip(), norm_a_lang)
+                                        if re_ok:
+                                            patch_note = f"\n\n---\n### 🔧 Auto-Verified Patch ({norm_a_lang.upper()})\n\n{fix_reply}"
+                                            accumulated_chunks.append(patch_note)
+                                            yield sse_event({"type": "delta", "content": patch_note})
+                                            yield sse_event({
+                                                "type": "answer_verified",
+                                                "ok": True,
+                                                "lang": norm_a_lang,
+                                                "label": f"{norm_a_lang.upper()} Auto-Patched & Verified",
+                                            })
+                            except Exception:
+                                pass
 
         except AuthenticationError:
             refund_failed_generation_charge()
@@ -10530,6 +10711,111 @@ async def admin_usage_logs(
     }
 
 
+def build_sanitized_training_samples(limit: int = 200) -> List[Dict[str, Any]]:
+    """
+    Build clean, secret-redacted ChatML training pairs from verified AI runs and high-confidence memories.
+    Ready for $0 fine-tuning with Unsloth / QLoRA on Google Colab or Kaggle.
+    """
+    lim = max(1, min(1000, int(limit)))
+    samples: List[Dict[str, Any]] = []
+    seen_goals: set[str] = set()
+    sys_msg = (
+        "You are RoseChatAI — a Staff Engineer & Bilingual Assistant (English & pure Cambodian Khmer). "
+        "Reason step-by-step, verify calculations and edge cases carefully, and deliver complete zero-placeholder answers."
+    )
+    try:
+        with get_db_cursor() as cur:
+            ensure_agents_schema(cur)
+            cur.execute(
+                """
+                SELECT agent_name, goal, final_answer, steps_json, duration_ms
+                  FROM agent_runs
+                 WHERE status = 'completed'
+                   AND LENGTH(TRIM(COALESCE(final_answer, ''))) >= 80
+                 ORDER BY created_at DESC
+                 LIMIT %s
+                """,
+                (lim,),
+            )
+            run_rows = cur.fetchall() or []
+            for r in run_rows:
+                goal_txt = _redact_memory_secrets(str(r.get("goal") or "").strip())
+                ans_txt = _redact_memory_secrets(str(r.get("final_answer") or "").strip())
+                if not goal_txt or not ans_txt:
+                    continue
+                g_key = goal_txt.lower()[:120]
+                if g_key in seen_goals:
+                    continue
+                seen_goals.add(g_key)
+                samples.append(
+                    {
+                        "source": "agent_run",
+                        "agent_name": r.get("agent_name") or "RoseChatAI Agent",
+                        "messages": [
+                            {"role": "system", "content": sys_msg},
+                            {"role": "user", "content": goal_txt[:4000]},
+                            {"role": "assistant", "content": ans_txt[:8000]},
+                        ],
+                    }
+                )
+
+            cur.execute(
+                """
+                SELECT tier, title, content, project_scope, confidence
+                  FROM agent_memories
+                 WHERE confidence >= 0.85
+                   AND tier IN ('L2_semantic', 'L3_procedural')
+                   AND (expires_at IS NULL OR expires_at > NOW())
+                 ORDER BY confidence DESC, updated_at DESC
+                 LIMIT %s
+                """,
+                (max(20, lim // 2),),
+            )
+            mem_rows = cur.fetchall() or []
+            for m in mem_rows:
+                title_txt = _redact_memory_secrets(str(m.get("title") or "").strip())
+                body_txt = _redact_memory_secrets(str(m.get("content") or "").strip())
+                if len(body_txt) < 40:
+                    continue
+                q_prompt = f"Recall the verified {m.get('tier')} guidance for '{title_txt}' (scope: {m.get('project_scope') or 'default'})."
+                if q_prompt.lower() in seen_goals:
+                    continue
+                seen_goals.add(q_prompt.lower())
+                samples.append(
+                    {
+                        "source": f"memory_{m.get('tier')}",
+                        "confidence": float(m.get("confidence") or 0.9),
+                        "messages": [
+                            {"role": "system", "content": sys_msg},
+                            {"role": "user", "content": q_prompt},
+                            {"role": "assistant", "content": body_txt[:4000]},
+                        ],
+                    }
+                )
+    except Exception:
+        logger.exception("Failed building training samples")
+    return samples[:lim]
+
+
+@app.get("/api/admin/training-dataset")
+async def export_admin_training_dataset(
+    limit: int = 250,
+    admin_user: Dict[str, Any] = Depends(get_admin_user),
+) -> Response:
+    """Download secret-redacted ChatML JSONL dataset from verified runs & Memory Core for $0 QLoRA fine-tuning."""
+    _ = admin_user
+    samples = await asyncio.to_thread(build_sanitized_training_samples, limit)
+    jsonl_body = "\n".join(json.dumps(s, ensure_ascii=False) for s in samples)
+    return Response(
+        content=jsonl_body + ("\n" if jsonl_body else ""),
+        media_type="application/x-ndjson; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="rosechatai_finetune_dataset.jsonl"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 # ============================================================================
 # Zero-Data-Loss Auto-Update & Release Management System
 # ============================================================================
@@ -11834,7 +12120,11 @@ AI_PROCESS_CATALOG: Dict[str, Dict[str, str]] = {
         "label": "Architecture & Flowchart",
         "icon": "🗺️",
         "desc": "Generate clean Mermaid flowcharts, sequence diagrams & ER database diagrams.",
-        "system": "You are a senior QA automation engineer. Output complete, runnable automated tests covering happy paths, edge cases, and failure handling with exact run commands.",
+        "system": (
+            "You are a Principal Systems Architect & Diagram Specialist. Generate valid, crisp Mermaid diagram syntax "
+            "inside a fenced ```mermaid code block (`flowchart TD`/`LR`, `sequenceDiagram`, `erDiagram`, or `stateDiagram-v2`) "
+            "quoting node labels containing parentheses/brackets, followed by a concise bullet breakdown of each component."
+        ),
     },
     "review": {
         "label": "Senior Code Review",
@@ -11920,14 +12210,43 @@ AI_PROCESS_CATALOG: Dict[str, Dict[str, str]] = {
             "4) Provide a small regression test proving the bug is permanently fixed."
         ),
     },
-    "architect": {
-        "label": "System & Cloud Architect",
-        "icon": "🏛️",
-        "desc": "Design full-stack production architecture with Mermaid diagram, DB DDL, API contracts & failure recovery.",
+    "security": {
+        "label": "Security & OWASP Audit",
+        "icon": "🛡️",
+        "desc": "Audit code/architecture for OWASP Top 10, SQLi, XSS, SSRF, auth & secrets with hardened fixes.",
         "system": (
-            "You are a Chief System & Cloud Architect. Produce a complete production blueprint containing: "
-            "1) Visual ```mermaid system flowchart/sequence diagram, 2) PostgreSQL DDL schema with indexes, "
-            "3) Core API contracts & auth/rate-limit boundaries, 4) Failure modes, caching & horizontal scaling strategy."
+            "You are a Principal Application Security Engineer. Audit the input for OWASP Top 10 vulnerabilities, "
+            "authentication/JWT weaknesses, SQL injection, XSS, SSRF, CSRF, race conditions, and exposed secrets. "
+            "Rank findings by Severity (Critical/High/Medium/Low), show exploit risk, and output complete hardened code."
+        ),
+    },
+    "tests": {
+        "label": "QA & Unit Test Suite",
+        "icon": "🧪",
+        "desc": "Generate complete runnable pytest/Jest/Vitest suites covering happy paths & boundary edge cases.",
+        "system": (
+            "You are a Staff QA Automation Engineer. Generate complete, runnable automated unit & integration tests "
+            "(pytest, Jest, Vitest, or SQL assertions matching the input language) covering happy paths, boundary "
+            "edge cases, error states, and exact commands to run the suite."
+        ),
+    },
+    "research": {
+        "label": "Live Web Deep Research",
+        "icon": "🔎",
+        "desc": "Search live web & URLs, cross-check sources, and deliver an executive cited brief.",
+        "system": (
+            "You are a Principal Research Analyst. Synthesize VERIFIED LIVE WEB SOURCES and the user's topic into an "
+            "executive brief with: 1) Direct Answer Summary, 2) Cited Key Findings `[Title](https://...)`, "
+            "3) Structured Comparison Table, and 4) Risks & Actionable Recommendations."
+        ),
+    },
+    "explain": {
+        "label": "Deep Concept Explainer",
+        "icon": "🎓",
+        "desc": "Break down hard topics into clear mental models, runnable examples & common pitfalls.",
+        "system": (
+            "You are a Master Computer Science & Engineering Educator. Break down the topic into an intuitive mental model, "
+            "step-by-step mechanics, a concrete runnable example, common mistakes to avoid, and a crisp 3-bullet recap."
         ),
     },
 }
@@ -11985,7 +12304,7 @@ async def run_ai_process(
 
     strong_code_processes = {"review", "security", "sql", "tests", "refactor", "convert", "api_design", "algorithm", "debug_deep", "architect"}
     ai_client, configured_model = get_ai_client()
-    desired_effort = "high" if proc_key in strong_code_processes else "medium"
+    desired_effort = "high" if proc_key in strong_code_processes or proc_key == "research" else "medium"
     desired_profile = payload.model_profile or ("apex" if proc_key in strong_code_processes else "auto")
     exec_plan = resolve_model_execution(desired_profile, desired_effort, payload.content, "project" if proc_key in strong_code_processes else "chat", configured_model)
     active_model = str(exec_plan.get("model") or configured_model)
@@ -12002,18 +12321,10 @@ async def run_ai_process(
         sys_prompt += (
             "\n\nSTRONG PROCESS QUALITY STANDARD:\n"
             "- Output 100% complete, zero-placeholder, production-ready output.\n"
-            "- For code or SQL processes, include clean runnable code blocks with edge-case checks."
+            "- Include one clean self-contained runnable code/SQL block with assertions or verification output so the sandbox can validate it."
         )
     if payload.target_language and payload.target_language.strip():
         sys_prompt += f"\nTarget language: {payload.target_language.strip()}."
-
-    # Inject Rose Memory Core (L0-L3) context for personalized project accuracy
-    proc_memories = await asyncio.to_thread(_retrieve_scoped_memories, proc_user_id, payload.content, "default", 4)
-    if proc_memories:
-        sys_prompt += (
-            "\n\nROSE MEMORY CORE (L0–L3 User Context):\n"
-            + "\n".join(f"- [{m['tier']}] {m['title']}: {m['content'][:220]}" for m in proc_memories)
-        )
 
     wants_khmer = _should_respond_in_khmer(payload.content) and not (payload.target_language and "english" in payload.target_language.lower())
     user_input_text = payload.content
@@ -12023,68 +12334,132 @@ async def run_ai_process(
             user_input_text = tr_in.strip()
         sys_prompt += "\nRespond in 100% pure English (our Khmer engine translates automatically)."
 
+    # Grounding Stack: Rose Memory Core + Verified Exact Math + AST Code Diagnostics + Live Web/URL
+    grounding_blocks: List[str] = []
+    proc_memories = await asyncio.to_thread(_retrieve_scoped_memories, proc_user_id, user_input_text, "default", 4)
+    if proc_memories:
+        grounding_blocks.append(
+            "ROSE MEMORY CORE (L0–L3 User Context):\n"
+            + "\n".join(f"- [{m['tier']}] {m['title']}: {m['content'][:220]}" for m in proc_memories)
+        )
+
+    math_verified = False
+    verified_math = _compute_verified_math_context(payload.content) or _compute_verified_math_context(user_input_text)
+    if verified_math:
+        math_verified = True
+        grounding_blocks.append(f"VERIFIED EXACT MATH (ground truth figures):\n{verified_math}")
+
+    diagnostics_used = False
+    if proc_key in strong_code_processes and len(payload.content) <= 18000:
+        fenced_code = payload.content if "```" in payload.content else f"```\n{payload.content}\n```"
+        diag_res = await asyncio.to_thread(_analyze_user_code_context, fenced_code, "debug")
+        if diag_res:
+            diagnostics_used = True
+            grounding_blocks.append(f"PRE-RUN AST & SANDBOX DIAGNOSTICS:\n{diag_res[:1800]}")
+
+    web_sources_used = 0
+    url_m = re.search(r"https?://[^\s)\"'>]+", user_input_text)
+    if (proc_key == "research" or url_m) and admin_flags.get("feature_web_search", True):
+        live_parts: List[str] = []
+        if url_m:
+            pg = await asyncio.to_thread(fetch_single_remote_page, url_m.group(0))
+            if pg:
+                web_sources_used += 1
+                live_parts.append(f"- [{pg.get('title','URL')}]({pg.get('url', url_m.group(0))}): {(pg.get('page_text') or '')[:1200]}")
+        if proc_key == "research" and web_sources_used == 0:
+            hits = await asyncio.to_thread(fetch_web_search_results, user_input_text[:160], "")
+            for h in (hits or [])[:4]:
+                web_sources_used += 1
+                live_parts.append(f"- [{h.get('title','Source')}]({h.get('url','')}): {(h.get('page_text') or h.get('snippet') or '')[:420]}")
+        if live_parts:
+            grounding_blocks.append("VERIFIED LIVE WEB SOURCES:\n" + "\n".join(live_parts))
+
+    if grounding_blocks:
+        sys_prompt += "\n\n" + "\n\n".join(grounding_blocks)
+
     llm_state = {"client": ai_client, "model": active_model}
-    deadline = time.monotonic() + 75
+    deadline = time.monotonic() + 85
     verified_sandbox = False
     self_healed = False
     sandbox_output = ""
+    best_of_two_used = False
+
+    def _eval_proc_sandbox_sync(txt: str) -> tuple[str, bool, bool]:
+        cm = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", txt or "", re.I)
+        if not cm or not cm.group(2).strip():
+            return "", False, False
+        lt = cm.group(1).lower()
+        sc = cm.group(2).strip()[:3500]
+        if lt in {"javascript", "js"}:
+            out_s = _run_sandboxed_javascript(sc)
+        elif lt in {"typescript", "ts"}:
+            out_s = _run_sandboxed_typescript(sc)
+        elif lt == "sql":
+            _ok_s, out_s = _run_sandboxed_sql(sc)
+        else:
+            out_s = _run_sandboxed_python(sc)
+        err_rx = r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|AssertionError|SQL Error:|Error:|Sandbox blocked)"
+        passed_b = bool(out_s) and not bool(re.search(err_rx, out_s))
+        return (out_s or "")[:1000], passed_b, True
+
     try:
         proc_msgs = [
             {"role": "system", "content": sys_prompt},
             {"role": "user", "content": user_input_text},
         ]
-        completion = await _agent_llm_call_with_failover(
-            llm_state,
-            proc_msgs,
-            0.18 if proc_key in strong_code_processes else float(exec_plan.get("temperature") or 0.28),
-            int(exec_plan.get("max_tokens") or 4096),
-            deadline,
-            stream=False,
-        )
-        output_text = _strip_think_tags((completion.choices[0].message.content or "") if completion.choices else "")
+        # Best-of-2 parallel tournament for high-stakes engineering processes when Apex/Strong
+        if proc_key in {"algorithm", "debug_deep", "refactor", "security", "sql", "tests"}:
+            best_of_two_used = True
+            msgs_b = [
+                {"role": "system", "content": sys_prompt + "\n\nPrioritize thorough boundary edge cases, clean security guards, and strong test coverage."},
+                {"role": "user", "content": user_input_text},
+            ]
+            c_a, c_b = await asyncio.gather(
+                _agent_llm_call_with_failover(llm_state, proc_msgs, 0.14, int(exec_plan.get("max_tokens") or 5120), deadline, stream=False),
+                _agent_llm_call_with_failover(llm_state, msgs_b, 0.34, int(exec_plan.get("max_tokens") or 5120), deadline, stream=False),
+                return_exceptions=True,
+            )
+            txt_a = _strip_think_tags((c_a.choices[0].message.content or "") if (not isinstance(c_a, Exception) and c_a.choices) else "")
+            txt_b = _strip_think_tags((c_b.choices[0].message.content or "") if (not isinstance(c_b, Exception) and c_b.choices) else "")
+            if not txt_a and not txt_b:
+                raise RuntimeError("Both Best-of-2 candidates failed.")
+            (sb_a, pass_a, code_a), (sb_b, pass_b, code_b) = await asyncio.gather(
+                asyncio.to_thread(_eval_proc_sandbox_sync, txt_a) if txt_a else asyncio.sleep(0, result=("", False, False)),
+                asyncio.to_thread(_eval_proc_sandbox_sync, txt_b) if txt_b else asyncio.sleep(0, result=("", False, False)),
+            )
+            score_a = (100 if pass_a else 0) + (15 if code_a else 0) + min(10, len(txt_a) // 300)
+            score_b = (100 if pass_b else 0) + (15 if code_b else 0) + min(10, len(txt_b) // 300)
+            if score_b > score_a and txt_b:
+                output_text, sandbox_output, verified_sandbox, had_code = txt_b, sb_b, pass_b, code_b
+            else:
+                output_text, sandbox_output, verified_sandbox, had_code = txt_a, sb_a, pass_a, code_a
+        else:
+            completion = await _agent_llm_call_with_failover(
+                llm_state,
+                proc_msgs,
+                0.18 if proc_key in strong_code_processes else float(exec_plan.get("temperature") or 0.28),
+                int(exec_plan.get("max_tokens") or 4096),
+                deadline,
+                stream=False,
+            )
+            output_text = _strip_think_tags((completion.choices[0].message.content or "") if completion.choices else "")
+            sandbox_output, verified_sandbox, had_code = await asyncio.to_thread(_eval_proc_sandbox_sync, output_text)
 
-        # Automated Sandbox Verification + Self-Healing Pass 2 for code/SQL outputs
-        if proc_key in strong_code_processes and output_text:
-            code_m = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", output_text, re.I)
-            if code_m and code_m.group(2).strip():
-                lang_t = code_m.group(1).lower()
-                src_code = code_m.group(2).strip()[:3500]
-                if lang_t in {"javascript", "js"}:
-                    sb_out = await asyncio.to_thread(_run_sandboxed_javascript, src_code)
-                elif lang_t in {"typescript", "ts"}:
-                    sb_out = await asyncio.to_thread(_run_sandboxed_typescript, src_code)
-                elif lang_t == "sql":
-                    _ok_s, sb_out = await asyncio.to_thread(_run_sandboxed_sql, src_code)
-                else:
-                    sb_out = await asyncio.to_thread(_run_sandboxed_python, src_code)
-                err_rx = r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|AssertionError|SQL Error:|Error:|Sandbox blocked)"
-                has_err = bool(sb_out) and bool(re.search(err_rx, sb_out))
-                if has_err and time.monotonic() < (deadline - 15):
-                    heal_msgs = proc_msgs + [
-                        {"role": "assistant", "content": output_text[:2400]},
-                        {"role": "user", "content": f"Sandbox check reported an error:\n{sb_out[:900]}\n\nFix the code and return the complete corrected answer."},
-                    ]
-                    heal_comp = await _agent_llm_call_with_failover(llm_state, heal_msgs, 0.14, 4096, deadline, stream=False)
-                    healed_txt = _strip_think_tags((heal_comp.choices[0].message.content or "") if heal_comp.choices else "")
-                    if healed_txt:
-                        output_text = healed_txt
-                        code_m2 = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", output_text, re.I)
-                        if code_m2 and code_m2.group(2).strip():
-                            l2 = code_m2.group(1).lower()
-                            s2 = code_m2.group(2).strip()[:3500]
-                            if l2 in {"javascript", "js"}:
-                                sb_out = await asyncio.to_thread(_run_sandboxed_javascript, s2)
-                            elif l2 in {"typescript", "ts"}:
-                                sb_out = await asyncio.to_thread(_run_sandboxed_typescript, s2)
-                            elif l2 == "sql":
-                                _ok_s2, sb_out = await asyncio.to_thread(_run_sandboxed_sql, s2)
-                            else:
-                                sb_out = await asyncio.to_thread(_run_sandboxed_python, s2)
-                            has_err = bool(sb_out) and bool(re.search(err_rx, sb_out))
-                            if not has_err:
-                                self_healed = True
-                sandbox_output = (sb_out or "")[:1000]
-                verified_sandbox = bool(sb_out) and not has_err
+        # Automated Self-Healing Pass 2 if code/SQL failed sandbox verification
+        if proc_key in strong_code_processes and had_code and not verified_sandbox and sandbox_output and time.monotonic() < (deadline - 15):
+            heal_msgs = proc_msgs + [
+                {"role": "assistant", "content": output_text[:2400]},
+                {"role": "user", "content": f"Sandbox check reported an error:\n{sandbox_output[:900]}\n\nFix the code and return the complete corrected answer."},
+            ]
+            heal_comp = await _agent_llm_call_with_failover(llm_state, heal_msgs, 0.14, 4608, deadline, stream=False)
+            healed_txt = _strip_think_tags((heal_comp.choices[0].message.content or "") if heal_comp.choices else "")
+            if healed_txt:
+                sb2, pass2, _ = await asyncio.to_thread(_eval_proc_sandbox_sync, healed_txt)
+                if pass2 or (sb2 and not verified_sandbox):
+                    output_text = healed_txt
+                    sandbox_output = sb2
+                    verified_sandbox = pass2
+                    self_healed = pass2
 
         if wants_khmer and output_text:
             km_txt = await asyncio.to_thread(translate_markdown_safe, output_text, "auto", "km")
@@ -12102,6 +12477,10 @@ async def run_ai_process(
         "grade": exec_plan.get("profile_id"),
         "verified": verified_sandbox,
         "self_healed": self_healed,
+        "best_of_two": best_of_two_used,
+        "math_verified": math_verified,
+        "diagnostics_used": diagnostics_used,
+        "web_sources_used": web_sources_used,
         "sandbox_output": sandbox_output,
         "memories_used": len(proc_memories),
         "output": output_text,
@@ -13403,9 +13782,11 @@ def _retrieve_scoped_memories(
             except Exception:
                 recency_bonus = 0.0
         scope_bonus = 0.35 if r.get("project_scope") == safe_scope else 0.0
+        sem_sim = _semantic_text_similarity(query, f"{r.get('title') or ''}\n{(r.get('content') or '')[:800]}")
         conf_val = float(r.get("confidence") or 0.8)
         score = (
-            overlap * 1.35
+            overlap * 1.25
+            + sem_sim * 3.8
             + phrase_bonus
             + conf_val * 1.1
             + tier_boost.get(r.get("tier") or "", 0.1)
@@ -13543,14 +13924,18 @@ async def delete_user_memory(
 
 @app.get("/api/memory/export")
 async def export_user_memories(
+    project_scope: Optional[str] = None,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> JSONResponse:
-    """Export all user-owned memories as portable JSON (governance & transparency)."""
-    res = await list_user_memories(limit=100, current_user=current_user)
+    """Export user-owned memories (optionally filtered by project_scope) as portable JSON."""
+    clean_scope = _normalize_scope(project_scope) if project_scope and project_scope.strip() else None
+    res = await list_user_memories(project_scope=clean_scope, limit=100, current_user=current_user)
     return JSONResponse(
         content={
             "exported_at": datetime.now(timezone.utc).isoformat(),
             "user_id": str(current_user["id"]),
+            "project_scope": clean_scope or "all",
+            "count": len(res["memories"]),
             "memory_core": res["memories"],
         }
     )
@@ -13689,29 +14074,36 @@ async def run_shadow_clone_swarm(
             r_detail = f"Verified {r_src_n} live source(s) & diagnostics" if r_src_n > 0 else "Domain context & diagnostics complete"
             yield sse_event({"type": "clone_status", "clone_id": "research", "status": "verified", "duration_ms": research_res["duration_ms"], "detail": r_detail, "output": research_res["output"][:1200]})
 
-            # Stage 5b: Builder Clone — Implements solution & executes self-healing 2-pass sandbox verification!
-            yield sse_event({"type": "clone_status", "clone_id": "builder", "status": "running", "detail": "Drafting solution & running live sandbox verification..."})
+            # Stage 5b: Builder Clone — Test-Time Compute Best-of-2 Candidate Voting + Sandbox Verification!
+            is_code_or_math_goal = (
+                "```" in working_goal
+                or bool(verified_math)
+                or bool(code_diag)
+                or bool(re.search(r"\b(?:code|python|javascript|typescript|sql|bug|fix|function|api|script|algorithm|query|test|build|create|refactor|optimize)\b", working_goal.lower()))
+            )
+            yield sse_event({
+                "type": "clone_status",
+                "clone_id": "builder",
+                "status": "running",
+                "detail": "Running Best-of-2 Candidate Tournament + Sandbox Verification..." if is_code_or_math_goal else "Drafting solution & running live sandbox verification...",
+            })
             b_start = time.monotonic()
-            builder_msgs = [
+            builder_base_user = (
+                f"USER GOAL:\n{working_goal}\n\n"
+                f"--- MEMORY SCOUT (L0-L3 SCOPED MEMORY) ---\n{mem_res['output'][:1600]}\n\n"
+                f"--- RESEARCH CLONE FINDINGS ---\n{research_res['output'][:2000]}"
+            )
+            builder_msgs_a = [
                 {
                     "role": "system",
                     "content": (
-                        "You are the BUILDER CLONE inside RoseChatAI's Shadow Clone Engine. "
-                        "Produce a thorough, concrete, production-ready solution for the user's goal using the Memory Scout and Research Clone context below. "
-                        "If the task involves code, math, algorithms, or SQL, include a clean self-contained ```python, ```javascript, ```typescript, or ```sql block with assertions/print output so we can verify it in the sandbox."
+                        "You are BUILDER CLONE A (Deterministic Precision Architect) inside RoseChatAI's Shadow Clone Engine. "
+                        "Produce a clean, direct, production-ready solution using the Memory Scout and Research Clone findings. "
+                        "If the task involves code, math, algorithms, or SQL, include a self-contained ```python, ```javascript, ```typescript, or ```sql block with strict assertions & print output so the sandbox can verify it."
                     ),
                 },
-                {
-                    "role": "user",
-                    "content": (
-                        f"USER GOAL:\n{working_goal}\n\n"
-                        f"--- MEMORY SCOUT (L0-L3 SCOPED MEMORY) ---\n{mem_res['output'][:1600]}\n\n"
-                        f"--- RESEARCH CLONE FINDINGS ---\n{research_res['output'][:2000]}"
-                    ),
-                },
+                {"role": "user", "content": builder_base_user},
             ]
-            builder_comp = await _agent_llm_call_with_failover(llm_state, builder_msgs, 0.22, 2200, deadline, stream=False)
-            builder_draft = _strip_think_tags((builder_comp.choices[0].message.content or "") if builder_comp.choices else "")
 
             async def _eval_builder_sandbox(draft_text: str) -> Tuple[str, bool, bool]:
                 cm = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", draft_text, re.I)
@@ -13730,7 +14122,43 @@ async def run_shadow_clone_swarm(
                 passed = bool(sb_out) and not bool(re.search(r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|AssertionError|SQL Error:|Error:|Sandbox blocked)", sb_out))
                 return sb_out[:1400], passed, True
 
-            sandbox_evidence, sandbox_passed, had_code_block = await _eval_builder_sandbox(builder_draft)
+            tournament_winner = "A"
+            if is_code_or_math_goal and time.monotonic() < (deadline - 22):
+                builder_msgs_b = [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are BUILDER CLONE B (Alternative Strategy & Edge-Case Engineer) inside RoseChatAI's Shadow Clone Engine. "
+                            "Solve the user's goal using an independent, edge-case-hardened approach with boundary tests inside ONE runnable ```python, ```javascript, ```typescript, or ```sql block."
+                        ),
+                    },
+                    {"role": "user", "content": builder_base_user},
+                ]
+                comp_a, comp_b = await asyncio.gather(
+                    _agent_llm_call_with_failover(llm_state, builder_msgs_a, 0.14, 2100, deadline, stream=False),
+                    _agent_llm_call_with_failover(llm_state, builder_msgs_b, 0.36, 2100, deadline, stream=False),
+                    return_exceptions=True,
+                )
+                draft_a = _strip_think_tags((comp_a.choices[0].message.content or "") if (not isinstance(comp_a, Exception) and comp_a.choices) else "")
+                draft_b = _strip_think_tags((comp_b.choices[0].message.content or "") if (not isinstance(comp_b, Exception) and comp_b.choices) else "")
+                (sb_a, pass_a, code_a), (sb_b, pass_b, code_b) = await asyncio.gather(
+                    _eval_builder_sandbox(draft_a) if draft_a else asyncio.sleep(0, result=("", False, False)),
+                    _eval_builder_sandbox(draft_b) if draft_b else asyncio.sleep(0, result=("", False, False)),
+                )
+                # Tournament selection: prefer sandbox-verified winner, then richer verified draft
+                score_a = (100 if pass_a else 0) + (15 if code_a else 0) + min(10, len(draft_a) // 250)
+                score_b = (100 if pass_b else 0) + (15 if code_b else 0) + min(10, len(draft_b) // 250)
+                if score_b > score_a and draft_b:
+                    builder_draft, sandbox_evidence, sandbox_passed, had_code_block = draft_b, sb_b, pass_b, code_b
+                    tournament_winner = "B (Best-of-2)"
+                else:
+                    builder_draft, sandbox_evidence, sandbox_passed, had_code_block = draft_a, sb_a, pass_a, code_a
+                    tournament_winner = "A (Best-of-2)"
+            else:
+                builder_comp = await _agent_llm_call_with_failover(llm_state, builder_msgs_a, 0.22, 2200, deadline, stream=False)
+                builder_draft = _strip_think_tags((builder_comp.choices[0].message.content or "") if builder_comp.choices else "")
+                sandbox_evidence, sandbox_passed, had_code_block = await _eval_builder_sandbox(builder_draft)
+
             self_healed = False
 
             # Self-Healing Pass 2: if sandbox failed, feed exact traceback back to Builder Clone and re-verify!
@@ -13771,13 +14199,14 @@ async def run_shadow_clone_swarm(
                 "duration_ms": b_dur,
                 "sandbox_passed": sandbox_passed,
                 "self_healed": self_healed,
-                "output": (builder_draft[:1400] + (f"\n\n[Sandbox Output]\n{sandbox_evidence}" if sandbox_evidence else "")),
+                "tournament_winner": tournament_winner,
+                "output": (f"[Winner: Candidate {tournament_winner}]\n" + builder_draft[:1400] + (f"\n\n[Sandbox Output]\n{sandbox_evidence}" if sandbox_evidence else "")),
             }
             clone_traces.append(builder_res)
             b_detail = (
-                "Self-Healed & Sandbox Verified (Pass 2) ✓"
+                f"Self-Healed & Sandbox Verified (Pass 2, Candidate {tournament_winner}) ✓"
                 if self_healed
-                else ("Built & Sandbox Verified ✓" if sandbox_passed else "Solution drafted")
+                else (f"Built & Sandbox Verified (Candidate {tournament_winner}) ✓" if sandbox_passed else "Solution drafted")
             )
             yield sse_event({"type": "clone_status", "clone_id": "builder", "status": "verified", "duration_ms": b_dur, "detail": b_detail, "output": builder_res["output"][:1200]})
 
@@ -13790,8 +14219,10 @@ async def run_shadow_clone_swarm(
                     "role": "system",
                     "content": (
                         "You are the REVIEWER & MERGE CLONE in RoseChatAI's Shadow Clone Engine. "
-                        "Inspect the Builder Clone's draft, Research findings, Scoped Memory, and Sandbox evidence. "
-                        "Fix any bugs, security issues, missing edge cases, or formatting flaws, and write the FINAL, authoritative, clean Markdown answer for the user. "
+                        "Perform a strict Adversarial Audit on the Builder Clone draft against Research findings, Scoped Memory, and Sandbox evidence:\n"
+                        "1. Eliminate any bugs, race conditions, security flaws (SQLi/XSS/SSRF/auth leaks), or missing boundary edge cases.\n"
+                        "2. Verify every numeric claim and output matches the Verified Sandbox / Exact Math ground truth.\n"
+                        "3. Lead directly with the clean, authoritative, zero-placeholder Markdown answer (no meta JSON or internal preamble). "
                         + ("Write in 100% pure English only (our Khmer engine translates automatically)." if wants_khmer else "")
                     ),
                 },
