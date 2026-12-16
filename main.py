@@ -1375,13 +1375,19 @@ def _compute_verified_math_context(message: str) -> Optional[str]:
         except Exception:
             pass
 
-    # 9. Arithmetic & scientific expressions with operators or math functions
+    # 9. Arithmetic & scientific expressions (expand inline "X% of Y" first so compound sums evaluate accurately)
+    expr_source_text = re.sub(
+        r"(\d+(?:\.\d+)?)\s*%\s*of\s*\$?([\d,]+(?:\.\d+)?)",
+        lambda _pm: f"(({_pm.group(1)}/100)*{_pm.group(2).replace(',', '')})",
+        text,
+        flags=re.IGNORECASE,
+    )
     _fn_call = r"(?:\b(?:sqrt|abs|round|sin|cos|tan|log|log10)\s*\([^()]+\))"
     _expr_token = rf"(?:(?:\(\s*)*(?:{_fn_call}|[\d,]+(?:\.\d+)?)(?:\s*\))*)"
     expr_pattern = re.compile(
         rf"(?<![A-Za-z0-9_./:])((?:{_expr_token})(?:\s*(?:\*\*|[\+\-\*/%\^×÷])\s*(?:{_expr_token}))+|{_fn_call})(?![A-Za-z0-9_])"
     )
-    for m in expr_pattern.finditer(text):
+    for m in expr_pattern.finditer(expr_source_text):
         raw_expr = m.group(1).strip()
         if len(raw_expr) < 3 or re.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}", raw_expr):
             continue
@@ -10441,6 +10447,111 @@ async def admin_usage_logs(
     }
 
 
+def build_sanitized_training_samples(limit: int = 200) -> List[Dict[str, Any]]:
+    """
+    Build clean, secret-redacted ChatML training pairs from verified AI runs and high-confidence memories.
+    Ready for $0 fine-tuning with Unsloth / QLoRA on Google Colab or Kaggle.
+    """
+    lim = max(1, min(1000, int(limit)))
+    samples: List[Dict[str, Any]] = []
+    seen_goals: set[str] = set()
+    sys_msg = (
+        "You are RoseChatAI — a Staff Engineer & Bilingual Assistant (English & pure Cambodian Khmer). "
+        "Reason step-by-step, verify calculations and edge cases carefully, and deliver complete zero-placeholder answers."
+    )
+    try:
+        with get_db_cursor() as cur:
+            ensure_agents_schema(cur)
+            cur.execute(
+                """
+                SELECT agent_name, goal, final_answer, steps_json, duration_ms
+                  FROM agent_runs
+                 WHERE status = 'completed'
+                   AND LENGTH(TRIM(COALESCE(final_answer, ''))) >= 80
+                 ORDER BY created_at DESC
+                 LIMIT %s
+                """,
+                (lim,),
+            )
+            run_rows = cur.fetchall() or []
+            for r in run_rows:
+                goal_txt = _redact_memory_secrets(str(r.get("goal") or "").strip())
+                ans_txt = _redact_memory_secrets(str(r.get("final_answer") or "").strip())
+                if not goal_txt or not ans_txt:
+                    continue
+                g_key = goal_txt.lower()[:120]
+                if g_key in seen_goals:
+                    continue
+                seen_goals.add(g_key)
+                samples.append(
+                    {
+                        "source": "agent_run",
+                        "agent_name": r.get("agent_name") or "RoseChatAI Agent",
+                        "messages": [
+                            {"role": "system", "content": sys_msg},
+                            {"role": "user", "content": goal_txt[:4000]},
+                            {"role": "assistant", "content": ans_txt[:8000]},
+                        ],
+                    }
+                )
+
+            cur.execute(
+                """
+                SELECT tier, title, content, project_scope, confidence
+                  FROM agent_memories
+                 WHERE confidence >= 0.85
+                   AND tier IN ('L2_semantic', 'L3_procedural')
+                   AND (expires_at IS NULL OR expires_at > NOW())
+                 ORDER BY confidence DESC, updated_at DESC
+                 LIMIT %s
+                """,
+                (max(20, lim // 2),),
+            )
+            mem_rows = cur.fetchall() or []
+            for m in mem_rows:
+                title_txt = _redact_memory_secrets(str(m.get("title") or "").strip())
+                body_txt = _redact_memory_secrets(str(m.get("content") or "").strip())
+                if len(body_txt) < 40:
+                    continue
+                q_prompt = f"Recall the verified {m.get('tier')} guidance for '{title_txt}' (scope: {m.get('project_scope') or 'default'})."
+                if q_prompt.lower() in seen_goals:
+                    continue
+                seen_goals.add(q_prompt.lower())
+                samples.append(
+                    {
+                        "source": f"memory_{m.get('tier')}",
+                        "confidence": float(m.get("confidence") or 0.9),
+                        "messages": [
+                            {"role": "system", "content": sys_msg},
+                            {"role": "user", "content": q_prompt},
+                            {"role": "assistant", "content": body_txt[:4000]},
+                        ],
+                    }
+                )
+    except Exception:
+        logger.exception("Failed building training samples")
+    return samples[:lim]
+
+
+@app.get("/api/admin/training-dataset")
+async def export_admin_training_dataset(
+    limit: int = 250,
+    admin_user: Dict[str, Any] = Depends(get_admin_user),
+) -> Response:
+    """Download secret-redacted ChatML JSONL dataset from verified runs & Memory Core for $0 QLoRA fine-tuning."""
+    _ = admin_user
+    samples = await asyncio.to_thread(build_sanitized_training_samples, limit)
+    jsonl_body = "\n".join(json.dumps(s, ensure_ascii=False) for s in samples)
+    return Response(
+        content=jsonl_body + ("\n" if jsonl_body else ""),
+        media_type="application/x-ndjson; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="rosechatai_finetune_dataset.jsonl"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 # ============================================================================
 # Zero-Data-Loss Auto-Update & Release Management System
 # ============================================================================
@@ -13231,7 +13342,7 @@ def _store_scoped_memory(
     expires_at = (datetime.now(timezone.utc) + timedelta(days=int(ttl_days))) if ttl_days and ttl_days > 0 else None
     try:
         with get_db_cursor() as cur:
-            _ensure_agent_tables(cur)
+            ensure_agents_schema(cur)
             cur.execute(
                 """
                 INSERT INTO agent_memories (user_id, project_scope, agent_id, tier, title, content, keywords, confidence, expires_at)
@@ -13269,8 +13380,8 @@ def _retrieve_scoped_memories(
     safe_scope = _normalize_scope(project_scope)
     q_words = set(_extract_memory_keywords(query).split())
     try:
-        with get_db_cursor(commit=False) as cur:
-            _ensure_agent_tables(cur)
+        with get_db_cursor() as cur:
+            ensure_agents_schema(cur)
             cur.execute(
                 """
                 SELECT id, project_scope, agent_id, tier, title, content, keywords, confidence, expires_at, created_at
@@ -13373,8 +13484,8 @@ async def list_user_memories(
     uid = str(current_user["id"])
     lim = max(1, min(100, int(limit)))
     try:
-        with get_db_cursor(commit=False) as cur:
-            _ensure_agent_tables(cur)
+        with get_db_cursor() as cur:
+            ensure_agents_schema(cur)
             clauses = ["user_id = %s", "(expires_at IS NULL OR expires_at > NOW())"]
             params: List[Any] = [uid]
             if project_scope and project_scope.strip():
@@ -13446,7 +13557,7 @@ async def delete_user_memory(
     """Forget a specific user-owned memory record."""
     uid = str(current_user["id"])
     with get_db_cursor() as cur:
-        _ensure_agent_tables(cur)
+        ensure_agents_schema(cur)
         cur.execute("DELETE FROM agent_memories WHERE id = %s AND user_id = %s RETURNING id", (memory_id, uid))
         row = cur.fetchone()
     if not row:
@@ -13597,29 +13708,36 @@ async def run_shadow_clone_swarm(
             r_detail = f"Verified {r_src_n} live source(s) & diagnostics" if r_src_n > 0 else "Domain context & diagnostics complete"
             yield sse_event({"type": "clone_status", "clone_id": "research", "status": "verified", "duration_ms": research_res["duration_ms"], "detail": r_detail, "output": research_res["output"][:1200]})
 
-            # Stage 5b: Builder Clone — Implements solution & executes self-healing 2-pass sandbox verification!
-            yield sse_event({"type": "clone_status", "clone_id": "builder", "status": "running", "detail": "Drafting solution & running live sandbox verification..."})
+            # Stage 5b: Builder Clone — Test-Time Compute Best-of-2 Candidate Voting + Sandbox Verification!
+            is_code_or_math_goal = (
+                "```" in working_goal
+                or bool(verified_math)
+                or bool(code_diag)
+                or bool(re.search(r"\b(?:code|python|javascript|typescript|sql|bug|fix|function|api|script|algorithm|query|test|build|create|refactor|optimize)\b", working_goal.lower()))
+            )
+            yield sse_event({
+                "type": "clone_status",
+                "clone_id": "builder",
+                "status": "running",
+                "detail": "Running Best-of-2 Candidate Tournament + Sandbox Verification..." if is_code_or_math_goal else "Drafting solution & running live sandbox verification...",
+            })
             b_start = time.monotonic()
-            builder_msgs = [
+            builder_base_user = (
+                f"USER GOAL:\n{working_goal}\n\n"
+                f"--- MEMORY SCOUT (L0-L3 SCOPED MEMORY) ---\n{mem_res['output'][:1600]}\n\n"
+                f"--- RESEARCH CLONE FINDINGS ---\n{research_res['output'][:2000]}"
+            )
+            builder_msgs_a = [
                 {
                     "role": "system",
                     "content": (
-                        "You are the BUILDER CLONE inside RoseChatAI's Shadow Clone Engine. "
-                        "Produce a thorough, concrete, production-ready solution for the user's goal using the Memory Scout and Research Clone context below. "
-                        "If the task involves code, math, algorithms, or SQL, include a clean self-contained ```python, ```javascript, ```typescript, or ```sql block with assertions/print output so we can verify it in the sandbox."
+                        "You are BUILDER CLONE A (Deterministic Precision Architect) inside RoseChatAI's Shadow Clone Engine. "
+                        "Produce a clean, direct, production-ready solution using the Memory Scout and Research Clone findings. "
+                        "If the task involves code, math, algorithms, or SQL, include a self-contained ```python, ```javascript, ```typescript, or ```sql block with strict assertions & print output so the sandbox can verify it."
                     ),
                 },
-                {
-                    "role": "user",
-                    "content": (
-                        f"USER GOAL:\n{working_goal}\n\n"
-                        f"--- MEMORY SCOUT (L0-L3 SCOPED MEMORY) ---\n{mem_res['output'][:1600]}\n\n"
-                        f"--- RESEARCH CLONE FINDINGS ---\n{research_res['output'][:2000]}"
-                    ),
-                },
+                {"role": "user", "content": builder_base_user},
             ]
-            builder_comp = await _agent_llm_call_with_failover(llm_state, builder_msgs, 0.22, 2200, deadline, stream=False)
-            builder_draft = _strip_think_tags((builder_comp.choices[0].message.content or "") if builder_comp.choices else "")
 
             async def _eval_builder_sandbox(draft_text: str) -> Tuple[str, bool, bool]:
                 cm = re.search(r"```(python|py|javascript|js|typescript|ts|sql)\s*([\s\S]*?)```", draft_text, re.I)
@@ -13638,7 +13756,43 @@ async def run_shadow_clone_swarm(
                 passed = bool(sb_out) and not bool(re.search(r"(?:Traceback|SyntaxError|TypeError|NameError|ValueError|AssertionError|SQL Error:|Error:|Sandbox blocked)", sb_out))
                 return sb_out[:1400], passed, True
 
-            sandbox_evidence, sandbox_passed, had_code_block = await _eval_builder_sandbox(builder_draft)
+            tournament_winner = "A"
+            if is_code_or_math_goal and time.monotonic() < (deadline - 22):
+                builder_msgs_b = [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are BUILDER CLONE B (Alternative Strategy & Edge-Case Engineer) inside RoseChatAI's Shadow Clone Engine. "
+                            "Solve the user's goal using an independent, edge-case-hardened approach with boundary tests inside ONE runnable ```python, ```javascript, ```typescript, or ```sql block."
+                        ),
+                    },
+                    {"role": "user", "content": builder_base_user},
+                ]
+                comp_a, comp_b = await asyncio.gather(
+                    _agent_llm_call_with_failover(llm_state, builder_msgs_a, 0.14, 2100, deadline, stream=False),
+                    _agent_llm_call_with_failover(llm_state, builder_msgs_b, 0.36, 2100, deadline, stream=False),
+                    return_exceptions=True,
+                )
+                draft_a = _strip_think_tags((comp_a.choices[0].message.content or "") if (not isinstance(comp_a, Exception) and comp_a.choices) else "")
+                draft_b = _strip_think_tags((comp_b.choices[0].message.content or "") if (not isinstance(comp_b, Exception) and comp_b.choices) else "")
+                (sb_a, pass_a, code_a), (sb_b, pass_b, code_b) = await asyncio.gather(
+                    _eval_builder_sandbox(draft_a) if draft_a else asyncio.sleep(0, result=("", False, False)),
+                    _eval_builder_sandbox(draft_b) if draft_b else asyncio.sleep(0, result=("", False, False)),
+                )
+                # Tournament selection: prefer sandbox-verified winner, then richer verified draft
+                score_a = (100 if pass_a else 0) + (15 if code_a else 0) + min(10, len(draft_a) // 250)
+                score_b = (100 if pass_b else 0) + (15 if code_b else 0) + min(10, len(draft_b) // 250)
+                if score_b > score_a and draft_b:
+                    builder_draft, sandbox_evidence, sandbox_passed, had_code_block = draft_b, sb_b, pass_b, code_b
+                    tournament_winner = "B (Best-of-2)"
+                else:
+                    builder_draft, sandbox_evidence, sandbox_passed, had_code_block = draft_a, sb_a, pass_a, code_a
+                    tournament_winner = "A (Best-of-2)"
+            else:
+                builder_comp = await _agent_llm_call_with_failover(llm_state, builder_msgs_a, 0.22, 2200, deadline, stream=False)
+                builder_draft = _strip_think_tags((builder_comp.choices[0].message.content or "") if builder_comp.choices else "")
+                sandbox_evidence, sandbox_passed, had_code_block = await _eval_builder_sandbox(builder_draft)
+
             self_healed = False
 
             # Self-Healing Pass 2: if sandbox failed, feed exact traceback back to Builder Clone and re-verify!
@@ -13679,13 +13833,14 @@ async def run_shadow_clone_swarm(
                 "duration_ms": b_dur,
                 "sandbox_passed": sandbox_passed,
                 "self_healed": self_healed,
-                "output": (builder_draft[:1400] + (f"\n\n[Sandbox Output]\n{sandbox_evidence}" if sandbox_evidence else "")),
+                "tournament_winner": tournament_winner,
+                "output": (f"[Winner: Candidate {tournament_winner}]\n" + builder_draft[:1400] + (f"\n\n[Sandbox Output]\n{sandbox_evidence}" if sandbox_evidence else "")),
             }
             clone_traces.append(builder_res)
             b_detail = (
-                "Self-Healed & Sandbox Verified (Pass 2) ✓"
+                f"Self-Healed & Sandbox Verified (Pass 2, Candidate {tournament_winner}) ✓"
                 if self_healed
-                else ("Built & Sandbox Verified ✓" if sandbox_passed else "Solution drafted")
+                else (f"Built & Sandbox Verified (Candidate {tournament_winner}) ✓" if sandbox_passed else "Solution drafted")
             )
             yield sse_event({"type": "clone_status", "clone_id": "builder", "status": "verified", "duration_ms": b_dur, "detail": b_detail, "output": builder_res["output"][:1200]})
 
